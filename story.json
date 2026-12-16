@@ -24,7 +24,8 @@
    "juxeo9343z53",
    "q0w4p1k54qdh",
    "w4rew4kz58ld",
-   "ekauvmxylmq0"
+   "ekauvmxylmq0",
+   "081r3ekmwvjz"
   ],
   "title": "The Book of Clément Hermón",
   "flip": null,
@@ -121,7 +122,11 @@
     "opacity": 1,
     "over": true
    },
-   "bgFade": null
+   "bgFade": false
+  },
+  "081r3ekmwvjz": {
+   "id": "081r3ekmwvjz",
+   "text": ""
   }
  }
 }
