@@ -19,7 +19,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 #bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0b0a0e}
-.bgl{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgb,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter .8s,transform .8s}
+.bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgb,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter .8s,transform .8s}
 .bgl.on{opacity:1}
 #float{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 body.cutting #float{z-index:45}
@@ -40,19 +40,21 @@ body.cutting #float{z-index:45}
 #sect span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #sect .s2{font-size:10px;font-weight:500;letter-spacing:.12em;opacity:.7}
 #sect .s2+span{font-size:12px}
-#box{flex:1;overflow:hidden;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
+#box{flex:1;overflow:hidden;padding:4px clamp(4px,2vw,28px) 16px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
 #text,.mtext{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:80ch;margin:0 auto}
 #text p,.mtext p{margin:0 0 1.45em;overflow-wrap:break-word}
 #text p.gap,.mtext p.gap{margin:0;line-height:1.5em}
 #meas{position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none;display:flex;flex-direction:column;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0}
-#meas .mbox{flex:1;min-height:0;overflow:hidden;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px)}
+#meas .mbox{flex:1;min-height:0;overflow:hidden;padding:4px clamp(4px,2vw,28px) 16px;margin-bottom:clamp(34px,5vh,50px)}
 .redact{display:inline-block;height:1.05em;vertical-align:-.18em;background:#000;border-radius:0}
 #ed{display:none;width:100%;max-width:86ch;margin:0 auto;height:100%;min-height:60vh;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:serif;font-size:16px;line-height:1.8;color:var(--ink)}
 body.writing #ed{display:block}
 body.writing #box{overflow:auto}
 #box.spill{overflow:auto}
 body.writing #text{display:none}
-#flash{position:fixed;inset:0;z-index:60;background:#000 center/cover no-repeat;opacity:0;pointer-events:none}
+#flash,#flashB{position:fixed;inset:0;z-index:60;background:#000 center/cover no-repeat;opacity:0;pointer-events:none;will-change:opacity}
+#flashB{filter:blur(16px);transform:scale(1.08)}
+.undercard #flash,.undercard #flashB{z-index:54}
 #cut{position:fixed;inset:0;z-index:40;display:none;overflow:hidden}
 #cut.on{display:block}
 #cut.black{background:#000}#cut.dim{background:#000a}
@@ -159,7 +161,7 @@ textarea.inp{min-height:80px;resize:vertical}
   </section>
   <button class="side" id="next" aria-label="Next page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M1 0v12l9-6z" fill="currentColor"/></svg></span></button>
 </main>
-<div id="flash"></div>
+<div id="flashB"></div><div id="flash"></div>
 <div id="cut"><div id="cam"><div id="cstage"></div></div><div id="ctext"></div><button id="skip">Skip ›</button></div>
 <div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="fsb" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24"><path id="fsp" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="mute" aria-label="Mute"><svg width="20" height="20" viewBox="0 0 24 24"><path id="mutep" d="M4 9v6h4l5 4V5L8 9zm12 .5a4 4 0 010 5M18.5 7a7.5 7.5 0 010 10" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>
 <div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button></div>
@@ -340,18 +342,32 @@ function setBgLayer(id){
   const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
   on.style.backgroundImage=id?`url("${url(id)}")`:'none';on.classList.add('on');off.classList.remove('on');curBg=id;
 }
-async function bgReveal(id,quick){
+/* A new background shows over everything: it fades in blurred, comes into focus, then softens back into the
+   blurred backdrop while the page blurs in. Only opacity is animated (a sharp copy crossfades over a pre-blurred
+   copy), which the browser can run on the GPU, so it stays smooth even on big images. */
+const fadeEl=(el,a,b,ms,easing='ease')=>el.animate([{opacity:a},{opacity:b}],{duration:ms,fill:'forwards',easing}).finished.catch(()=>{});
+async function bgLoad(id){try{const im=new Image();im.src=url(id);await Promise.race([im.decode(),sleep(4000)])}catch(e){}}
+function flashSet(id){for(const el of [$('#flash'),$('#flashB')]){el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0';el.style.backgroundImage=`url("${url(id)}")`}}
+// used while a title card is up: the blurred image fades in with the card, and comes into focus as the card fades out
+function bgPrep(id){
+  const link={};document.body.classList.add('undercard');flashSet(id);$('#stage').style.opacity='0';
+  bgLoad(id).then(()=>fadeEl($('#flashB'),0,1,600));
+  link.onEnd=()=>{link.sharp=fadeEl($('#flash'),0,1,900)};
+  return link;
+}
+async function bgReveal(id,quick,link){
   setPageColors(id);
-  if(quick||!id){setBgLayer(id);return}
-  const f=$('#flash'),st=$('#stage');
-  try{const im=new Image();im.src=url(id);await Promise.race([im.decode(),sleep(4000)])}catch(e){}
-  f.style.transition='none';f.style.backgroundImage=`url("${url(id)}")`;f.style.filter='none';f.style.opacity='0';
-  st.style.opacity='0';
-  await sleep(30);f.style.transition='opacity .7s';f.style.opacity='1';
-  await sleep(700);setBgLayer(id);
-  await sleep(1500);
-  f.style.transition='opacity 1.8s ease,filter 1.8s ease';f.style.opacity='0';f.style.filter=`blur(${meta?.blur??6}px) brightness(${.72*effBright(cur)})`;
-  await sleep(500);st.style.opacity='1';await sleep(1300);
+  const F=$('#flash'),B=$('#flashB'),st=$('#stage'),pg=$('#page');
+  if(quick||!id){if(link){flashSet(id);document.body.classList.remove('undercard');st.style.opacity='1'}setBgLayer(id);return}
+  if(link&&link.sharp){await link.sharp}
+  else{await bgLoad(id);document.body.classList.remove('undercard');flashSet(id);st.style.opacity='0';await fadeEl(B,0,1,650);await fadeEl(F,0,1,900,'ease-in-out')}
+  B.getAnimations().forEach(a=>a.cancel());B.style.opacity='0';
+  setBgLayer(id);
+  await sleep(1200);
+  st.style.transition='opacity 1.6s ease';st.style.opacity='1';
+  pg.animate([{filter:'blur(9px)'},{filter:'blur(0px)'}],{duration:1600,easing:'ease-out'});
+  await fadeEl(F,1,0,1700,'ease-in-out');
+  F.getAnimations().forEach(a=>a.cancel());F.style.opacity='0';document.body.classList.remove('undercard');st.style.transition='';
 }
 
 /* ---------- floating phrases ---------- */
@@ -499,22 +515,23 @@ async function loadAllFonts(){try{for(const f of meta?.fonts||[])document.fonts.
 const hasT=v=>!!(v&&v.title);
 function secChap(i){const s=effective(i,'section',hasT),c=effective(i,'chapter',hasT);return {s,c:c&&(!s||c.j>=s.j)?c:null}}
 let skipCard=null;
-function titleCard(sec,chap){return new Promise(res=>{
-  const T=$('#tcard');T.innerHTML='';T.style.display='grid';T.getAnimations().forEach(a=>a.cancel());
+function titleCard(sec,chap,link){return new Promise(res=>{
+  const T=$('#tcard');T.innerHTML='';T.style.display='grid';T.style.background=link?'#060509a8':'';T.getAnimations().forEach(a=>a.cancel());
   const box=document.createElement('div');T.append(box);
   const mk=(o,cls)=>{const d=document.createElement('div');d.className=cls;if(o.label){const l=document.createElement('div');l.className='tl1';l.textContent=o.label;d.append(l)}const h=document.createElement('div');h.className='tl2';h.textContent=o.title;d.append(h);box.append(d);return d};
   const parts=[];if(sec)parts.push(mk(sec,'tcs'));if(chap)parts.push(mk(chap,sec?'tcc':'tcs'));
   let done=false,tm;
-  const end=()=>{if(done)return;done=true;clearTimeout(tm);skipCard=null;T.animate([{opacity:1},{opacity:0}],{duration:900,fill:'forwards'}).onfinish=()=>{T.style.display='none';T.innerHTML='';res()}};
+  const end=()=>{if(done)return;done=true;clearTimeout(tm);skipCard=null;link?.onEnd?.();T.animate([{opacity:1},{opacity:0}],{duration:900,fill:'forwards'}).onfinish=()=>{T.style.display='none';T.innerHTML='';res()}};
   T.animate([{opacity:0},{opacity:1}],{duration:600,fill:'forwards'});
   parts.forEach((p,k)=>p.animate([{opacity:0,transform:'translateY(12px)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:1400,delay:500+k*1700,fill:'both',easing:'ease-out'}));
   tm=setTimeout(end,500+(parts.length-1)*1700+1400+2300);
   T.onclick=end;skipCard=end;
 })}
-async function maybeCard(p){
+const cardDue=p=>!writing&&(hasT(p.section)||hasT(p.chapter))&&!seen.has('tc-'+p.id);
+async function maybeCard(p,link){
   const sc=hasT(p.section)?p.section:null,cc=hasT(p.chapter)?p.chapter:null;
   if(writing||!(sc||cc)||seen.has('tc-'+p.id))return;
-  await titleCard(sc,cc);markSeen('tc-'+p.id);
+  await titleCard(sc,cc,link);markSeen('tc-'+p.id);
 }
 
 /* ---------- page rendering & turning ---------- */
@@ -535,6 +552,15 @@ function fitPage(){
   const base=num(meta?.textSize,16);let f=1;
   while(box.scrollHeight>box.clientHeight+2&&f>0.78){f-=0.04;t.style.fontSize=(base*f)+'px'}
   if(box.scrollHeight>box.clientHeight+2)box.classList.add('spill');
+  // a page that's mostly full but leaves a gap at the bottom grows its text (up to 18%) to fill it.
+  // Short pages, like the end of a chapter, keep the normal size so they don't look oversized.
+  else if(f===1){
+    const cs=getComputedStyle(box),room=box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),used=t.getBoundingClientRect().height;
+    if(used>room*0.6&&used<room*0.97){
+      let lo=1,hi=1.18;for(let k=0;k<7;k++){const mid=(lo+hi)/2;t.style.fontSize=(base*mid)+'px';if(box.scrollHeight>box.clientHeight+2||t.getBoundingClientRect().height>room)hi=mid;else lo=mid}
+      t.style.fontSize=(base*lo)+'px';
+    }
+  }
 }
 let fitT;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fitPage,150)});
 document.fonts?.addEventListener?.('loadingdone',()=>fitPage());
@@ -546,11 +572,12 @@ async function turn(i,dir){
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
     if(dir){if(p.sfx)playSfx(p.sfx,clamp(num(p.sfxVol,1),0,1.5));else if(meta?.flip)playSfx(meta.flip,clamp(num(meta.flipVol,1),0,1.5));}
     applyMusic(i,true);applyFloat(i);applyBright(i);
-    if(dir>0)await maybeCard(p);
     const play=!writing&&p.cut?.items?.length&&!seen.has(p.id);
+    const bg=effBg(i),quickBg=writing||!dir&&!started;
+    const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&!play&&cardDue(p)?bgPrep(bg):null;
+    if(dir>0)await maybeCard(p,link);
     if(play){await playCut(p.cut);markSeen(p.id)}
-    const bg=effBg(i);
-    if(bg!==prevBg)await bgReveal(bg,writing||!dir&&!started);
+    if(bg!==prevBg)await bgReveal(bg,quickBg,link);
     $('#box').scrollTop=0;showText();
   }finally{busy=false}
 }
