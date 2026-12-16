@@ -671,25 +671,71 @@ function saveMeta(){meta={...meta};scheduleSave()}
 function savePage(id,patch){pages[id]={...pages[id],...patch};scheduleSave()}
 
 /* ---------- uploads ---------- */
-const EXT={image:['png','jpg','jpeg','gif','webp','avif','svg'],audio:['mp3','wav','ogg','m4a','aac','flac','opus'],video:['mp4','webm','mov'],font:['ttf','otf','woff','woff2']};
-function pickFile(kind){return new Promise(r=>{const i=document.createElement('input');i.type='file';i.accept=EXT[kind].map(x=>'.'+x).join(',');i.onchange=()=>r(i.files[0]||null);i.click()})}
+const EXT={
+  image:['png','jpg','jpeg','jfif','pjpeg','gif','webp','avif','svg','apng','bmp','ico','tif','tiff','heic','heif'],
+  audio:['mp3','wav','m4a','aac','flac','ogg','oga','opus','aif','aiff','webm','mka','mkv','mov','mp4','m4v','3gp','wma'],
+  video:['mp4','webm','mov','m4v'],font:['ttf','otf','woff','woff2']};
+const WEB_IMG={png:'png',jpg:'jpg',jpeg:'jpg',jfif:'jpg',pjpeg:'jpg',gif:'gif',webp:'webp',avif:'avif',svg:'svg',apng:'png'};
+const KEEP_AUD=['mp3','wav','m4a','aac','flac'];   // play in every modern browser as-is
+const scripts={};
+function loadScript(src){return scripts[src]||(scripts[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete scripts[src];no(new Error('Could not load the converter. Check your connection.'))};document.head.append(s)}))}
+function pickFile(kind){return new Promise(r=>{const i=document.createElement('input');i.type='file';i.accept=(kind==='image'?'image/*,':kind==='audio'?'audio/*,':'')+EXT[kind].map(x=>'.'+x).join(',');i.onchange=()=>r(i.files[0]||null);i.click()})}
+// Images browsers can't all show (HEIC, TIFF, BMP, ICO) become WebP (or PNG) before upload.
+async function prepImage(file,ext){
+  if(WEB_IMG[ext])return {blob:file,ext:WEB_IMG[ext]};
+  toast('Converting '+file.name+'…',600000);
+  let bmp=null;try{bmp=await createImageBitmap(file)}catch(e){}
+  if(!bmp&&(ext==='heic'||ext==='heif')){
+    await loadScript('vendor/heic2any.min.js');let out=await heic2any({blob:file,toType:'image/png'});bmp=await createImageBitmap(Array.isArray(out)?out[0]:out);
+  }
+  if(!bmp&&(ext==='tif'||ext==='tiff')){
+    await loadScript('vendor/pako_inflate.min.js');await loadScript('vendor/UTIF.js');
+    const buf=await file.arrayBuffer(),ifds=UTIF.decode(buf);UTIF.decodeImage(buf,ifds[0]);
+    const rgba=UTIF.toRGBA8(ifds[0]);bmp=await createImageBitmap(new ImageData(new Uint8ClampedArray(rgba.buffer,rgba.byteOffset,rgba.length),ifds[0].width,ifds[0].height));
+  }
+  if(!bmp)throw new Error('This image format couldn\'t be read. Try saving it as PNG or JPG.');
+  const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;c.getContext('2d').drawImage(bmp,0,0);
+  let out=await new Promise(r=>c.toBlob(r,'image/webp',0.92));
+  if(!out||out.type!=='image/webp')return {blob:await new Promise(r=>c.toBlob(r,'image/png')),ext:'png'};
+  return {blob:out,ext:'webp'};
+}
+// Audio in formats some browsers can't play (OGG, Opus, AIFF, audio inside videos…) becomes MP3 before upload.
+async function prepAudio(file,ext){
+  if(KEEP_AUD.includes(ext))return {blob:file,ext};
+  toast('Converting '+file.name+' to MP3…',600000);
+  let buf;try{buf=await new OfflineAudioContext(2,44100,44100).decodeAudioData(await file.arrayBuffer())}
+  catch(e){throw new Error('This browser can\'t read that audio file. Convert it to MP3 and try again.')}
+  await loadScript('vendor/lame.min.js');
+  const ch=Math.min(2,buf.numberOfChannels),enc=new lamejs.Mp3Encoder(ch,44100,192),parts=[];
+  const L=buf.getChannelData(0),R=ch>1?buf.getChannelData(1):null,B=1152*40;
+  const i16=f=>{const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){const v=Math.max(-1,Math.min(1,f[i]));o[i]=v<0?v*32768:v*32767}return o};
+  for(let i=0,k=0;i<L.length;i+=B,k++){
+    const out=R?enc.encodeBuffer(i16(L.subarray(i,i+B)),i16(R.subarray(i,i+B))):enc.encodeBuffer(i16(L.subarray(i,i+B)));
+    if(out.length)parts.push(new Uint8Array(out));
+    if(k%20===0){prog(.05+.3*i/L.length);await sleep(0)}
+  }
+  const end=enc.flush();if(end.length)parts.push(new Uint8Array(end));
+  return {blob:new Blob(parts,{type:'audio/mpeg'}),ext:'mp3'};
+}
 async function upload(kind){
   if(!editor){toast('Only the author can upload.');return null}
   const file=await pickFile(kind);if(!file)return null;
-  const ext=(file.name.split('.').pop()||'').toLowerCase();
-  if(!EXT[kind].includes(ext)){toast(`That doesn't look like a${kind==='image'||kind==='audio'?'n':''} ${kind} file. Use: ${EXT[kind].join(', ')}`,6000);return null}
-  if(file.size>95*1024*1024){toast('GitHub only accepts files under 100 MB.',6000);return null}
+  const ext0=(file.name.split('.').pop()||'').toLowerCase();
+  if(!EXT[kind].includes(ext0)){toast(`That file type isn't supported for ${kind==='audio'?'sound':kind}s. Use: ${EXT[kind].join(', ')}`,7000);return null}
   const name=file.name.replace(/\.[^.]+$/,'');
-  const path='assets/'+uid()+'-'+(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'file')+'.'+ext;
-  prog(.15);toast('Uploading '+file.name+'…',600000);
+  let path=null;prog(.05);
   try{
-    const buf=await file.arrayBuffer();localUrls[path]=URL.createObjectURL(file);prog(.4);
+    const {blob:out,ext}=kind==='image'?await prepImage(file,ext0):kind==='audio'?await prepAudio(file,ext0):{blob:file,ext:ext0};
+    if(out.size>95*1024*1024)throw new Error('GitHub only accepts files under 100 MB.');
+    path='assets/'+uid()+'-'+(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'file')+'.'+ext;
+    toast('Uploading '+file.name+'…',600000);
+    const buf=await out.arrayBuffer();localUrls[path]=URL.createObjectURL(out);prog(.4);
     await commit([{path,b64:b64(buf)}],`Add ${kind}: ${file.name}`);
-    if(offAll()&&'caches' in window)caches.open('media-v1').then(c=>c.put(assetAbs(path),new Response(file,{headers:{'Content-Type':file.type||'application/octet-stream','Content-Length':String(file.size)}}))).catch(()=>{});
+    if(offAll()&&'caches' in window)caches.open('media-v1').then(c=>c.put(assetAbs(path),new Response(out,{headers:{'Content-Type':out.type||'application/octet-stream','Content-Length':String(out.size)}}))).catch(()=>{});
     meta.lib=[...(meta.lib||[]),{id:path,name,kind}];
     if(kind==='font'){const used=new Set((meta.fonts||[]).map(f=>f.name));let fn=safeName(name)||'Font',k=2;while(used.has(fn))fn=safeName(name)+' '+k++;meta.fonts=[...(meta.fonts||[]),{id:path,name:fn}]}
-    saveMeta();loadFonts();toast('Uploaded '+file.name);return path;
-  }catch(e){delete localUrls[path];toast('Upload failed. '+e.message,8000);return null}
+    saveMeta();loadFonts();toast('Uploaded '+file.name+(ext!==ext0?` (converted to ${ext.toUpperCase()})`:''));return path;
+  }catch(e){if(path)delete localUrls[path];toast('Upload failed. '+e.message,8000);return null}
   finally{prog(null)}
 }
 
