@@ -41,6 +41,7 @@ body.cutting #float{z-index:45}
 #box{flex:1;overflow:hidden;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
 #text,.mtext{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:80ch;margin:0 auto}
 #text p,.mtext p{margin:0 0 1.45em;overflow-wrap:break-word}
+#text p.gap,.mtext p.gap{margin:0;line-height:1.5em}
 #meas{position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none;display:flex;flex-direction:column;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0}
 #meas .mbox{flex:1;min-height:0;overflow:hidden;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px)}
 .redact{display:inline-block;height:1.05em;vertical-align:-.18em;background:#000;border-radius:0}
@@ -209,7 +210,10 @@ function inline(h){
 function openTag(t){return t.k==='f'?`<span style="font-family:'${safeName(t.v)}',serif">`:`<span style="font-size:${clamp(num(t.v,1),.3,8)}em;line-height:1.35">`}
 function render(src){
   const stack=[];let out='';
-  for(const p of String(src||'').replace(/\r/g,'').split(/\n{2,}/)){
+  const parts=String(src||'').replace(/\r/g,'').split(/(\n{2,})/);
+  for(let pi=0;pi<parts.length;pi++){
+    const p=parts[pi];
+    if(pi%2){for(let k=p.length-2;k>0;k--)out+='<p class="gap">&nbsp;</p>';continue}
     let o=stack.map(openTag).join('');
     const h=inline(esc(p)).replace(/\n/g,'<br>');
     for(const part of h.split(/(\[f:[^\]<\n]{1,60}\]|\[\/f\]|\[s:[\d.]{1,5}\]|\[\/s\])/)){
@@ -777,6 +781,7 @@ function measBox(){
 }
 function fits(t){const m=measBox(),bx=m.firstChild,tx=bx.firstChild;tx.innerHTML=render(t);return bx.scrollHeight<=bx.clientHeight+1}
 function findCut(t){
+  if(t&&t.length>9000){const c=t.lastIndexOf(' ',8000);if(c>0&&!fits(t.slice(0,c))){const r=findCut(t.slice(0,c));if(r!=null)return r}}
   if(!t||fits(t))return null;
   const cands=re=>{const a=[];let m;re.lastIndex=0;while((m=re.exec(t)))if(m.index+m[0].length<t.length)a.push(m.index+m[0].length);return a};
   const largest=list=>{let lo=0,hi=list.length-1,best=-1;while(lo<=hi){const mid=(lo+hi)>>1;if(fits(t.slice(0,list[mid]))){best=list[mid];lo=mid+1}else hi=mid-1}return best};
@@ -859,6 +864,118 @@ function hideMenu(){$('#menu').style.display='none'}
 ed.addEventListener('contextmenu',e=>{if(ed.selectionStart===ed.selectionEnd)return;e.preventDefault();menuAt(e.clientX,e.clientY)});
 addEventListener('mousedown',e=>{if(!$('#menu').contains(e.target))hideMenu()});
 addEventListener('keydown',e=>{if(e.key==='Escape')hideMenu()});
+
+
+/* ---------- importing from Google Docs / Word ---------- */
+// Turns rich text into this story's own marks: **bold**, *italic*, [s:1.5]size[/s], blank lines kept. Fonts are ignored.
+function runsToText(paras){
+  // body size = the size used by the most characters
+  const tally=new Map();for(const p of paras)for(const r of p)if(r.t.trim())tally.set(r.px,(tally.get(r.px)||0)+r.t.length);
+  let base=null,bestN=-1;for(const [k,n] of tally)if(k!=null&&n>bestN){base=k;bestN=n}
+  const ratio=r=>{const v=r.rel?r.rel:(r.px==null||!base)?1:r.px/base;const q=Math.round(v*20)/20;return Math.abs(q-1)<.06?1:clamp(q,.3,8)};
+  const marks=(t,b,i)=>t.split('\n').map(x=>mark1(x,b,i)).join('\n');
+  const mark1=(t,b,i)=>{const m=t.match(/^(\s*)([\s\S]*?)(\s*)$/);if(!m[2]||!(b||i))return t;const k=(b?'**':'')+(i?'*':'');return m[1]+k+m[2]+[...k].reverse().join('')+m[3]};
+  const out=[];let blanks=0;
+  for(const p of paras){
+    const rs=[];for(const r of p){if(!r.t)continue;const x={t:r.t,b:!!r.b,i:!!r.i,s:ratio(r)};const l=rs[rs.length-1];
+      if(l&&l.b===x.b&&l.i===x.i&&l.s===x.s)l.t+=x.t;else if(l&&!x.t.trim()&&x.t.indexOf('\n')<0)l.t+=x.t;else rs.push(x)}
+    let line='';for(let k=0;k<rs.length;){const s0=rs[k].s;let seg='';while(k<rs.length&&rs[k].s===s0){seg+=marks(rs[k].t,rs[k].b,rs[k].i);k++}
+      line+=s0===1||!seg.trim()?seg:`[s:${s0}]${seg}[/s]`}
+    line=line.replace(/[ \t]+\n/g,'\n').replace(/\n[ \t]+/g,'\n').trim();
+    if(!line){if(out.length)blanks++;continue}
+    if(out.length)out.push('\n'.repeat(2+blanks));blanks=0;out.push(line);
+  }
+  return out.join('');
+}
+function htmlToRuns(html){
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const paras=[];let cur=[];
+  const BLOCK=/^(P|DIV|H[1-6]|LI|BLOCKQUOTE|TR|SECTION|ARTICLE|PRE|UL|OL|TABLE|BODY|HEADER|FOOTER)$/;
+  const HEAD={H1:2,H2:1.5,H3:1.17,H5:.83,H6:.67};
+  const end=()=>{paras.push(cur);cur=[]};
+  const hasText=()=>cur.some(r=>r.t.trim());
+  const sizeOf=(v)=>{const m=/^([\d.]+)(pt|px)$/.exec(v||'');return m?(+m[1])*(m[2]==='pt'?4/3:1):undefined};
+  function walk(n,st){
+    if(n.nodeType===3){const t=n.nodeValue.replace(/[\t\r\n ]+/g,' ').replace(/ /g,' ');if(t)cur.push({...st,t});return}
+    if(n.nodeType!==1)return;
+    const tg=n.tagName;if(/^(STYLE|SCRIPT|HEAD|TITLE|META|LINK|XML)$/.test(tg))return;
+    if(tg==='BR'){if(hasText())cur.push({...st,t:'\n'});else{end()}return}
+    const s={...st},css=n.style||{};
+    if(tg==='B'||tg==='STRONG')s.b=true;if(tg==='I'||tg==='EM')s.i=true;
+    if(HEAD[tg]){s.b=true;s.rel=HEAD[tg];s.px=undefined}else if(/^H4$/.test(tg))s.b=true;
+    const fw=css.fontWeight;if(fw)s.b=fw==='bold'||fw==='bolder'||+fw>=600;
+    if(css.fontStyle)s.i=css.fontStyle==='italic'||css.fontStyle==='oblique';
+    const px=sizeOf(css.fontSize);if(px){s.px=px;s.rel=undefined}
+    const block=BLOCK.test(tg);
+    if(block&&hasText())end();
+    const before=paras.length;
+    if(tg==='LI')cur.push({...s,t:'• '});
+    for(const c of n.childNodes)walk(c,s);
+    if(block){if(hasText())end();else if(paras.length===before&&/^(P|H[1-6]|LI)$/.test(tg))end();else cur=[]}
+  }
+  walk(doc.body,{b:false,i:false,px:null});if(hasText())end();
+  // the outer edges of a selection often bring stray empty paragraphs
+  while(paras.length&&!paras[0].some(r=>r.t.trim()))paras.shift();
+  return paras;
+}
+async function docxToRuns(file){
+  await loadScript('vendor/pako_inflate.min.js');
+  const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer);
+  let e=buf.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('That file is not a Word document (.docx).');
+  const files={};let o=dv.getUint32(e+16,true);
+  for(let k=dv.getUint16(e+10,true);k>0;k--){
+    const meth=dv.getUint16(o+10,true),csize=dv.getUint32(o+20,true),nl=dv.getUint16(o+28,true),xl=dv.getUint16(o+30,true),cl=dv.getUint16(o+32,true),lo=dv.getUint32(o+42,true);
+    const name=new TextDecoder().decode(buf.subarray(o+46,o+46+nl));files[name]={meth,csize,lo};o+=46+nl+xl+cl;
+  }
+  const read=name=>{const f=files[name];if(!f)return null;const ds=f.lo+30+dv.getUint16(f.lo+26,true)+dv.getUint16(f.lo+28,true);const raw=buf.subarray(ds,ds+f.csize);
+    return new TextDecoder().decode(f.meth===8?pako.inflateRaw(raw):raw)};
+  const xml=t=>t&&new DOMParser().parseFromString(t,'application/xml');
+  const body=xml(read('word/document.xml'));if(!body)throw new Error('That file is not a Word document (.docx).');
+  const styles=xml(read('word/styles.xml'));
+  const kids=(n,name)=>[...(n?.children||[])].filter(c=>c.localName===name);
+  const kid=(n,name)=>kids(n,name)[0];
+  const attr=(n,a)=>{if(!n)return null;for(const x of n.attributes)if(x.localName===a)return x.value;return null};
+  const onOff=n=>n?!/^(0|false|off|none)$/.test(attr(n,'val')||''):undefined;
+  const readPr=pr=>{const r={};if(!pr)return r;const b=onOff(kid(pr,'b')),i=onOff(kid(pr,'i')),sz=kid(pr,'sz');if(b!==undefined)r.b=b;if(i!==undefined)r.i=i;if(sz&&attr(sz,'val'))r.px=(+attr(sz,'val'))/2*4/3;return r};
+  const sty={};let defaults={};
+  if(styles){const dd=styles.getElementsByTagNameNS('*','rPrDefault')[0];defaults=readPr(dd&&kid(dd,'rPr'));
+    for(const s of styles.getElementsByTagNameNS('*','style')){sty[attr(s,'styleId')]={based:attr(kid(s,'basedOn'),'val'),pr:{...readPr(kid(kid(s,'pPr'),'rPr')),...readPr(kid(s,'rPr'))}}}}
+  const styled=(id,seen=0)=>{const s=sty[id];if(!s||seen>20)return{};return{...styled(s.based,seen+1),...s.pr}};
+  const normal=Object.entries(sty).find(([k])=>/^normal$/i.test(k));
+  const base={b:false,i:false,px:null,...defaults,...(normal?styled(normal[0]):{})};
+  const paras=[];
+  const walkRuns=(n,pst,cur)=>{for(const c of n.children){
+    if(c.localName==='r'){const rp=kid(c,'rPr');const st={...pst,...styled(attr(kid(rp,'rStyle'),'val')),...readPr(rp)};
+      for(const x of c.children){if(x.localName==='t')cur.push({...st,t:x.textContent});else if(x.localName==='tab')cur.push({...st,t:' '});else if(x.localName==='br'||x.localName==='cr')cur.push({...st,t:'\n'})}}
+    else if(c.localName!=='del'&&c.localName!=='pPr'&&c.localName!=='rPr')walkRuns(c,pst,cur)}};
+  const walkBlocks=n=>{for(const c of n.children){
+    if(c.localName==='p'){const pp=kid(c,'pPr');const pst={...base,...styled(attr(kid(pp,'pStyle'),'val'))};const cur=[];
+      if(kid(pp,'numPr'))cur.push({...pst,t:'• '});walkRuns(c,pst,cur);paras.push(cur)}
+    else if(c.localName!=='sectPr')walkBlocks(c)}};
+  walkBlocks(kid(body.documentElement,'body')||body.documentElement);
+  return paras;
+}
+function insertImported(text){
+  if(!text)return toast('There was no text to bring in.');
+  if(!writing||!pageAt(cur))return toast('Open the writer and go to a page first.');
+  const p=pageAt(cur);if(document.activeElement!==ed&&ed.selectionStart===0&&ed.selectionEnd===0&&ed.value.trim()){ed.setSelectionRange(ed.value.length,ed.value.length);text='\n\n'+text}
+  const s=ed.selectionStart,e=ed.selectionEnd;ed.focus();ed.setSelectionRange(s,e);
+  if(!document.execCommand||!document.execCommand('insertText',false,text))ed.setRangeText(text,s,e,'end');
+  savePage(p.id,{text:ed.value});flowNow(true);
+}
+ed.addEventListener('paste',e=>{
+  const html=e.clipboardData&&e.clipboardData.getData('text/html');
+  if(!html||!/<(b|strong|i|em|span|p|h\d|div|br)\b/i.test(html))return;
+  let text;try{text=runsToText(htmlToRuns(html))}catch(x){return}
+  if(!text)return;e.preventDefault();insertImported(text);
+});
+async function importDocx(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;toast('Reading '+f.name+'…',60000);
+    try{const t=runsToText(await docxToRuns(f));insertImported(t);if(t)toast('✓ Brought in '+f.name+'.',4000,'ok')}catch(x){toast(x.message||'Could not read that file.')}};
+  inp.click();
+}
 
 /* ---------- writer panel ---------- */
 const libOf=k=>(meta?.lib||[]).filter(a=>a.kind===k);
@@ -966,6 +1083,9 @@ function renderPanel(){
   const fl=document.createElement('div');
   for(const f of meta.fonts||[]){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=f.name;s.style.cssText=`flex:1;font-family:'${safeName(f.name)}',serif;font-size:18px`;r.append(s,b('Remove',()=>{meta.fonts=meta.fonts.filter(x=>x!==f);saveMeta();loadFonts();renderPanel()}));fl.append(r)}
   P.append(fl,b('Upload a font',async()=>{if(await upload('font'))renderPanel()}));
+  P.append(H('IMPORT TEXT'));
+  P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Copy from Google Docs or Word and paste into a page: bold, italics, text sizes and blank lines carry over, fonts are left out, and long text flows onto new pages. Or bring in a whole .docx file (in Google Docs: File, Download, Microsoft Word). It goes in where your cursor is. Ctrl+Shift+V pastes plain text.'}));
+  P.append(b('Import a .docx file…',importDocx));
   P.append(H('OFFLINE'));
   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Once this browser has opened the editor online, it works offline too: reopen the site (or the installed app) with no connection, keep writing, and it saves when you reconnect. Media you have viewed is kept automatically. Tick the box to always keep all of it, including future uploads.'}));
   const r3=document.createElement('div');r3.className='row';
