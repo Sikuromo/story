@@ -24,6 +24,12 @@
    }
   ],
   "fonts": [],
+  "title": "The Book of Clément Hermón",
+  "flip": null,
+  "xf": 3,
+  "blur": 6,
+  "fs": 20,
+  "layout": 4,
   "pages": [
    "95t0uins151k",
    "juxeo9343z53",
@@ -31,14 +37,7 @@
    "w4rew4kz58ld",
    "ekauvmxylmq0",
    "081r3ekmwvjz"
-  ],
-  "title": "The Book of Clément Hermón",
-  "flip": null,
-  "xf": 3,
-  "blur": 6,
-  "fs": 20,
-  "layout": 4,
-  "textSize": 38
+  ]
  },
  "pages": {
   "95t0uins151k": {
