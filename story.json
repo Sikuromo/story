@@ -3,12 +3,19 @@
  "meta": {
   "lib": [],
   "fonts": [],
-  "pages": [],
+  "pages": [
+   "ag3sr3cdn0m2"
+  ],
   "title": "The Book of Clément Hermón",
   "flip": null,
   "xf": 3,
   "blur": 6,
   "fs": 20
  },
- "pages": {}
+ "pages": {
+  "ag3sr3cdn0m2": {
+   "id": "ag3sr3cdn0m2",
+   "text": "???: \"Ahhh, damnit, I really screwed up this time...\""
+  }
+ }
 }
