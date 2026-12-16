@@ -125,6 +125,11 @@ textarea.inp{min-height:80px;resize:vertical}
 #login form{background:var(--ui);border:1px solid var(--uiline);border-radius:12px;padding:20px;width:min(440px,100%);display:grid;gap:10px}
 #login h2{margin:0}
 #login label{display:grid;gap:4px;font-size:13px}
+#toast.ok{background:#0f3d24f2;border-color:#4fd18b;font-weight:600}
+#toast.bad{background:#4a1416f2;border-color:#ff7b7b}
+#restore{position:fixed;inset:0;z-index:115;display:none;place-items:center;background:#000b;padding:16px}
+#restore>div{background:var(--ui);border:1px solid var(--uiline);border-radius:12px;padding:20px;width:min(440px,100%)}
+#restore h2{margin:0 0 8px;font-size:20px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:120;background:#000d;border:1px solid #fff3;border-radius:8px;padding:10px 16px;display:none;max-width:90vw}
 #prog{position:fixed;left:0;top:0;height:3px;background:var(--acc);z-index:130;width:0;transition:width .2s}
 @media(max-width:700px){#stage{grid-template-columns:0 minmax(0,1fr) 0}
@@ -163,6 +168,7 @@ textarea.inp{min-height:80px;resize:vertical}
 <label>Token<input class="inp" name="token" type="password" autocomplete="off" required></label>
 <p id="lmsg" class="note" style="color:#ff9a9a"></p>
 <div class="row"><button class="big" type="submit">Sign in</button><button class="ghost" type="button" id="lcancel">Cancel</button></div></form></div>
+<div id="restore"><div><h2>Restore unsaved changes?</h2><p class="note" style="font-size:14px"></p><div class="row"><button class="big" data-a="yes">Restore</button><button class="ghost" data-a="no">Discard them</button></div></div></div>
 <div id="toast"></div>
 <div id="prog"></div>
 
@@ -179,7 +185,7 @@ const url=p=>localUrls[p]||(/^assets\/[\w.\-]+$/.test(p||'')?(/^https:\/\/[^"'()
 const xo=el=>{if(meta?.assetBase)el.crossOrigin='anonymous';return el};
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 let toastT;
-function toast(m,ms=3500){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms)}
+function toast(m,ms=3500,kind=''){const t=$('#toast');t.textContent=m;t.className=kind;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms)}
 function prog(f){$('#prog').style.width=f==null?'0':(f*100)+'%'}
 
 /* ---------- state ---------- */
@@ -609,16 +615,39 @@ function commit(files,msg){
 }
 
 /* ---------- saving ---------- */
-let dirty=false,saveT=null;
+let dirty=false,saveT=null,failed=false;
+const draftKey=()=>'story-draft:'+GH.owner+'/'+GH.repo;
+function keepDraft(){try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.now(),meta,pages}))}catch(e){}}
+function dropDraft(){try{localStorage.removeItem(draftKey())}catch(e){}}
 function setStatus(t){const e=$('#sstat');if(e)e.textContent=t}
-function scheduleSave(ms=2500){if(!editor)return;dirty=true;setStatus('Unsaved changes…');clearTimeout(saveT);saveT=setTimeout(flush,ms)}
+function scheduleSave(ms=2500){if(!editor)return;dirty=true;keepDraft();setStatus(failed?'Offline. Changes kept on this device.':'Unsaved changes…');clearTimeout(saveT);saveT=setTimeout(flush,ms)}
 async function flush(){
   clearTimeout(saveT);if(!dirty||!editor)return;dirty=false;setStatus('Saving…');
   const data=JSON.stringify({v:1,meta,pages},null,1);
-  try{await commit([{path:'story.json',b64:b64(new TextEncoder().encode(data))}],'Update story');if(!dirty)setStatus('Saved. Readers see it in about a minute.')}
-  catch(e){dirty=true;setStatus('Save failed, will retry');toast('Could not save. '+e.message,8000);clearTimeout(saveT);saveT=setTimeout(flush,15000)}
+  try{
+    await commit([{path:'story.json',b64:b64(new TextEncoder().encode(data))}],'Update story');
+    if(!dirty){dropDraft();setStatus('Saved. Readers see it in about a minute.');if(failed)toast('✓ You\'re back online. All your changes are saved.',6000,'ok')}
+    failed=false;
+  }catch(e){
+    dirty=true;keepDraft();
+    const offline=!navigator.onLine||e instanceof TypeError;
+    if(!failed)toast(offline?'You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.':'Could not save. '+e.message+' Retrying…',8000,offline?'':'bad');
+    failed=true;setStatus(offline?'Offline. Changes kept on this device.':'Save failed, retrying…');
+    clearTimeout(saveT);saveT=setTimeout(flush,15000);
+  }
 }
-addEventListener('beforeunload',e=>{if(dirty){flush();e.preventDefault();e.returnValue=''}});
+addEventListener('online',()=>{if(dirty&&editor){setStatus('Back online, saving…');flush()}});
+addEventListener('offline',()=>{if(editor){failed=true;setStatus('Offline. Changes kept on this device.');toast('You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.',8000)}});
+addEventListener('beforeunload',e=>{if(dirty){keepDraft();flush();e.preventDefault();e.returnValue=''}});
+function offerRestore(){
+  let d=null;try{d=JSON.parse(localStorage.getItem(draftKey())||'null')}catch(e){}
+  if(!d?.meta||!d.pages)return;
+  if(JSON.stringify({meta:d.meta,pages:d.pages})===JSON.stringify({meta,pages})){dropDraft();return}
+  const R=$('#restore');R.style.display='grid';
+  R.querySelector('p').textContent=`You have changes from ${new Date(d.t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})} that never reached GitHub (for example, the tab closed while you were offline).`;
+  R.querySelector('[data-a=yes]').onclick=()=>{meta={lib:[],fonts:[],pages:[],...d.meta};pages=d.pages;R.style.display="none";loadFonts();loadAllFonts();if(started)showText();else showReady();dirty=true;flush();toast('Restored your unsaved changes. Saving now…',5000)};
+  R.querySelector('[data-a=no]').onclick=()=>{dropDraft();R.style.display='none'};
+}
 function saveMeta(){meta={...meta};scheduleSave()}
 function savePage(id,patch){pages[id]={...pages[id],...patch};scheduleSave()}
 
@@ -892,6 +921,7 @@ async function reload(){
     if(!d){meta=null;pages={};if(editor)startScreen('Your story is empty.',[['Start writing',createStory],['Sign out of writer',logout,'big ghost']]);else startScreen('Nothing has been published here yet.');return}
     meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id};
     loadFonts();loadAllFonts();document.title=meta.title||'Story';showReady();preload(lastPage());
+    if(editor)offerRestore();
   }catch(e){startScreen(editor?'Could not load from GitHub. '+e.message:'The story could not be loaded. Try refreshing.',editor?[['Retry',reload],['Sign out of writer',logout,'big ghost']]:[['Retry',reload]])}
 }
 function showLogin(){
