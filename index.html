@@ -52,8 +52,8 @@ body.writing #ed{display:block}
 body.writing #box{overflow:auto}
 #box.spill{overflow:auto}
 body.writing #text{display:none}
-#flash,#flashB{position:fixed;inset:0;z-index:60;background:#000 center/cover no-repeat;opacity:0;pointer-events:none;will-change:opacity}
-#flashB{filter:blur(16px);transform:scale(1.08)}
+#flash,#flashB{position:fixed;inset:-40px;z-index:60;background:#000 center/cover no-repeat;opacity:0;pointer-events:none;will-change:opacity;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)))}
+#flashB{filter:blur(var(--blur))}
 .undercard #flash,.undercard #flashB{z-index:54}
 #cut{position:fixed;inset:0;z-index:40;display:none;overflow:hidden}
 #cut.on{display:block}
@@ -555,14 +555,14 @@ let storyF=null,fitT;
 function boxRoom(box){const cs=getComputedStyle(box);return box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)}
 function computeF(){
   const box=$('#box'),t=$('#text'),base=num(meta?.textSize,16),room=boxRoom(box);
-  if(room<40)return null;
+  if(room<120||!t.offsetParent||getComputedStyle(t).display==='none')return null;   // not laid out yet: measure later
   const keepH=t.innerHTML,keepF=t.style.fontSize;
   const ok=f=>{t.style.fontSize=(base*f)+'px';return box.scrollHeight<=box.clientHeight+1&&t.offsetHeight<=room+1};
   let hi=1.7;
   for(const id of order()){
     const tx=pages[id]?.text||'';if(!tx.trim())continue;
     t.innerHTML=render(tx);if(ok(hi))continue;
-    let lo=0.6;if(!ok(lo)){continue}   // a page too long even at 60% handles itself below
+    let lo=0.6;if(!ok(lo)){hi=lo;break}   // a page too long even at 60%: use the smallest size
     for(let k=0;k<8;k++){const mid=(lo+hi)/2;if(ok(mid))lo=mid;else hi=mid}
     hi=lo;
   }
@@ -575,6 +575,7 @@ function fitPage(){
   if(storyF==null)storyF=computeF();
   const base=num(meta?.textSize,16),room=boxRoom(box);let f=storyF??1;
   const ok=()=>{t.style.fontSize=(base*f)+'px';return box.scrollHeight<=box.clientHeight+1&&t.offsetHeight<=room+1};
+  if(!ok()&&storyF!=null){storyF=computeF();f=storyF??f}   // the screen changed since we measured: measure again
   while(!ok()&&f>0.5)f-=0.03;   // safety net for an unusually long page
   if(!ok())box.classList.add('spill');
 }
@@ -652,6 +653,7 @@ async function begin(i){
   if(!p){busy=false;showText();s.style.opacity='1';return}
   busy=true;   // page turns wait until the opening reveal is done, so it can't show a page over the one you moved to
   try{
+    try{await Promise.race([document.fonts.ready,sleep(1500)])}catch(e){}
     applyMusic(i,true);applyFloat(i);applyBright(i);
     const bg=effBg(i),play=p.cut?.items?.length&&!seen.has(p.id)&&!writing;
     const link=bg&&!play&&cardDue(p)?bgPrep(bg):null;
