@@ -31,6 +31,9 @@ body.cutting #float{z-index:45}
 .side[disabled] .sq{opacity:.25}
 #page{position:relative;height:100%;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 60px #000c;transition:background 1s;display:flex;flex-direction:column}
 #pnum{position:absolute;bottom:clamp(10px,2.2vh,22px);left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.55}
+#sect{position:absolute;top:0;left:0;right:0;height:clamp(30px,5vh,42px);display:flex;align-items:center;justify-content:center;gap:10px;padding:0 16px;font:600 12.5px/1 Inter,sans-serif;letter-spacing:.06em;background:#00000026;border-bottom:1px solid #ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sect[hidden]{display:none}
+#sect span{overflow:hidden;text-overflow:ellipsis}
 #box{flex:1;overflow:auto;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
 #text{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:52em;margin:0 auto;transition:opacity .45s,transform .45s}
 #text p{margin:0 0 1.45em}
@@ -115,7 +118,7 @@ textarea.inp{min-height:80px;resize:vertical}
 <main id="stage">
   <button class="side" id="prev" aria-label="Previous page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M9 0v12L0 6z" fill="currentColor"/></svg></span></button>
   <section id="page">
-    <div id="pnum"></div>
+    <div id="sect" hidden></div><div id="pnum"></div>
     <div id="box"><div id="text"></div><textarea id="ed" spellcheck="true" placeholder="Write this page. *italic*  **bold**  ##### for redacted. Highlight text and right-click for fonts and sizes."></textarea></div>
   </section>
   <button class="side" id="next" aria-label="Next page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M1 0v12l9-6z" fill="currentColor"/></svg></span></button>
@@ -419,6 +422,7 @@ $('#skip').onclick=()=>cutAbort&&cutAbort();
 function showText(){
   const p=pageAt(cur);const t=$('#text');t.innerHTML=render(p?.text||'');
   const n=order().length;$('#pnum').textContent=n?`${cur+1} / ${n}`:'';
+  const se=effective(cur,'section',v=>!!(v&&v.title)),sb=$('#sect');sb.hidden=!se;sb.innerHTML='';if(se){const sp=document.createElement('span');sp.textContent=se.v.title;sb.append(sp)}
   $('#prev').disabled=cur<=0;$('#next').disabled=cur>=n-1;
   const ed=$('#ed');if(document.activeElement!==ed||ed.dataset.pid!==p?.id){ed.value=p?.text||'';ed.dataset.pid=p?.id||''}
   if(writing)renderPanel();
@@ -594,6 +598,11 @@ function renderPanel(){
   if(p){r1.append(b('Move ◀',()=>movePage(-1)),b('Move ▶',()=>movePage(1)),b(delArm?'Tap again to delete':'Delete page',delPage))}
   P.append(r1);
   if(p){
+    P.append(H('SECTION'));
+    const sc=document.createElement('label');sc.className='chk';sc.innerHTML=`<input type="checkbox"${p.section?' checked':''}> A new section starts on this page`;
+    sc.querySelector('input').onchange=e=>{savePage(p.id,{section:e.target.checked?{title:'Untitled section'}:null});showText()};P.append(sc);
+    if(p.section){const st=field('Section name',`<input class="inp" value="${esc(p.section.title||'')}">`);st.querySelector('input').onchange=e=>{savePage(p.id,{section:{...p.section,title:e.target.value.trim()||'Untitled section'}});showText()};P.append(st)}
+    else{const se=effective(cur,'section',v=>!!(v&&v.title));P.append(Object.assign(document.createElement('div'),{className:'note',textContent:se?`Part of "${se.v.title}" (from page ${se.j+1}).`:'Not in a section yet.'}))}
     P.append(H('BACKGROUND'),assetPicker('image',p.bg||'',[['','Keep previous page\'s'],['-','No background']],v=>{savePage(p.id,{bg:v});refreshBg()}));
     P.append(H('PAGE-TURN SOUND'),assetPicker('audio',p.sfx||'',[['','Story default']],v=>savePage(p.id,{sfx:v})));
     // music
