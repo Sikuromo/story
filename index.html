@@ -414,14 +414,22 @@ function spawnFloat(cfg){
   const ph=cfg.phrases[Math.floor(Math.random()*cfg.phrases.length)];
   const el=document.createElement('div');el.className='fl';el.textContent=ph;
   const sz=num(cfg.size,24)*(0.6+Math.random()*0.9);
-  el.style.fontSize=sz+'px';el.style.color=cfg.color||'#ffffff';el.style.opacity=(0.25+Math.random()*0.5).toFixed(2);
+  el.style.fontSize=sz+'px';el.style.color=cfg.color||'#ffffff';const op=clamp(num(cfg.opacity,0.5),0,1);el.style.opacity=clamp(op*(0.5+Math.random()),0,1).toFixed(2);
   if(cfg.font)el.style.fontFamily=`'${safeName(cfg.font)}',serif`;
   L.appendChild(el);
   const W=innerWidth,H=innerHeight,w=el.offsetWidth+40,h=el.offsetHeight+40;
-  const edge=Math.floor(Math.random()*4),r=Math.random,pts=[[-w,r()*H],[W+40,r()*H],[r()*W,-h],[r()*W,H+40]];
-  const from=pts[edge],to=pts[[1,0,3,2][edge]];
+  const r=Math.random;let from,to,rot=0;
+  if(cfg.angled){
+    // diagonal path from around a corner; the text tilts to follow it but never past 90°, so it's never upside down
+    const a=([45,135,225,315][Math.floor(r()*4)]+(r()*30-15))*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
+    const R=Math.hypot(W,H)/2+Math.max(w,h),off=(r()-.5)*Math.min(W,H)*0.9,cx=W/2-dy*off,cy=H/2+dx*off;
+    from=[cx-dx*R-el.offsetWidth/2,cy-dy*R-el.offsetHeight/2];to=[cx+dx*R-el.offsetWidth/2,cy+dy*R-el.offsetHeight/2];
+    rot=a*180/Math.PI;while(rot>90)rot-=180;while(rot<=-90)rot+=180;
+  } else {
+    const edge=Math.floor(r()*4),pts=[[-w,r()*H],[W+40,r()*H],[r()*W,-h],[r()*W,H+40]];from=pts[edge];to=pts[[1,0,3,2][edge]];
+  }
   const dist=Math.hypot(to[0]-from[0],to[1]-from[1]);const dur=dist/clamp(num(cfg.speed,70),5,800)*1000;
-  el.animate([{transform:`translate(${from[0]}px,${from[1]}px)`},{transform:`translate(${to[0]}px,${to[1]}px)`}],{duration:dur,easing:'linear'}).onfinish=()=>el.remove();
+  el.animate([{transform:`translate(${from[0]}px,${from[1]}px) rotate(${rot}deg)`},{transform:`translate(${to[0]}px,${to[1]}px) rotate(${rot}deg)`}],{duration:dur,easing:'linear'}).onfinish=()=>el.remove();
 }
 
 /* ---------- cutscenes ---------- */
@@ -1230,6 +1238,8 @@ function renderPanel(){
       for(const [k,l,st] of [['rate','Per second','0.1'],['speed','Speed (px/s)','5'],['size','Size (px)','1']]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(f[k],0)}">`);x.querySelector('input').onchange=e=>setF({[k]:num(e.target.value,f[k])});g.append(x)}
       const c=field('Colour',`<input class="inp" type="color" value="${esc(f.color||'#ffffff')}" style="height:36px;padding:2px">`);c.querySelector('input').onchange=e=>setF({color:e.target.value});g.append(c);
       P.append(g);
+      P.append(volSlider('Opacity',num(f.opacity,0.5),1,v=>setF({opacity:v})));
+      const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> Angled paths (drift in diagonally from the corners, tilted to match)`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
     }
     // cutscene
     P.append(H('CUTSCENE'));
