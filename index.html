@@ -351,8 +351,8 @@ function flashSet(id){for(const el of [$('#flash'),$('#flashB')]){el.getAnimatio
 // used while a title card is up: the blurred image fades in with the card, and comes into focus as the card fades out
 function bgPrep(id){
   const link={};document.body.classList.add('undercard');flashSet(id);$('#stage').style.opacity='0';
-  bgLoad(id).then(()=>fadeEl($('#flashB'),0,1,600));
-  link.onEnd=()=>{link.sharp=fadeEl($('#flash'),0,1,900)};
+  bgLoad(id);$('#flashB').animate([{opacity:0},{opacity:1}],{duration:850,delay:200,fill:'forwards',easing:'ease-out'});
+  link.onEnd=()=>{link.sharp=fadeEl($('#flash'),0,1,550,'ease-in-out')};
   return link;
 }
 async function bgReveal(id,quick,link){
@@ -363,7 +363,8 @@ async function bgReveal(id,quick,link){
   else{await bgLoad(id);document.body.classList.remove('undercard');flashSet(id);st.style.opacity='0';await fadeEl(B,0,1,650);await fadeEl(F,0,1,900,'ease-in-out')}
   B.getAnimations().forEach(a=>a.cancel());B.style.opacity='0';
   setBgLayer(id);
-  await sleep(1200);
+  await sleep(clamp(num(meta?.bgHold,0.4),0,10)*1000);
+  $('#box').scrollTop=0;showText();
   st.style.transition='opacity 1.6s ease';st.style.opacity='1';
   pg.animate([{filter:'blur(9px)'},{filter:'blur(0px)'}],{duration:1600,easing:'ease-out'});
   await fadeEl(F,1,0,1700,'ease-in-out');
@@ -521,10 +522,10 @@ function titleCard(sec,chap,link){return new Promise(res=>{
   const mk=(o,cls)=>{const d=document.createElement('div');d.className=cls;if(o.label){const l=document.createElement('div');l.className='tl1';l.textContent=o.label;d.append(l)}const h=document.createElement('div');h.className='tl2';h.textContent=o.title;d.append(h);box.append(d);return d};
   const parts=[];if(sec)parts.push(mk(sec,'tcs'));if(chap)parts.push(mk(chap,sec?'tcc':'tcs'));
   let done=false,tm;
-  const end=()=>{if(done)return;done=true;clearTimeout(tm);skipCard=null;link?.onEnd?.();T.animate([{opacity:1},{opacity:0}],{duration:900,fill:'forwards'}).onfinish=()=>{T.style.display='none';T.innerHTML='';res()}};
-  T.animate([{opacity:0},{opacity:1}],{duration:600,fill:'forwards'});
-  parts.forEach((p,k)=>p.animate([{opacity:0,transform:'translateY(12px)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:1400,delay:500+k*1700,fill:'both',easing:'ease-out'}));
-  tm=setTimeout(end,500+(parts.length-1)*1700+1400+2300);
+  const end=()=>{if(done)return;done=true;clearTimeout(tm);skipCard=null;link?.onEnd?.();T.animate([{opacity:1},{opacity:0}],{duration:550,fill:'forwards'}).onfinish=()=>{T.style.display='none';T.innerHTML='';res()}};
+  T.animate([{opacity:0},{opacity:1}],{duration:350,fill:'forwards'});
+  parts.forEach((p,k)=>p.animate([{opacity:0,transform:'translateY(12px)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:850,delay:200+k*900,fill:'both',easing:'ease-out'}));
+  tm=setTimeout(end,200+(parts.length-1)*900+850+1800);
   T.onclick=end;skipCard=end;
 })}
 const cardDue=p=>!writing&&(hasT(p.section)||hasT(p.chapter))&&!seen.has('tc-'+p.id);
@@ -546,23 +547,24 @@ function showText(){
 }
 /* Pages don't scroll: if an authored page is taller than this reader's screen, the text shrinks a little to fit.
    Only on very small screens (past 78%) does the page fall back to scrolling, so nothing is ever cut off. */
+let fillF=null;   // the size full pages use on this screen; short pages match it so sizes stay consistent
 function fitPage(){
   const box=$('#box'),t=$('#text');t.style.fontSize='';box.classList.remove('spill');
   if(writing)return;
-  const base=num(meta?.textSize,16);let f=1;
-  while(box.scrollHeight>box.clientHeight+2&&f>0.78){f-=0.04;t.style.fontSize=(base*f)+'px'}
-  if(box.scrollHeight>box.clientHeight+2)box.classList.add('spill');
-  // a page that's mostly full but leaves a gap at the bottom grows its text (up to 18%) to fill it.
-  // Short pages, like the end of a chapter, keep the normal size so they don't look oversized.
-  else if(f===1){
-    const cs=getComputedStyle(box),room=box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),used=t.getBoundingClientRect().height;
-    if(used>room*0.6&&used<room*0.97){
-      let lo=1,hi=1.18;for(let k=0;k<7;k++){const mid=(lo+hi)/2;t.style.fontSize=(base*mid)+'px';if(box.scrollHeight>box.clientHeight+2||t.getBoundingClientRect().height>room)hi=mid;else lo=mid}
-      t.style.fontSize=(base*lo)+'px';
-    }
-  }
+  // Text scales to this reader's screen: full pages grow or shrink so they fill the page without cutting off.
+  const base=num(meta?.textSize,16),cs=getComputedStyle(box),room=box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  const set=f=>{t.style.fontSize=(base*f)+'px'};
+  const ok=f=>{set(f);return box.scrollHeight<=box.clientHeight+1&&t.offsetHeight<=room+1};
+  // a page counts as full when the story carries on onto the next page (same chapter), however much of this screen it covers
+  const nx=pageAt(cur+1),full=!!nx&&!hasT(nx.section)&&!hasT(nx.chapter);
+  let lo=0.5,hi=1.7;
+  if(!ok(lo)){set(lo);box.classList.add('spill');return}
+  if(ok(hi))lo=hi;else for(let k=0;k<9;k++){const mid=(lo+hi)/2;if(ok(mid))lo=mid;else hi=mid}
+  let f=lo;
+  if(full){if(fillF!=null)f=Math.min(f,fillF*1.12);else fillF=f}else f=Math.min(f,fillF??1);
+  set(f);
 }
-let fitT;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fitPage,150)});
+let fitT;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(()=>{fillF=null;fitPage()},150)});
 document.fonts?.addEventListener?.('loadingdone',()=>fitPage());
 async function turn(i,dir){
   const n=order().length;if(busy||i<0||i>=n)return;busy=true;
@@ -630,15 +632,18 @@ $('#menub').onclick=()=>{if(started&&!busy)showReady(true)};
 async function begin(i){
   audioInit();closeMenu();started=true;cur=i;setTimeout(()=>preload(i),0);
   const s=$('#stage');s.style.opacity='0';
-  busy=false;
   const p=pageAt(i);
-  if(!p){showText();s.style.opacity='1';return}
-  applyMusic(i,true);applyFloat(i);applyBright(i);
-  await maybeCard(p);
-  if(p.cut?.items?.length&&!seen.has(p.id)&&!writing){await playCut(p.cut);markSeen(p.id)}
-  const bg=effBg(i);
-  if(bg){await bgReveal(bg,false)}else setPageColors(null);
-  showText();s.style.opacity='1';
+  if(!p){busy=false;showText();s.style.opacity='1';return}
+  busy=true;   // page turns wait until the opening reveal is done, so it can't show a page over the one you moved to
+  try{
+    applyMusic(i,true);applyFloat(i);applyBright(i);
+    const bg=effBg(i),play=p.cut?.items?.length&&!seen.has(p.id)&&!writing;
+    const link=bg&&!play&&cardDue(p)?bgPrep(bg):null;
+    await maybeCard(p,link);
+    if(play){await playCut(p.cut);markSeen(p.id)}
+    if(bg){await bgReveal(bg,false,link)}else setPageColors(null);
+    showText();s.style.opacity='1';
+  }finally{busy=false}
 }
 
 /* ---------- GitHub storage ---------- */
@@ -1167,7 +1172,7 @@ function renderPanel(){
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
   const g=document.createElement('div');g.className='grid2';
-  for(const [k,l,d,st] of [['textSize','Text size (px)',16,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts()};g.append(x)}
+  for(const [k,l,d,st] of [['textSize','Text size (px)',16,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1],['bgHold','New image: pause before page (s)',0.4,0.1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts()};g.append(x)}
   P.append(g);
   const ab=field('File location (advanced, leave blank)',`<input class="inp" placeholder="https://… ending in /" value="${esc(meta.assetBase||'')}">`);
   ab.querySelector('input').onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\/[^"'()\s]+\/$/.test(v)){toast('Use a full https:// address ending in /');return}meta.assetBase=v;saveMeta()};P.append(ab);
