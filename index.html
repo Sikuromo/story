@@ -24,6 +24,7 @@ button{cursor:pointer}
 #bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);transition:opacity 1.5s ease;will-change:opacity;pointer-events:none}
 .bgl.on{opacity:1}
 #float{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+body.floatover #float{z-index:4}
 body.cutting #float{z-index:45}
 .fl{position:absolute;left:0;top:0;white-space:nowrap;text-shadow:0 2px 10px #000a;font-family:serif;will-change:transform}
 #stage{position:fixed;inset:0;z-index:3;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(40px,1fr) var(--pws,920px) minmax(40px,1fr);transition:opacity .9s}
@@ -403,18 +404,21 @@ let floatCfg=null,floatT=null;
 function applyFloat(i){
   const e=effective(i,'float',f=>f&&(f.mode==='on'||f.mode==='off'));
   const cfg=e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null;
+  document.body.classList.toggle('floatover',!!cfg?.over);
   if(JSON.stringify(cfg)===JSON.stringify(floatCfg))return;
   floatCfg=cfg;clearTimeout(floatT);floatT=null;floatBag=[];
   if(!cfg)return;
   // a steady stream: phrases start already mid-way across the screen, then new ones keep coming at
   // slightly uneven gaps (never in clumps), going through the whole list before repeating
   const gap=1000/clamp(num(cfg.rate,.6),.05,8);
-  const seed=Math.min(40,Math.round(clamp(num(cfg.rate,.6),.05,8)*12));
+  const life=num(cfg.life,0),seed=Math.min(40,Math.round(clamp(num(cfg.rate,.6),.05,8)*Math.min(life>0?life:12,12)));
   for(let k=0;k<seed;k++)spawnFloat(cfg,Math.random());
   const tick=()=>{if(floatCfg!==cfg)return;if(!document.hidden)spawnFloat(cfg,0);floatT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
   floatT=setTimeout(tick,gap*Math.random());
 }
-let floatBag=[];
+let floatBag=[],edgeBag=[];
+// edges come round in turn (shuffled), so phrases arrive evenly from every side
+function nextEdge(){if(!edgeBag.length){edgeBag=[0,1,2,3,0,1];for(let k=edgeBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[edgeBag[k],edgeBag[j]]=[edgeBag[j],edgeBag[k]]}}return edgeBag.pop()}
 function nextPhrase(list){if(!floatBag.length){floatBag=list.map((_,k)=>k);for(let k=floatBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[floatBag[k],floatBag[j]]=[floatBag[j],floatBag[k]]}}return list[floatBag.pop()]}
 function spawnFloat(cfg,startAt){
   const L=$('#float');if(L.childElementCount>160)return;
@@ -425,18 +429,23 @@ function spawnFloat(cfg,startAt){
   if(cfg.font)el.style.fontFamily=`'${safeName(cfg.font)}',serif`;
   L.appendChild(el);
   const W=innerWidth,H=innerHeight,w=el.offsetWidth+40,h=el.offsetHeight+40;
-  const r=Math.random;let from,to,rot=0;
+  const r=Math.random,edge=nextEdge();let from,to,rot=0;
+  // a point just off a given edge (0 left, 1 right, 2 top, 3 bottom), anywhere along it
+  const onEdge=(e,t)=>[[-w,t*H],[W+40,t*H],[t*W,-h],[t*W,H+40]][e];
   if(cfg.angled){
-    // diagonal path from around a corner; the text tilts to follow it but never past 90°, so it's never upside down
-    const a=([45,135,225,315][Math.floor(r()*4)]+(r()*30-15))*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
-    const R=Math.hypot(W,H)/2+Math.max(w,h),off=(r()-.5)*Math.min(W,H)*0.9,cx=W/2-dy*off,cy=H/2+dx*off;
-    from=[cx-dx*R-el.offsetWidth/2,cy-dy*R-el.offsetHeight/2];to=[cx+dx*R-el.offsetWidth/2,cy+dy*R-el.offsetHeight/2];
-    rot=a*180/Math.PI;while(rot>90)rot-=180;while(rot<=-90)rot+=180;
-  } else {
-    const edge=Math.floor(r()*4),pts=[[-w,r()*H],[W+40,r()*H],[r()*W,-h],[r()*W,H+40]];from=pts[edge];to=pts[[1,0,3,2][edge]];
-  }
+    // from anywhere along any edge to anywhere on another edge; the text tilts to follow its path,
+    // never past sideways, so it's never upside down
+    let e2=Math.floor(r()*3);if(e2>=edge)e2++;
+    from=onEdge(edge,r());to=onEdge(e2,r());
+    rot=Math.atan2(to[1]-from[1],to[0]-from[0])*180/Math.PI;while(rot>90)rot-=180;while(rot<=-90)rot+=180;
+  } else {from=onEdge(edge,r());to=onEdge([1,0,3,2][edge],r())}
   const dist=Math.hypot(to[0]-from[0],to[1]-from[1]);const dur=dist/clamp(num(cfg.speed,70),5,800)*1000;
-  const an=el.animate([{transform:`translate(${from[0]}px,${from[1]}px) rotate(${rot}deg)`},{transform:`translate(${to[0]}px,${to[1]}px) rotate(${rot}deg)`}],{duration:dur,easing:'linear'});an.onfinish=()=>el.remove();if(startAt)an.currentTime=dur*startAt*0.85;
+  const an=el.animate([{transform:`translate(${from[0]}px,${from[1]}px) rotate(${rot}deg)`},{transform:`translate(${to[0]}px,${to[1]}px) rotate(${rot}deg)`}],{duration:dur,easing:'linear'});an.onfinish=()=>el.remove();
+  if(startAt)an.currentTime=dur*startAt*0.85;
+  // every phrase fades in (so nothing pops up when a page opens), and fades out after its lifetime if one is set
+  const o=+el.style.opacity;el.animate([{opacity:0},{opacity:o}],{duration:startAt?1500:900,easing:'ease-out'});
+  const life=num(cfg.life,0);
+  if(life>0){const left=life*1000*(0.8+r()*0.4)-(startAt?an.currentTime*0.5:0);setTimeout(()=>{if(!el.isConnected)return;el.animate([{opacity:o},{opacity:0}],{duration:1200,fill:'forwards'}).onfinish=()=>el.remove()},Math.max(1500,left))}
 }
 
 /* ---------- cutscenes ---------- */
@@ -1251,6 +1260,11 @@ function renderPanel(){
       const c=field('Colour',`<input class="inp" type="color" value="${esc(f.color||'#ffffff')}" style="height:36px;padding:2px">`);c.querySelector('input').onchange=e=>setF({color:e.target.value});g.append(c);
       P.append(g);
       P.append(volSlider('Opacity',num(f.opacity,0.5),1,v=>setF({opacity:v})));
+      {const lf=document.createElement('label');lf.className='vol';const lv=clamp(num(f.life,0),0,60);
+       const txt=v=>v>0?v+'s':'Until off-screen';
+       lf.innerHTML=`<span class="note">Word lifetime</span><input type="range" min="0" max="60" step="1" value="${lv}"><b>${txt(lv)}</b>`;
+       const ri=lf.querySelector('input'),ro=lf.querySelector('b');ri.oninput=()=>ro.textContent=txt(+ri.value);ri.onchange=()=>setF({life:+ri.value});P.append(lf)}
+      const ov=document.createElement('label');ov.className='chk';ov.innerHTML=`<input type="checkbox"${f.over?' checked':''}> Float over the page (on top of the text)`;ov.querySelector('input').onchange=e=>setF({over:e.target.checked});P.append(ov);
       const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> Angled paths (drift in diagonally from the corners, tilted to match)`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
     }
     // cutscene
