@@ -35,9 +35,11 @@ body.cutting #float{z-index:45}
 .side[disabled] .sq{visibility:hidden}
 #page{position:relative;height:100%;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080;transition:background 1s;display:flex;flex-direction:column;overflow:hidden}
 #pnum{position:absolute;bottom:clamp(10px,2.2vh,22px);left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.85}
-#sect{position:absolute;top:0;left:0;right:0;height:clamp(30px,5vh,42px);display:flex;align-items:center;justify-content:center;gap:10px;padding:0 16px;font:600 12.5px/1 Inter,sans-serif;letter-spacing:.06em;background:#00000026;border-bottom:1px solid #ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sect{position:absolute;top:0;left:0;right:0;height:clamp(30px,5vh,42px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 16px;font:600 12.5px/1.15 Inter,sans-serif;letter-spacing:.06em;background:#00000026;border-bottom:1px solid #ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sect[hidden]{display:none}
-#sect span{overflow:hidden;text-overflow:ellipsis}
+#sect span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#sect .s2{font-size:10px;font-weight:500;letter-spacing:.12em;opacity:.7}
+#sect .s2+span{font-size:12px}
 #box{flex:1;overflow:hidden;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
 #text,.mtext{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:80ch;margin:0 auto}
 #text p,.mtext p{margin:0 0 1.45em;overflow-wrap:break-word}
@@ -519,7 +521,7 @@ async function maybeCard(p){
 function showText(){
   const p=pageAt(cur);const t=$('#text');t.innerHTML=render(p?.text||'');
   const n=order().length;$('#pnum').textContent=n?`${cur+1} / ${n}`:'';
-  const {s:se,c:ce}=secChap(cur),sb=$('#sect');sb.hidden=!(se||ce);sb.innerHTML='';if(se||ce){const sp=document.createElement('span');sp.textContent=[se?.v.title,ce?.v.title].filter(Boolean).join('  ·  ');sb.append(sp)}
+  const {s:se,c:ce}=secChap(cur),sb=$('#sect');sb.hidden=!(se||ce);sb.innerHTML='';if(se||ce){for(const [v,c] of [[se,ce?'s2':''],[ce,'']])if(v){const sp=document.createElement('span');sp.textContent=v.v.title;if(c)sp.className=c;sb.append(sp)}}
   $('#prev').disabled=cur<=0;$('#next').disabled=cur>=n-1;
   const ed=$('#ed');if(document.activeElement!==ed||ed.dataset.pid!==p?.id){ed.value=p?.text||'';ed.dataset.pid=p?.id||''}
   fitPage();
