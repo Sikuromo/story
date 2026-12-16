@@ -13,7 +13,7 @@
 <style>
 :root{color-scheme:dark;--ink:#efe9df;--pg1:#1f1c24;--pg2:#2a2530;--pg3:#1a1820;--acc:#c8323a;--ui:#14131a;--uiline:#ffffff22;--blur:6px;--fs:16px}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overflow:hidden}
 body{margin:0;background:#0b0a0e;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -33,17 +33,22 @@ body.cutting #float{z-index:45}
 .side:active .sq{transform:scale(.94)}
 .side[disabled]{cursor:default}
 .side[disabled] .sq{visibility:hidden}
-#page{position:relative;height:100%;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080;transition:background 1s;display:flex;flex-direction:column}
+#page{position:relative;height:100%;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080;transition:background 1s;display:flex;flex-direction:column;overflow:hidden}
 #pnum{position:absolute;bottom:clamp(10px,2.2vh,22px);left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.85}
 #sect{position:absolute;top:0;left:0;right:0;height:clamp(30px,5vh,42px);display:flex;align-items:center;justify-content:center;gap:10px;padding:0 16px;font:600 12.5px/1 Inter,sans-serif;letter-spacing:.06em;background:#00000026;border-bottom:1px solid #ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sect[hidden]{display:none}
 #sect span{overflow:hidden;text-overflow:ellipsis}
-#box{flex:1;overflow:auto;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
+#box{flex:1;overflow:hidden;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
 #text{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:80ch;margin:0 auto}
-#text p{margin:0 0 1.45em}
+#text p{margin:0 0 1.45em;overflow-wrap:break-word}
 .redact{display:inline-block;height:1.05em;vertical-align:-.18em;background:#000;box-shadow:0 0 0 1px #ffffff1f;border-radius:1px}
 #ed{display:none;width:100%;max-width:86ch;margin:0 auto;height:100%;min-height:60vh;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:serif;font-size:16px;line-height:1.8;color:var(--ink)}
 body.writing #ed{display:block}
+body.writing #box{overflow:auto}
+#box.spill{overflow:auto}
+#cnt{display:none;position:absolute;bottom:clamp(10px,2.2vh,22px);right:clamp(14px,3vw,40px);font:12.5px/1 Inter,sans-serif;opacity:.8;background:#0006;padding:5px 9px;border-radius:6px}
+body.writing #cnt{display:block}
+#cnt.full{color:#ffb4b4;opacity:1}
 body.writing #text{display:none}
 #flash{position:fixed;inset:0;z-index:60;background:#000 center/cover no-repeat;opacity:0;pointer-events:none}
 #cut{position:fixed;inset:0;z-index:40;display:none;overflow:hidden}
@@ -147,7 +152,7 @@ textarea.inp{min-height:80px;resize:vertical}
 <main id="stage">
   <button class="side" id="prev" aria-label="Previous page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M9 0v12L0 6z" fill="currentColor"/></svg></span></button>
   <section id="page">
-    <div id="sect" hidden></div><div id="pnum"></div>
+    <div id="sect" hidden></div><div id="pnum"></div><div id="cnt"></div>
     <div id="box"><div id="text"></div><textarea id="ed" spellcheck="true" placeholder="Write this page. *italic*  **bold**  ##### for redacted. Highlight text and right-click for fonts and sizes."></textarea></div>
   </section>
   <button class="side" id="next" aria-label="Next page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M1 0v12l9-6z" fill="currentColor"/></svg></span></button>
@@ -511,8 +516,20 @@ function showText(){
   const {s:se,c:ce}=secChap(cur),sb=$('#sect');sb.hidden=!(se||ce);sb.innerHTML='';if(se||ce){const sp=document.createElement('span');sp.textContent=[se?.v.title,ce?.v.title].filter(Boolean).join('  ·  ');sb.append(sp)}
   $('#prev').disabled=cur<=0;$('#next').disabled=cur>=n-1;
   const ed=$('#ed');if(document.activeElement!==ed||ed.dataset.pid!==p?.id){ed.value=p?.text||'';ed.dataset.pid=p?.id||''}
+  updCount();fitPage();
   if(writing)renderPanel();
 }
+/* Pages don't scroll: if an authored page is taller than this reader's screen, the text shrinks a little to fit.
+   Only on very small screens (past 78%) does the page fall back to scrolling, so nothing is ever cut off. */
+function fitPage(){
+  const box=$('#box'),t=$('#text');t.style.fontSize='';box.classList.remove('spill');
+  if(writing)return;
+  const base=num(meta?.textSize,16);let f=1;
+  while(box.scrollHeight>box.clientHeight+2&&f>0.78){f-=0.04;t.style.fontSize=(base*f)+'px'}
+  if(box.scrollHeight>box.clientHeight+2)box.classList.add('spill');
+}
+let fitT;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fitPage,150)});
+document.fonts?.addEventListener?.('loadingdone',()=>fitPage());
 async function turn(i,dir){
   const n=order().length;if(busy||i<0||i>=n)return;busy=true;
   try{
@@ -526,7 +543,7 @@ async function turn(i,dir){
     if(play){await playCut(p.cut);markSeen(p.id)}
     const bg=effBg(i);
     if(bg!==prevBg)await bgReveal(bg,writing||!dir&&!started);
-    showText();$('#box').scrollTop=0;
+    $('#box').scrollTop=0;showText();
   }finally{busy=false}
 }
 $('#prev').onclick=()=>turn(cur-1,-1);
@@ -679,7 +696,42 @@ async function upload(kind){
 
 /* ---------- context menu (fonts / sizes) ---------- */
 const ed=$('#ed');
-ed.addEventListener('input',()=>{const p=pageAt(cur);if(p)savePage(p.id,{text:ed.value})});
+const LIMIT=()=>Math.max(200,num(meta?.pageChars,1500));
+const vis=t=>String(t||'').replace(/\[\/?[fs](:[^\]\n]*)?\]/g,'').replace(/\*/g,'').length;
+function updCount(){const c=$('#cnt'),n=vis(ed.value),L=LIMIT();c.textContent=`${n.toLocaleString()} / ${L.toLocaleString()} characters`;c.classList.toggle('full',n>=L)}
+ed.addEventListener('input',()=>{const p=pageAt(cur);if(p)savePage(p.id,{text:ed.value});updCount()});
+ed.addEventListener('beforeinput',e=>{
+  if(!/^insert/.test(e.inputType)||e.inputType==='insertFromPaste'||e.inputType==='insertFromDrop')return;
+  const sel=ed.value.slice(ed.selectionStart,ed.selectionEnd),add=e.data!=null?e.data:(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph'?'\n':'');
+  if(vis(ed.value)-vis(sel)+vis(add)>LIMIT()){e.preventDefault();const c=$('#cnt');c.animate([{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],{duration:180});toast('This page is full. Start a new page, or paste text and it will flow onto new pages.',3500)}
+});
+// Split text into page-sized chunks: at blank lines first, then sentence ends, then spaces.
+function splitPages(text,L){
+  const out=[];let rest=text.replace(/\r/g,'').replace(/^\n+/,'');
+  while(vis(rest)>L){
+    let i=0,n=0;while(i<rest.length){const add=rest[i]==='*'?0:1;if(n+add>L)break;n+=add;i++}
+    const head=rest.slice(0,i),min=head.length*0.4;
+    let cut=head.lastIndexOf('\n\n');
+    if(cut<min){const m=[...head.matchAll(/[.!?…]["”’)\]]*\s+/g)].pop();cut=m?m.index+m[0].length:-1}
+    if(cut<min)cut=Math.max(head.lastIndexOf(' '),head.lastIndexOf('\n'));
+    if(cut<=0)cut=i;
+    out.push(rest.slice(0,cut).replace(/\s+$/,''));rest=rest.slice(cut).replace(/^\s+/,'');
+  }
+  if(rest.trim()||!out.length)out.push(rest);
+  return out;
+}
+ed.addEventListener('paste',e=>{
+  const txt=e.clipboardData?.getData('text/plain');const p=pageAt(cur);if(txt==null||!p)return;
+  const a=ed.selectionStart,b=ed.selectionEnd,full=ed.value.slice(0,a)+txt+ed.value.slice(b);
+  if(vis(full)<=LIMIT())return;
+  e.preventDefault();
+  const chunks=splitPages(full,LIMIT());
+  ed.value=chunks[0];savePage(p.id,{text:chunks[0]});
+  const o=[...meta.pages];let at=o.indexOf(p.id)+1;
+  for(const c of chunks.slice(1)){const id=uid();pages[id]={id,text:c};o.splice(at++,0,id)}
+  meta.pages=o;saveMeta();showText();
+  const k=chunks.length-1;toast(`✓ Your paste filled this page and ${k} new page${k>1?'s':''} after it.`,6000,'ok');
+});
 function wrapSel(before,after,replace){
   const s=ed.selectionStart,e=ed.selectionEnd;const sel=ed.value.slice(s,e);
   const v=replace!=null?replace:before+sel+after;
@@ -810,7 +862,7 @@ function renderPanel(){
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
   const g=document.createElement('div');g.className='grid2';
-  for(const [k,l,d,st] of [['textSize','Text size (px)',16,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts()};g.append(x)}
+  for(const [k,l,d,st] of [['textSize','Text size (px)',16,1],['pageChars','Page character limit',1500,50],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts()};g.append(x)}
   P.append(g);
   const ab=field('File location (advanced, leave blank)',`<input class="inp" placeholder="https://… ending in /" value="${esc(meta.assetBase||'')}">`);
   ab.querySelector('input').onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\/[^"'()\s]+\/$/.test(v)){toast('Use a full https:// address ending in /');return}meta.assetBase=v;saveMeta()};P.append(ab);
