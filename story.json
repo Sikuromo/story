@@ -15,7 +15,14 @@
  "pages": {
   "2aujro6py26r": {
    "id": "2aujro6py26r",
-   "text": ""
+   "text": "RKo",
+   "music": {
+    "mode": "stop",
+    "loop": true,
+    "resume": true,
+    "xfade": true,
+    "delay": 0
+   }
   }
  }
 }
