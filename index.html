@@ -22,25 +22,26 @@ button{cursor:pointer}
 body.cutting #float{z-index:45}
 .fl{position:absolute;left:0;top:0;white-space:nowrap;text-shadow:0 2px 10px #000a;font-family:serif;will-change:transform}
 #stage{position:fixed;inset:0;z-index:3;display:grid;grid-template-columns:minmax(40px,1fr) minmax(0,min(72vw,920px)) minmax(40px,1fr);transition:opacity .9s}
-.side{background:none;border:0;display:grid;place-items:center;color:#fff;padding:0}
+.side{background:none;border:0;display:grid;align-items:center;color:#fff;padding:0 clamp(10px,1.6vw,22px)}
+#prev{justify-items:end}#next{justify-items:start}
 .sq{width:clamp(34px,3.6vw,48px);aspect-ratio:1;display:grid;place-items:center;background:#0000008c;border:1.5px solid #ffffff80;border-radius:6px;box-shadow:0 4px 14px #0008;transition:background .2s,border-color .2s,transform .15s}
 .sq svg{width:30%;height:auto}
 .side:hover .sq{background:#000c;border-color:#fff}
 .side:active .sq{transform:scale(.94)}
 .side[disabled]{cursor:default}
-.side[disabled] .sq{opacity:.25}
-#page{position:relative;height:100%;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 60px #000c;transition:background 1s;display:flex;flex-direction:column}
-#pnum{position:absolute;bottom:clamp(10px,2.2vh,22px);left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.55}
+.side[disabled] .sq{visibility:hidden}
+#page{position:relative;height:100%;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080;transition:background 1s;display:flex;flex-direction:column}
+#pnum{position:absolute;bottom:clamp(10px,2.2vh,22px);left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.85}
 #sect{position:absolute;top:0;left:0;right:0;height:clamp(30px,5vh,42px);display:flex;align-items:center;justify-content:center;gap:10px;padding:0 16px;font:600 12.5px/1 Inter,sans-serif;letter-spacing:.06em;background:#00000026;border-bottom:1px solid #ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sect[hidden]{display:none}
 #sect span{overflow:hidden;text-overflow:ellipsis}
 #box{flex:1;overflow:auto;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
-#text{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:52em;margin:0 auto;transition:opacity .45s,transform .45s}
+#text{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:68ch;margin:0 auto;transition:opacity .45s,transform .45s}
 #text p{margin:0 0 1.45em}
 #text.out{opacity:0;transform:translateX(calc(var(--dir,1) * -24px))}
 #text.pre{opacity:0;transform:translateX(calc(var(--dir,1) * 24px));transition:none}
 .redact{display:inline-block;height:1.05em;vertical-align:-.18em;background:#000;box-shadow:0 0 0 1px #ffffff1f;border-radius:1px}
-#ed{display:none;width:100%;max-width:52em;margin:0 auto;height:100%;min-height:60vh;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:serif;font-size:16px;line-height:1.8;color:var(--ink)}
+#ed{display:none;width:100%;max-width:76ch;margin:0 auto;height:100%;min-height:60vh;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:serif;font-size:16px;line-height:1.8;color:var(--ink)}
 body.writing #ed{display:block}
 body.writing #text{display:none}
 #flash{position:fixed;inset:0;z-index:60;background:#000 center/cover no-repeat;opacity:0;pointer-events:none}
@@ -94,6 +95,9 @@ body.writing #stage{right:min(380px,92vw);left:0}
 .row label{flex:1 1 120px}
 .inp,select,textarea.inp{background:#0006;border:1px solid var(--uiline);border-radius:6px;padding:7px 9px;width:100%;font-size:14px}
 textarea.inp{min-height:80px;resize:vertical}
+.vol{display:grid;grid-template-columns:auto 1fr 44px;gap:8px;align-items:center;margin:6px 0}
+.vol .note{margin:0}.vol b{font-weight:500;font-size:12.5px;text-align:right}
+.vol input{width:100%;accent-color:var(--acc)}
 .chk{display:flex;gap:6px;align-items:center;flex:0 0 auto !important}
 .note{opacity:.6;font-size:12.5px;margin:4px 0}
 .sec{border-top:1px solid var(--uiline);padding-top:4px}
@@ -125,7 +129,12 @@ textarea.inp{min-height:80px;resize:vertical}
 #login label{display:grid;gap:4px;font-size:13px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:120;background:#000d;border:1px solid #fff3;border-radius:8px;padding:10px 16px;display:none;max-width:90vw}
 #prog{position:fixed;left:0;top:0;height:3px;background:var(--acc);z-index:130;width:0;transition:width .2s}
-@media(max-width:700px){#stage{grid-template-columns:36px minmax(0,1fr) 36px}}
+@media(max-width:700px){#stage{grid-template-columns:0 minmax(0,1fr) 0}
+.side{position:fixed;bottom:12px;z-index:5;padding:0;width:auto}
+#prev{right:66px}#next{right:12px}
+.sq{width:44px}
+#page{grid-column:2;padding-left:16px;padding-right:16px}
+#box{margin-bottom:66px}#pnum{bottom:28px}}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01s !important}}
 </style>
 </head>
@@ -142,7 +151,7 @@ textarea.inp{min-height:80px;resize:vertical}
 </main>
 <div id="flash"></div>
 <div id="cut"><div id="cam"><div id="cstage"></div></div><div id="ctext"></div><button id="skip">Skip ›</button></div>
-<div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="mute" aria-label="Mute"><svg width="20" height="20" viewBox="0 0 24 24"><path id="mutep" d="M4 9v6h4l5 4V5L8 9zm12 .5a4 4 0 010 5M18.5 7a7.5 7.5 0 010 10" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="fsb" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24"><path id="fsp" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="mute" aria-label="Mute"><svg width="20" height="20" viewBox="0 0 24 24"><path id="mutep" d="M4 9v6h4l5 4V5L8 9zm12 .5a4 4 0 010 5M18.5 7a7.5 7.5 0 010 10" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>
 <div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button></div>
 <aside id="panel"></aside>
 <div id="menu"></div>
@@ -242,6 +251,11 @@ function blip(){
 function setMute(m){muted=m;if(master)ramp(master,m?0:1,.15);document.querySelectorAll('video').forEach(v=>v.muted=m);
   $('#mutep').setAttribute('d',m?'M4 9v6h4l5 4V5L8 9zm12 0l5 6m0-6l-5 6':'M4 9v6h4l5 4V5L8 9zm12 .5a4 4 0 010 5M18.5 7a7.5 7.5 0 010 10')}
 $('#mute').onclick=()=>{audioInit();setMute(!muted)};
+{const d=document,de=d.documentElement,fsEl=()=>d.fullscreenElement||d.webkitFullscreenElement;
+ if(!(de.requestFullscreen||de.webkitRequestFullscreen))$('#fsb').style.display='none';
+ $('#fsb').onclick=()=>{try{const r=fsEl()?(d.exitFullscreen||d.webkitExitFullscreen).call(d):(de.requestFullscreen||de.webkitRequestFullscreen).call(de);r?.catch?.(()=>toast('Full screen isn\'t available here.'))}catch(e){toast('Full screen isn\'t available here.')}};
+ const upd=()=>$('#fsp').setAttribute('d',fsEl()?'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5':'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5');
+ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenchange',upd);}
 
 /* ---------- music ---------- */
 const M={cur:null,pos:{},gen:0};
@@ -250,12 +264,13 @@ function stopTrack(tr,fade){
   if(!tr)return;M.pos[tr.id]=tr.el.currentTime;ramp(tr.g,0,fade);
   setTimeout(()=>{tr.el.pause();tr.el.removeAttribute('src');try{tr.g.disconnect()}catch(e){}},fade*1000+80);
 }
+const vol1=c=>clamp(num(c?.vol,1),0,1.5),vol2=c=>clamp(num(c?.second?.vol,1),0,1.5);
 function applyMusic(i,turned){
   if(!AC)return;
   const e=effective(i,'music',m=>m&&(m.mode==='play'||m.mode==='stop'));
   const cfg=e&&e.v.mode==='play'&&e.v.song?e.v:null;
   const key=cfg?e.p.id+'|'+cfg.song+'|'+(cfg.second?.song||'')+'|'+(cfg.loop!==false)+(cfg.second?.loop!==false):'none';
-  if((M.cur?.key||'none')===key)return;
+  if((M.cur?.key||'none')===key){const c=M.cur;if(c&&!c.pending){c.sec?ramp(c.sec.g,vol2(cfg),.4):c.tr&&ramp(c.tr.g,vol1(cfg),.4)}return}
   const gen=++M.gen,old=M.cur,xf=num(meta?.xf,3);
   const useX=cfg?cfg.xfade!==false:true;
   const delay=cfg&&turned&&e.j===i?num(cfg.delay,0):0;
@@ -270,12 +285,12 @@ function applyMusic(i,turned){
     const p=cfg.resume!==false?M.pos[cfg.song]:0;
     if(p>0)tr.el.addEventListener('loadedmetadata',()=>{if(!isFinite(tr.el.duration)||p<tr.el.duration-1)tr.el.currentTime=p},{once:true});
     tr.el.play().catch(()=>{});
-    ramp(tr.g,1,useX&&!delay&&old?xf:0);
+    ramp(tr.g,vol1(cfg),useX&&!delay&&old?xf:0);
     if(hasSec){
       const bleed=2;let done=false;
       const kick=()=>{if(done||M.cur!==st)return;done=true;
         const s=elTrack(cfg.second.song,musicBus,cfg.second.loop!==false);st.sec=s;
-        s.el.play().catch(()=>{});ramp(s.g,1,bleed);ramp(tr.g,0,bleed);
+        s.el.play().catch(()=>{});ramp(s.g,vol2(cfg),bleed);ramp(tr.g,0,bleed);
         setTimeout(()=>{if(st.tr===tr){M.pos[tr.id]=0;tr.el.pause()}},bleed*1000+150)};
       tr.el.addEventListener('timeupdate',()=>{const d=tr.el.duration;if(isFinite(d)&&d>bleed&&d-tr.el.currentTime<=bleed)kick()});
       tr.el.addEventListener('ended',kick);
@@ -501,7 +516,7 @@ async function turn(i,dir){
     const prevBg=curBg;cur=i;try{localStorage.setItem('story-last',String(i))}catch(e){}
     setTimeout(()=>preload(i),0);
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
-    if(dir){if(p.sfx)playSfx(p.sfx);else if(meta?.flip)playSfx(meta.flip);t.classList.add('out')}
+    if(dir){if(p.sfx)playSfx(p.sfx,clamp(num(p.sfxVol,1),0,1.5));else if(meta?.flip)playSfx(meta.flip,clamp(num(meta.flipVol,1),0,1.5));t.classList.add('out')}
     applyMusic(i,true);applyFloat(i);
     if(dir)await sleep(320);
     if(dir>0)await maybeCard(p);
@@ -521,8 +536,8 @@ addEventListener('keydown',e=>{
   if(e.key==='ArrowRight'){e.preventDefault();turn(cur+1,1)}
   if(e.key==='ArrowLeft'){e.preventDefault();turn(cur-1,-1)}
 });
-let sx=null;$('#box').addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
-$('#box').addEventListener('touchend',e=>{if(sx==null||writing)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>70)dx<0?turn(cur+1,1):turn(cur-1,-1)});
+let sx=null,sy=0;$('#stage').addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+$('#stage').addEventListener('touchend',e=>{if(sx==null||writing)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)dx<0?turn(cur+1,1):turn(cur-1,-1)});
 
 /* ---------- main menu ---------- */
 let menuGo=null;
@@ -678,6 +693,12 @@ function assetPicker(kind,val,extra,onPick){
   s.style.flex='1';w.append(s,u);return w;
 }
 function field(label,html){const l=document.createElement('label');l.innerHTML=`<div class="note" style="margin:0 0 3px">${esc(label)}</div>`;l.insertAdjacentHTML('beforeend',html);return l}
+function volSlider(label,val,max,onSave,onLive){
+  const l=document.createElement('label');l.className='vol';const v=clamp(num(val,1),0,max);
+  l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="0" max="${max*100}" step="5" value="${Math.round(v*100)}"><b>${Math.round(v*100)}%</b>`;
+  const r=l.querySelector('input'),o=l.querySelector('b');
+  r.oninput=()=>{o.textContent=r.value+'%';onLive&&onLive(r.value/100)};r.onchange=()=>onSave(r.value/100);return l;
+}
 function H(t){const h=document.createElement('h3');h.textContent=t;return h}
 let delArm=false;
 function renderPanel(){
@@ -704,7 +725,8 @@ function renderPanel(){
       } else P.append(Object.assign(document.createElement('div'),{className:'note',textContent:eff?`Part of "${eff.v.title}" (from page ${eff.j+1}).`:`Not in a ${nm} yet.`}));
     }
     P.append(H('BACKGROUND'),assetPicker('image',p.bg||'',[['','Keep previous page\'s'],['-','No background']],v=>{savePage(p.id,{bg:v});refreshBg()}));
-    P.append(H('PAGE-TURN SOUND'),assetPicker('audio',p.sfx||'',[['','Story default']],v=>savePage(p.id,{sfx:v})));
+    P.append(H('PAGE-TURN SOUND'),assetPicker('audio',p.sfx||'',[['','Story default']],v=>{savePage(p.id,{sfx:v});renderPanel()}));
+    if(p.sfx)P.append(volSlider('Volume',p.sfxVol,1.5,v=>savePage(p.id,{sfxVol:v})));
     // music
     const m={mode:'keep',loop:true,resume:true,xfade:true,delay:0,...(p.music||{})};
     P.append(H('MUSIC'));
@@ -717,12 +739,15 @@ function renderPanel(){
       const dl=field('Start delay (seconds)',`<input class="inp" type="number" min="0" step="0.1" value="${num(m.delay,0)}">`);
       dl.querySelector('input').onchange=e=>setM({delay:Math.max(0,num(e.target.value,0))});g.append(dl);P.append(g);
       const ck=(k,l,dis)=>{const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m[k]!==false?' checked':''}${dis?' disabled':''}> ${esc(l)}`;c.querySelector('input').onchange=e=>setM({[k]:e.target.checked});return c};
+      const liveVol=(k,v)=>{const c=M.cur;if(c&&c.key.startsWith(p.id+'|')){if(k==='a'&&c.tr&&!c.sec)ramp(c.tr.g,v,.1);if(k==='b'&&c.sec)ramp(c.sec.g,v,.1)}};
+      if(m.song)P.append(volSlider('Volume',m.vol,1.5,v=>setM({vol:v}),v=>liveVol('a',v)));
       const g2=document.createElement('div');g2.className='row';g2.append(ck('loop','Loop',!!m.second),ck('resume','Resume where it left off'),ck('xfade','Crossfade'));P.append(g2);
       if(m.second){
         P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Secondary song: plays after the first one finishes once.'}));
         P.append(assetPicker('audio',m.second.song||'',[['','Choose secondary song…']],v=>setM({second:{...m.second,song:v}})));
         const g3=document.createElement('div');g3.className='row';
         const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m.second.loop!==false?' checked':''}> Loop secondary`;c.querySelector('input').onchange=e=>setM({second:{...m.second,loop:e.target.checked}});
+        if(m.second.song)P.append(volSlider('Volume',m.second.vol,1.5,v=>setM({second:{...m.second,vol:v}}),v=>liveVol('b',v)));
         g3.append(c,b('Remove secondary',()=>setM({second:null})));P.append(g3);
       } else P.append(b('+ Add secondary song',()=>setM({second:{song:null,loop:true}})));
     }
@@ -751,6 +776,7 @@ function renderPanel(){
   const t=field('Title',`<input class="inp" value="${esc(meta.title||'')}">`);t.querySelector('input').onchange=e=>{meta.title=e.target.value;saveMeta()};P.append(t);
   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Default page-turn sound'}));
   P.append(assetPicker('audio',meta.flip||'',[['','None']],v=>{meta.flip=v;saveMeta();renderPanel()}));
+  if(meta.flip)P.append(volSlider('Volume',meta.flipVol,1.5,v=>{meta.flipVol=v;saveMeta()}));
   const fd=document.createElement('label');fd.innerHTML='<div class="note">Default text font</div>';
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
@@ -788,9 +814,9 @@ const COLORS={sfx:'#5fb3ff',image:'#7bd389',video:'#c18cff',camera:'#ffb454',tex
 const DEF={sfx:{t:0,vol:1},image:{t:0,d:3,x:50,y:50,w:60,fi:.6,fo:.6,s0:1,s1:1.08},video:{t:0,d:0,fit:'cover',vol:1,fi:.3,fo:.3},camera:{t:0,d:2,preset:'panUp',amt:1},
   text:{t:0,d:0,text:'',x:50,y:80,size:32,speed:30,color:'#ffffff',align:'center',blip:true,fo:.5},boss:{t:0,text:'',size:64,speed:18,hold:1,stagger:.6,color:'#e0262f'}};
 const FIELDS={
-  sfx:[['asset','audio','Sound'],['t','n','Start (s)'],['vol','n','Volume 0–1']],
+  sfx:[['asset','audio','Sound'],['t','n','Start (s)'],['vol','vol','Volume']],
   image:[['asset','image','Image'],['t','n','Start (s)'],['d','n','Duration (s)'],['x','n','Centre X %'],['y','n','Centre Y %'],['w','n','Width %'],['fi','n','Fade in (s)'],['fo','n','Fade out (s, 0 = stay)'],['s0','n','Scale from'],['s1','n','Scale to']],
-  video:[['asset','video','Video'],['t','n','Start (s)'],['d','n','Duration (0 = full)'],['fit','sel:cover,contain','Fit'],['vol','n','Volume 0–1'],['fi','n','Fade in (s)'],['fo','n','Fade out (s)']],
+  video:[['asset','video','Video'],['t','n','Start (s)'],['d','n','Duration (0 = full)'],['fit','sel:cover,contain','Fit'],['vol','vol1','Volume'],['fi','n','Fade in (s)'],['fo','n','Fade out (s)']],
   camera:[['preset','sel:panUp,panDown,panLeft,panRight,shake,zoomIn,zoomOut,reset','Preset'],['t','n','Start (s)'],['d','n','Duration (s)'],['amt','n','Strength']],
   text:[['text','area','Text'],['t','n','Start (s)'],['d','n','On screen (0 = auto)'],['x','n','X %'],['y','n','Y %'],['size','n','Size (px)'],['speed','n','Letters / sec'],['color','color','Colour'],['font','font','Font'],['align','sel:center,left,right','Align'],['fo','n','Fade out (s)'],['blip','chk','Typing sound']],
   boss:[['text','area','Lines (one per line)'],['t','n','Start (s)'],['size','n','Size (px)'],['speed','n','Letters / sec'],['hold','n','Hold before fading (s)'],['stagger','n','Gap between lines (s)'],['color','color','Colour'],['font','font','Font']],
@@ -834,6 +860,7 @@ function renderCse(){
     for(const [key,kind,label] of FIELDS[it.type]){
       const set=v=>{it[key]=v;saveCse()};
       if(['audio','image','video'].includes(kind)){const l=document.createElement('div');l.className='full';l.innerHTML=`<div class="note" style="margin:0">${esc(label)}</div>`;l.append(assetPicker(kind,it[key]||'',[['','Choose…']],v=>{set(v);if(kind==='video'&&v){const vv=document.createElement('video');vv.preload='metadata';vv.src=url(v);vv.onloadedmetadata=()=>{it._len=vv.duration;drawTimeline()}}renderCse()}));g.append(l);continue}
+      if(kind==='vol'||kind==='vol1'){const sl=volSlider(label,it[key],kind==='vol'?1.5:1,v=>set(v));sl.classList.add('full');g.append(sl);continue}
       let html;
       if(kind==='n')html=`<input class="inp" type="number" step="0.1" value="${num(it[key],0)}">`;
       else if(kind==='area')html=`<textarea class="inp">${esc(it[key]||'')}</textarea>`;
