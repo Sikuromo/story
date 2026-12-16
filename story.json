@@ -4,7 +4,6 @@
   "lib": [],
   "fonts": [],
   "pages": [
-   "2aujro6py26r",
    "bbo08y04ynlv"
   ],
   "title": "The Book of Clément Hermón",
@@ -14,17 +13,6 @@
   "fs": 20
  },
  "pages": {
-  "2aujro6py26r": {
-   "id": "2aujro6py26r",
-   "text": "",
-   "music": {
-    "mode": "stop",
-    "loop": true,
-    "resume": true,
-    "xfade": true,
-    "delay": 0
-   }
-  },
   "bbo08y04ynlv": {
    "id": "bbo08y04ynlv",
    "text": ""
