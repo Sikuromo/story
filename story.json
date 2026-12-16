@@ -75,7 +75,19 @@
    "bgBright": 0.2,
    "float": {
     "mode": "on",
-    "phrases": [],
+    "phrases": [
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*"
+    ],
     "rate": 0.6,
     "speed": 70,
     "size": 24,
