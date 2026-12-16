@@ -622,7 +622,7 @@ function showReady(force){
   const n=order().length,last=lastPage();
   if(!n){startScreen('No pages yet',editor?[['Open writer',()=>begin(0)]]:[]);return}
   let btns;
-  if(started)btns=[['Resume reading',closeMenu],['Start from the beginning',()=>jump(0),'big ghost']];
+  if(started)btns=[['Resume reading',()=>begin(cur)],['Start from the beginning',()=>begin(0),'big ghost']];
   else{btns=last>0?[[`Continue from page ${last+1}`,()=>begin(last)],['Start from the beginning',()=>begin(0),'big ghost']]:[['Begin reading',()=>begin(0)]]}
   const {s,c}=secChap(started?cur:last);
   startScreen(last>0||started?[s?.v.title,c?.v.title].filter(Boolean).join(' · ')||`Page ${(started?cur:last)+1} of ${n}`:'',btns,true);
@@ -640,8 +640,10 @@ async function begin(i){
     try{await Promise.race([document.fonts.ready,sleep(1500)])}catch(e){}
     applyMusic(i,true);applyFloat(i);applyBright(i);
     const bg=effBg(i),play=p.cut?.items?.length&&!seen.has(p.id)&&!writing;
-    const link=bg&&!play&&cardDue(p)?bgPrep(bg):null;
-    await maybeCard(p,link);
+    // starting or resuming always re-introduces where you are: the current section/chapter card, then the image reveal
+    const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
+    const link=bg&&!play&&card?bgPrep(bg):null;
+    if(card){await titleCard(sc,cc,link);if(hasT(p.section)||hasT(p.chapter))markSeen('tc-'+p.id)}
     if(play){await playCut(p.cut);markSeen(p.id)}
     if(bg){await bgReveal(bg,false,link)}else setPageColors(null);
     showText();s.style.opacity='1';
