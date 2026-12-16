@@ -98,7 +98,15 @@
   "ekauvmxylmq0": {
    "id": "ekauvmxylmq0",
    "text": "And with that final declaration, my vision faded.\n\n---",
-   "bgBright": 0
+   "bgBright": 0,
+   "float": {
+    "mode": "keep",
+    "phrases": [],
+    "rate": 0.6,
+    "speed": 70,
+    "size": 24,
+    "color": "#ffffff"
+   }
   }
  }
 }
