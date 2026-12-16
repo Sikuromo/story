@@ -225,7 +225,7 @@ function audioInit(){
 }
 function ramp(g,v,s){if(!AC)return;const t=AC.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);if(s>0)g.gain.linearRampToValueAtTime(v,t+s);else g.gain.setValueAtTime(v,t)}
 function elTrack(id,bus,loop){
-  const el=xo(new Audio());el.src=url(id);el.preload='auto';el.loop=!!loop;
+  const el=take('a',id)||xo(new Audio());if(!el.getAttribute('src'))el.src=url(id);el.preload='auto';el.loop=!!loop;
   const g=AC.createGain();g.gain.value=0;
   try{AC.createMediaElementSource(el).connect(g)}catch(e){}
   g.connect(bus);return {id,el,g};
@@ -390,7 +390,7 @@ function playCut(c){
         at(t,()=>im.animate([{opacity:0,transform:tr(s0),offset:0},{opacity:1,offset:clamp(fi/d,0,.49)},{opacity:1,offset:clamp(1-fo/d,.5,1)},{opacity:fo>0?0:1,transform:tr(s1),offset:1}],{duration:d*1000,fill:'forwards',easing:'linear'}));
       }
       if(it.type==='video'&&it.asset){
-        const v=xo(document.createElement('video'));v.className='cvid';v.src=url(it.asset);v.playsInline=true;v.preload='auto';v.muted=muted;v.volume=clamp(num(it.vol,1),0,1);
+        const v=take('v',it.asset)||xo(document.createElement('video'));v.className='cvid';if(!v.getAttribute('src'))v.src=url(it.asset);v.playsInline=true;v.preload='auto';v.muted=muted;v.volume=clamp(num(it.vol,1),0,1);
         v.style.objectFit=it.fit||'cover';stage.appendChild(v);media.push(v);
         const full=!num(it.d,0);
         at(t,()=>{v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});v.animate([{opacity:0},{opacity:1}],{duration:fi*1000||1,fill:'forwards'});
@@ -436,6 +436,34 @@ function camMove(cam,p,a,d){
 }
 $('#skip').onclick=()=>cutAbort&&cutAbort();
 
+/* ---------- preloading ----------
+   Images, sound effects and fonts: 5 pages back and 5 ahead.
+   Songs and videos (large): 1 page back and 2 ahead, to spare readers' data. */
+const pool=new Map();
+function take(kind,id){const k=kind+':'+id,v=pool.get(k);if(!v)return null;pool.delete(k);return v}
+function preload(i){
+  if(!meta)return;const n=order().length;if(!n)return;
+  const W={i:new Set(),a:new Set(),v:new Set()},add=(k,id)=>{if(id&&url(id))W[k].add(id)};
+  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',p.sfx);
+    for(const it of p.cut?.items||[]){if(it.type==='image')add('i',it.asset);if(it.type==='sfx')add('a',it.asset)}}
+  add('a',meta.flip);
+  for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++){const p=pageAt(j),m=p.music;
+    if(m?.mode==='play'){add('a',m.song);add('a',m.second?.song)}
+    for(const it of p.cut?.items||[])if(it.type==='video')add('v',it.asset)}
+  const playing=new Set([M.cur?.tr?.id,M.cur?.sec?.id].filter(Boolean));
+  const keep=new Set();
+  for(const k of 'iav')for(const id of W[k]){
+    const key=k+':'+id;if(k==='a'&&playing.has(id))continue;keep.add(key);if(pool.has(key))continue;
+    let el;
+    if(k==='i'){el=xo(new Image());el.decoding='async';el.src=url(id);el.decode?.().catch(()=>{})}
+    else if(k==='a'){el=xo(new Audio());el.preload='auto';el.src=url(id)}
+    else{el=xo(document.createElement('video'));el.preload='auto';el.muted=true;el.playsInline=true;el.src=url(id)}
+    pool.set(key,el);
+  }
+  for(const [key,el] of pool)if(!keep.has(key)){if(key[0]!=='i'){el.removeAttribute('src');try{el.load()}catch(e){}}pool.delete(key)}
+}
+async function loadAllFonts(){try{for(const f of meta?.fonts||[])document.fonts.load(`16px '${safeName(f.name)}'`).catch(()=>{})}catch(e){}}
+
 /* ---------- sections, chapters, title cards ---------- */
 const hasT=v=>!!(v&&v.title);
 function secChap(i){const s=effective(i,'section',hasT),c=effective(i,'chapter',hasT);return {s,c:c&&(!s||c.j>=s.j)?c:null}}
@@ -471,6 +499,7 @@ async function turn(i,dir){
   const n=order().length;if(busy||i<0||i>=n)return;busy=true;
   try{
     const prevBg=curBg;cur=i;try{localStorage.setItem('story-last',String(i))}catch(e){}
+    setTimeout(()=>preload(i),0);
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
     if(dir){if(p.sfx)playSfx(p.sfx);else if(meta?.flip)playSfx(meta.flip);t.classList.add('out')}
     applyMusic(i,true);applyFloat(i);
@@ -531,7 +560,7 @@ function closeMenu(){$('#start').style.display='none';menuGo=null}
 function jump(i){if(!started)return begin(i);closeMenu();if(i!==cur)turn(i,i>cur?1:-1)}
 $('#menub').onclick=()=>{if(started&&!busy)showReady(true)};
 async function begin(i){
-  audioInit();closeMenu();started=true;cur=i;
+  audioInit();closeMenu();started=true;cur=i;setTimeout(()=>preload(i),0);
   const s=$('#stage');s.style.opacity='0';
   busy=false;
   const p=pageAt(i);
@@ -839,7 +868,7 @@ async function reload(){
     const d=await loadStory();
     if(!d){meta=null;pages={};if(editor)startScreen('Your story is empty.',[['Start writing',createStory],['Sign out of writer',logout,'big ghost']]);else startScreen('Nothing has been published here yet.');return}
     meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id};
-    loadFonts();document.title=meta.title||'Story';showReady();
+    loadFonts();loadAllFonts();document.title=meta.title||'Story';showReady();preload(lastPage());
   }catch(e){startScreen(editor?'Could not load from GitHub. '+e.message:'The story could not be loaded. Try refreshing.',editor?[['Retry',reload],['Sign out of writer',logout,'big ghost']]:[['Retry',reload]])}
 }
 function showLogin(){
