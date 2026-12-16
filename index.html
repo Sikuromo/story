@@ -964,36 +964,38 @@ addEventListener('keydown',e=>{if(e.key==='Escape')hideMenu()});
    Keeps the last 50 text changes. A step is a burst of typing (ended by a short pause), a paste or an import,
    and it covers every page it touched, so undoing a paste also removes the pages it flowed onto. */
 const HMAX=50;let undoS=[],redoS=[],hBase=null,hT=null,hBusy=false;
-function hSnap(){const p=pageAt(cur);return{t:new Map(Object.values(pages).map(x=>[x.id,x])),order:[...(meta?.pages||[])],pid:p?.id,caret:document.activeElement===ed?ed.selectionStart:null}}
+// snapshots keep each page and the story settings as text, so every kind of edit (text, sliders, toggles, pickers,
+// sections, page order) can be undone, and nothing changed in place can slip past
+function hSnap(){const p=pageAt(cur);const m={...meta};delete m.pages;
+  return{t:new Map(Object.values(pages).map(x=>[x.id,JSON.stringify(x)])),meta:JSON.stringify(m),order:[...(meta?.pages||[])],pid:p?.id,caret:document.activeElement===ed?ed.selectionStart:null}}
 function histReset(){undoS=[];redoS=[];clearTimeout(hT);hBase=meta?hSnap():null}
 function histTouch(){if(hBusy||!hBase)return;clearTimeout(hT);hT=setTimeout(histCommit,900)}
 function histCommit(){
   clearTimeout(hT);if(hBusy||!hBase||!meta)return;
-  const now=hSnap(),b=hBase,tb={},ta={},ob={},oa={};let any=false;
+  const now=hSnap(),b=hBase,pb={},pa={};let any=false;
   for(const id of new Set([...b.t.keys(),...now.t.keys()])){
-    const x=b.t.get(id),y=now.t.get(id);
-    if(x===y||(x&&y&&x.text===y.text))continue;
-    any=true;if(x)tb[id]=x.text||'';if(y)ta[id]=y.text||'';
-    if(!y)ob[id]=x;if(!x)oa[id]=y;
+    const x=b.t.get(id),y=now.t.get(id);if(x===y)continue;
+    any=true;pb[id]=x??null;pa[id]=y??null;
   }
-  if(!any&&b.order.join()===now.order.join()){hBase=now;return}
-  undoS.push({ob:b.order,oa:now.order,tb,ta,objB:ob,objA:oa,pb:b.pid,cb:b.caret,pa:now.pid,ca:now.caret});
+  const mChanged=b.meta!==now.meta;
+  if(!any&&!mChanged&&b.order.join()===now.order.join()){hBase=now;return}
+  undoS.push({ob:b.order,oa:now.order,pb,pa,mb:mChanged?b.meta:null,ma:mChanged?now.meta:null,idb:b.pid,cb:b.caret,ida:now.pid,ca:now.caret});
   if(undoS.length>HMAX)undoS.shift();redoS=[];hBase=now;
 }
 function histApply(st,back){
-  const ord=back?st.ob:st.oa,gone=back?st.objA:st.objB,come=back?st.objB:st.objA,tt=back?st.tb:st.ta;
+  const ord=back?st.ob:st.oa,pg=back?st.pb:st.pa,mt=back?st.mb:st.ma;
   hBusy=true;
   try{
-    for(const id in gone)delete pages[id];
-    for(const id in come)pages[id]={...come[id],text:tt[id]??come[id].text};
-    for(const id in tt)if(!come[id]&&pages[id])pages[id]={...pages[id],text:tt[id]};
-    meta.pages=[...ord];saveMeta();
-    const pid=back?st.pb:st.pa,caret=back?st.cb:st.ca;
+    for(const id in pg){if(pg[id]==null)delete pages[id];else pages[id]=JSON.parse(pg[id])}
+    if(mt!=null)meta={...JSON.parse(mt),pages:[...ord]};else meta.pages=[...ord];
+    saveMeta();for(const id in pg)if(pages[id])scheduleSave();
+    if(mt!=null){loadFonts();loadAllFonts()}
+    const pid=back?st.idb:st.ida,caret=back?st.cb:st.ca;
     let i=order().indexOf(pid);
-    if(i<0){const ch=Object.keys(tt).map(id=>order().indexOf(id)).filter(x=>x>=0);i=ch.length?Math.min(...ch):cur}
+    if(i<0){const ch=Object.keys(pg).map(id=>order().indexOf(id)).filter(x=>x>=0);i=ch.length?Math.min(...ch):cur}
     cur=clamp(i,0,Math.max(0,order().length-1));try{localStorage.setItem('story-last',String(cur))}catch(e){}
-    ed.dataset.pid='';ed.blur();showText();refreshBg();
-    if(writing){ed.focus();const c=caret==null?ed.value.length:Math.min(caret,ed.value.length);ed.setSelectionRange(c,c)}
+    ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyFloat(cur);
+    if(writing){renderPanel();if(caret!=null){ed.focus();const c=Math.min(caret,ed.value.length);ed.setSelectionRange(c,c)}}
   }finally{hBusy=false}
   hBase=hSnap();
 }
@@ -1002,7 +1004,7 @@ function redo(){histCommit();const st=redoS.pop();if(!st)return toast('Nothing t
 addEventListener('keydown',e=>{
   if(!editor||!writing||!(e.ctrlKey||e.metaKey)||e.altKey)return;
   const k=e.key.toLowerCase();if(k!=='z'&&k!=='y')return;
-  const t=e.target;if(t!==ed&&/INPUT|TEXTAREA|SELECT/.test(t.tagName||''))return;   // other boxes keep their own undo
+  const t=e.target;if(t!==ed&&(t.tagName==='TEXTAREA'||(t.tagName==='INPUT'&&!/^(range|checkbox|radio|color|button|file)$/.test(t.type))))return;   // typing boxes keep their own undo
   e.preventDefault();e.stopPropagation();
   if(k==='y'||e.shiftKey)redo();else undo();
 },true);
