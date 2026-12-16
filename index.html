@@ -526,6 +526,8 @@ function spawnFloat(cfg,startAt){
   const dist=Math.hypot(to[0]-from[0],to[1]-from[1]);const dur=dist/clamp(num(cfg.speed,70),5,800)*1000;
   const an=el.animate([{transform:`translate(${from[0]}px,${from[1]}px) rotate(${rot}deg)`},{transform:`translate(${to[0]}px,${to[1]}px) rotate(${rot}deg)`}],{duration:dur,easing:'linear'});an.onfinish=()=>el.remove();
   if(startAt)an.currentTime=dur*startAt*0.85;
+  // letter by letter: new phrases appear already on screen (somewhere along their path), so the typing can be seen
+  else if(cfg.typed){const W2=innerWidth,H2=innerHeight;for(let k=0;k<12;k++){const t=.1+r()*.55,x=from[0]+(to[0]-from[0])*t,y=from[1]+(to[1]-from[1])*t;if(x>20&&x+w-40<W2-20&&y>20&&y+h-40<H2-20||k===11){an.currentTime=dur*t;break}}}
   // every phrase fades in (so nothing pops up when a page opens), and fades out after its lifetime if one is set
   const o=+el.style.opacity;el.animate([{opacity:0},{opacity:o}],{duration:startAt?1500:900,easing:'ease-out'});
   const life=num(cfg.life,0);
