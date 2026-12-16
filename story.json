@@ -11,6 +11,11 @@
     "id": "assets/gxbhdx90198g-white-snow-mountains.png",
     "name": "white snow mountains",
     "kind": "image"
+   },
+   {
+    "id": "assets/evqdm0pr2u50-day-no-i-m-not-a-human-ost.mp3",
+    "name": "Day - No, I'm Not a Human OST",
+    "kind": "audio"
    }
   ],
   "fonts": [],
@@ -43,7 +48,8 @@
     "loop": true,
     "resume": true,
     "xfade": true,
-    "delay": 0
+    "delay": 0,
+    "song": "assets/evqdm0pr2u50-day-no-i-m-not-a-human-ost.mp3"
    }
   }
  }
