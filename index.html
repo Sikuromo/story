@@ -1231,6 +1231,11 @@ function renderPanel(){
     const fs=document.createElement('select');fs.innerHTML=[['keep','Keep previous page\'s'],['on','On, with this list'],['off','Off']].map(([v,l])=>`<option value="${v}"${f.mode===v?' selected':''}>${l}</option>`).join('');
     const setF=patch=>{savePage(p.id,{float:{...f,...patch}});applyFloat(cur);};
     fs.onchange=()=>{setF({mode:fs.value});renderPanel()};P.append(fs);
+    // copy another page's floating text here (all its settings), to tweak it on this page
+    {const srcs=order().map((id,j)=>[j,pages[id]]).filter(([j,q])=>j!==cur&&q.float?.mode==='on'&&(q.float.phrases||[]).length);
+     if(srcs.length){const cs=document.createElement('select');cs.innerHTML='<option value="">Copy floating text from page…</option>'+srcs.map(([j,q])=>`<option value="${j}">Page ${j+1}: ${esc((q.float.phrases||[]).slice(0,3).join(', ')).slice(0,60)}</option>`).join('');
+       cs.onchange=()=>{const q=pageAt(+cs.value);if(!q)return;savePage(p.id,{float:JSON.parse(JSON.stringify({...q.float,mode:'on'}))});applyFloat(cur);renderPanel();toast(`✓ Copied floating text from page ${+cs.value+1}. Edit it here freely.`,3000,'ok')};
+       cs.style.marginTop='6px';P.append(cs)}}
     if(f.mode==='on'){
       const ta=field('Words / phrases, one per line',`<textarea class="inp">${esc((f.phrases||[]).join('\n'))}</textarea>`);
       ta.querySelector('textarea').onchange=e=>setF({phrases:e.target.value.split('\n').map(s=>s.trim()).filter(Boolean)});P.append(ta);
