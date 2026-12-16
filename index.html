@@ -689,8 +689,8 @@ function offerRestore(){
   loadFonts();loadAllFonts();if(started)showText();else showReady();
   failed=true;dirty=true;setStatus('Saving your offline changes…');flush();
 }
-function saveMeta(){meta={...meta};scheduleSave()}
-function savePage(id,patch){pages[id]={...pages[id],...patch};scheduleSave()}
+function saveMeta(){meta={...meta};scheduleSave();histTouch()}
+function savePage(id,patch){pages[id]={...pages[id],...patch};scheduleSave();histTouch()}
 
 /* ---------- uploads ---------- */
 const EXT={
@@ -829,6 +829,7 @@ function flowNow(paste){
   const target=pos||{i:cur,caret:ed.selectionStart};
   cur=target.i;try{localStorage.setItem('story-last',String(cur))}catch(e){}
   ed.dataset.pid='';ed.blur();showText();refreshBg();ed.focus();const c=Math.min(target.caret,ed.value.length);ed.setSelectionRange(c,c);
+  if(paste)histCommit();
   if(paste&&order().length>before)toast(`✓ Your paste flowed onto ${added} new page${added>1?'s':''}.`,5000,'ok');
 }
 ed.addEventListener('input',e=>{
@@ -868,6 +869,55 @@ ed.addEventListener('contextmenu',e=>{if(ed.selectionStart===ed.selectionEnd)ret
 addEventListener('mousedown',e=>{if(!$('#menu').contains(e.target))hideMenu()});
 addEventListener('keydown',e=>{if(e.key==='Escape')hideMenu()});
 
+
+
+/* ---------- undo / redo (Ctrl+Z, Ctrl+Shift+Z) ----------
+   Keeps the last 50 text changes. A step is a burst of typing (ended by a short pause), a paste or an import,
+   and it covers every page it touched, so undoing a paste also removes the pages it flowed onto. */
+const HMAX=50;let undoS=[],redoS=[],hBase=null,hT=null,hBusy=false;
+function hSnap(){const p=pageAt(cur);return{t:new Map(Object.values(pages).map(x=>[x.id,x])),order:[...(meta?.pages||[])],pid:p?.id,caret:document.activeElement===ed?ed.selectionStart:null}}
+function histReset(){undoS=[];redoS=[];clearTimeout(hT);hBase=meta?hSnap():null}
+function histTouch(){if(hBusy||!hBase)return;clearTimeout(hT);hT=setTimeout(histCommit,900)}
+function histCommit(){
+  clearTimeout(hT);if(hBusy||!hBase||!meta)return;
+  const now=hSnap(),b=hBase,tb={},ta={},ob={},oa={};let any=false;
+  for(const id of new Set([...b.t.keys(),...now.t.keys()])){
+    const x=b.t.get(id),y=now.t.get(id);
+    if(x===y||(x&&y&&x.text===y.text))continue;
+    any=true;if(x)tb[id]=x.text||'';if(y)ta[id]=y.text||'';
+    if(!y)ob[id]=x;if(!x)oa[id]=y;
+  }
+  if(!any&&b.order.join()===now.order.join()){hBase=now;return}
+  undoS.push({ob:b.order,oa:now.order,tb,ta,objB:ob,objA:oa,pb:b.pid,cb:b.caret,pa:now.pid,ca:now.caret});
+  if(undoS.length>HMAX)undoS.shift();redoS=[];hBase=now;
+}
+function histApply(st,back){
+  const ord=back?st.ob:st.oa,gone=back?st.objA:st.objB,come=back?st.objB:st.objA,tt=back?st.tb:st.ta;
+  hBusy=true;
+  try{
+    for(const id in gone)delete pages[id];
+    for(const id in come)pages[id]={...come[id],text:tt[id]??come[id].text};
+    for(const id in tt)if(!come[id]&&pages[id])pages[id]={...pages[id],text:tt[id]};
+    meta.pages=[...ord];saveMeta();
+    const pid=back?st.pb:st.pa,caret=back?st.cb:st.ca;
+    let i=order().indexOf(pid);
+    if(i<0){const ch=Object.keys(tt).map(id=>order().indexOf(id)).filter(x=>x>=0);i=ch.length?Math.min(...ch):cur}
+    cur=clamp(i,0,Math.max(0,order().length-1));try{localStorage.setItem('story-last',String(cur))}catch(e){}
+    ed.dataset.pid='';ed.blur();showText();refreshBg();
+    if(writing){ed.focus();const c=caret==null?ed.value.length:Math.min(caret,ed.value.length);ed.setSelectionRange(c,c)}
+  }finally{hBusy=false}
+  hBase=hSnap();
+}
+function undo(){histCommit();const st=undoS.pop();if(!st)return toast('Nothing to undo.',1500);histApply(st,true);redoS.push(st)}
+function redo(){histCommit();const st=redoS.pop();if(!st)return toast('Nothing to redo.',1500);histApply(st,false);undoS.push(st)}
+addEventListener('keydown',e=>{
+  if(!editor||!writing||!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  const k=e.key.toLowerCase();if(k!=='z'&&k!=='y')return;
+  const t=e.target;if(t!==ed&&/INPUT|TEXTAREA|SELECT/.test(t.tagName||''))return;   // other boxes keep their own undo
+  e.preventDefault();e.stopPropagation();
+  if(k==='y'||e.shiftKey)redo();else undo();
+},true);
+ed.addEventListener('paste',()=>histCommit());
 
 /* ---------- importing from Google Docs / Word ---------- */
 // Turns rich text into this story's own marks: **bold**, *italic*, [s:1.5]size[/s], blank lines kept. Fonts are ignored.
@@ -1120,7 +1170,7 @@ function movePage(d){
 }
 function delPage(){
   if(!delArm){delArm=true;renderPanel();setTimeout(()=>{delArm=false;renderPanel()},3000);return}
-  delArm=false;const id=order()[cur];meta.pages=meta.pages.filter(x=>x!==id);delete pages[id];saveMeta();
+  delArm=false;histCommit();const id=order()[cur];meta.pages=meta.pages.filter(x=>x!==id);delete pages[id];saveMeta();
   cur=clamp(cur,0,Math.max(0,order().length-1));showText();refreshBg();
 }
 function refreshBg(){applyBright(cur);const b=effBg(cur);if(b!==curBg)bgReveal(b,true);else setPageColors(b)}
@@ -1208,7 +1258,7 @@ async function loadStory(){
 }
 function useStory(d){
   meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id};
-  loadFonts();loadAllFonts();document.title=meta.title||'Story';showReady();preload(lastPage());
+  loadFonts();loadAllFonts();document.title=meta.title||'Story';histReset();showReady();preload(lastPage());
 }
 async function reload(){
   startScreen('Opening the story…');
