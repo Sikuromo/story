@@ -16,6 +16,11 @@
     "id": "assets/evqdm0pr2u50-day-no-i-m-not-a-human-ost.mp3",
     "name": "Day - No, I'm Not a Human OST",
     "kind": "audio"
+   },
+   {
+    "id": "assets/n0dwk6zh3aax-page-flip.mp3",
+    "name": "page flip",
+    "kind": "audio"
    }
   ],
   "fonts": [],
@@ -147,7 +152,8 @@
     "size": 14,
     "color": "#982525",
     "over": true
-   }
+   },
+   "sfx": "assets/n0dwk6zh3aax-page-flip.mp3"
   }
  }
 }
