@@ -30,7 +30,11 @@
    "text": "",
    "bg": "assets/gxbhdx90198g-white-snow-mountains.png",
    "section": {
-    "title": "Untitled section",
+    "title": "-[PROLOGUE]-",
+    "label": ""
+   },
+   "chapter": {
+    "title": "Untitled chapter",
     "label": ""
    }
   }
