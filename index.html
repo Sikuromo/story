@@ -431,7 +431,7 @@ function spawnStill(cfg,startAt){
   if(!stillBag.length){stillBag=cfg.phrases.map((_,k)=>k);for(let k=stillBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[stillBag[k],stillBag[j]]=[stillBag[j],stillBag[k]]}}
   const ph=cfg.phrases[stillBag.pop()];
   const el=document.createElement('div');el.className='fl st';
-  if(cfg.typed&&!startAt){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt .12s linear ${(k/cps).toFixed(3)}s both`;el.append(sp)})}
+  if(cfg.typed&&!startAt){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt 1ms steps(1,start) ${(k/cps).toFixed(3)}s both`;el.append(sp)})}
   else el.textContent=ph;
   el.style.fontSize=num(cfg.size,24)*(0.6+Math.random()*0.9)+'px';el.style.color=cfg.color||'#ffffff';
   const o=clamp(clamp(num(cfg.opacity,0.5),0,1)*(0.5+Math.random()),0,1);el.style.opacity='0';
@@ -442,7 +442,7 @@ function spawnStill(cfg,startAt){
   const boxes=[...L.querySelectorAll('.st')].filter(x=>x!==el&&!x.dataset.gone).map(x=>[+x.dataset.x,+x.dataset.y,x.offsetWidth,x.offsetHeight]);
   let x=0,y=0;for(let k=0;k<10;k++){x=10+Math.random()*Math.max(1,W-w-20);y=10+Math.random()*Math.max(1,H-h-20);if(!boxes.some(([bx,by,bw,bh])=>x<bx+bw&&bx<x+w&&y<by+bh&&by<y+h))break}
   el.dataset.x=x;el.dataset.y=y;el.style.transform=`translate(${x}px,${y}px) rotate(${rot}deg)`;
-  const life=Math.max(1,num(cfg.life,4))*1000*(0.8+Math.random()*0.4),fin=900,fout=1200;
+  const life=Math.max(1,num(cfg.life,4))*1000*(0.8+Math.random()*0.4),fin=cfg.typed&&!startAt?1:900,fout=1200;
   // fade in, hold, fade out; phrases seeded when the page opens start part-way through their life
   const total=fin+life+fout,an=el.animate([{opacity:0},{opacity:o,offset:fin/total},{opacity:o,offset:(fin+life)/total},{opacity:0}],{duration:total,fill:'forwards'});
   if(startAt)an.currentTime=Math.min(total*startAt*.8,total-fout-200);
@@ -550,7 +550,7 @@ function spawnFloat(cfg,startAt){
   const ph=nextPhrase(cfg.phrases);
   const el=document.createElement('div');el.className='fl';
   // letter by letter: each character fades in on its turn (phrases already mid-way across the screen arrive fully typed)
-  if(cfg.typed&&!startAt){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt .12s linear ${(k/cps).toFixed(3)}s both`;el.append(sp)})}
+  if(cfg.typed&&!startAt){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt 1ms steps(1,start) ${(k/cps).toFixed(3)}s both`;el.append(sp)})}
   else el.textContent=ph;
   const sz=num(cfg.size,24)*(0.6+Math.random()*0.9);
   el.style.fontSize=sz+'px';el.style.color=cfg.color||'#ffffff';const op=clamp(num(cfg.opacity,0.5),0,1);el.style.opacity=clamp(op*(0.5+Math.random()),0,1).toFixed(2);
@@ -573,7 +573,7 @@ function spawnFloat(cfg,startAt){
   // letter by letter: new phrases appear already on screen (somewhere along their path), so the typing can be seen
   else if(cfg.typed){const W2=innerWidth,H2=innerHeight;for(let k=0;k<12;k++){const t=.1+r()*.55,x=from[0]+(to[0]-from[0])*t,y=from[1]+(to[1]-from[1])*t;if(x>20&&x+w-40<W2-20&&y>20&&y+h-40<H2-20||k===11){an.currentTime=dur*t;break}}}
   // every phrase fades in (so nothing pops up when a page opens), and fades out after its lifetime if one is set
-  const o=+el.style.opacity;el.animate([{opacity:0},{opacity:o}],{duration:startAt?1500:900,easing:'ease-out'});
+  const o=+el.style.opacity;el.animate([{opacity:0},{opacity:o}],{duration:startAt?1500:cfg.typed?1:900,easing:'ease-out'});
   const life=num(cfg.life,0);
   if(life>0){const left=life*1000*(0.8+r()*0.4)-(startAt?an.currentTime*0.5:0);setTimeout(()=>{if(!el.isConnected)return;el.animate([{opacity:o},{opacity:0}],{duration:1200,fill:'forwards'}).onfinish=()=>el.remove()},Math.max(1500,left))}
 }
