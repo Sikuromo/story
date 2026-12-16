@@ -22,10 +22,13 @@ button{cursor:pointer}
 body.cutting #float{z-index:45}
 .fl{position:absolute;left:0;top:0;white-space:nowrap;text-shadow:0 2px 10px #000a;font-family:serif;will-change:transform}
 #stage{position:fixed;inset:0;z-index:3;display:grid;grid-template-columns:minmax(40px,1fr) minmax(0,min(72vw,920px)) minmax(40px,1fr);transition:opacity .9s}
-.side{background:none;border:0;display:grid;place-items:center;color:#fff;opacity:.55;transition:opacity .2s,background .2s}
-.side:hover{opacity:1;background:#ffffff0d}
-.side svg{width:clamp(28px,4vw,56px);height:auto;filter:drop-shadow(0 2px 6px #000a)}
-.side[disabled]{opacity:.12;cursor:default;background:none}
+.side{background:none;border:0;display:grid;place-items:center;color:#fff;padding:0}
+.sq{width:clamp(34px,3.6vw,48px);aspect-ratio:1;display:grid;place-items:center;background:#0000008c;border:1.5px solid #ffffff80;border-radius:6px;box-shadow:0 4px 14px #0008;transition:background .2s,border-color .2s,transform .15s}
+.sq svg{width:30%;height:auto}
+.side:hover .sq{background:#000c;border-color:#fff}
+.side:active .sq{transform:scale(.94)}
+.side[disabled]{cursor:default}
+.side[disabled] .sq{opacity:.25}
 #page{position:relative;height:100%;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 60px #000c;transition:background 1s;display:flex;flex-direction:column}
 #pnum{position:absolute;bottom:clamp(10px,2.2vh,22px);left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.55}
 #box{flex:1;overflow:auto;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
@@ -110,12 +113,12 @@ textarea.inp{min-height:80px;resize:vertical}
 <div id="bg"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div></div>
 <div id="float"></div>
 <main id="stage">
-  <button class="side" id="prev" aria-label="Previous page"><svg viewBox="0 0 60 30"><path d="M58 11H22V2L2 15l20 13v-9h36z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></button>
+  <button class="side" id="prev" aria-label="Previous page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M9 0v12L0 6z" fill="currentColor"/></svg></span></button>
   <section id="page">
     <div id="pnum"></div>
     <div id="box"><div id="text"></div><textarea id="ed" spellcheck="true" placeholder="Write this page. *italic*  **bold**  ##### for redacted. Highlight text and right-click for fonts and sizes."></textarea></div>
   </section>
-  <button class="side" id="next" aria-label="Next page"><svg viewBox="0 0 60 30"><path d="M2 11h36V2l20 13-20 13v-9H2z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></button>
+  <button class="side" id="next" aria-label="Next page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M1 0v12l9-6z" fill="currentColor"/></svg></span></button>
 </main>
 <div id="flash"></div>
 <div id="cut"><div id="cam"><div id="cstage"></div></div><div id="ctext"></div><button id="skip">Skip ›</button></div>
@@ -210,13 +213,6 @@ function playSfx(id,vol=1){
   if(!AC)return;
   const t=elTrack(id,sfxBus,false);t.g.gain.value=vol;t.el.play().catch(()=>{});
   t.el.onended=()=>{try{t.g.disconnect()}catch(e){}};return t;
-}
-function synthFlip(){
-  if(!AC)return;const d=.42,sr=AC.sampleRate,b=AC.createBuffer(1,sr*d,sr),x=b.getChannelData(0);
-  for(let i=0;i<x.length;i++){const p=i/x.length;const env=Math.pow(Math.sin(Math.PI*Math.min(1,p*1.25)),1.6)*(0.6+0.4*Math.sin(p*38));x[i]=(Math.random()*2-1)*env*0.5}
-  const s=AC.createBufferSource();s.buffer=b;const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=.8;
-  const t=AC.currentTime;f.frequency.setValueAtTime(3800,t);f.frequency.exponentialRampToValueAtTime(900,t+d);
-  const g=AC.createGain();g.gain.value=.55;s.connect(f).connect(g).connect(sfxBus);s.start();
 }
 function blip(){
   if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='square';o.frequency.value=880+Math.random()*120;
@@ -432,7 +428,7 @@ async function turn(i,dir){
   try{
     const prevBg=curBg;cur=i;try{localStorage.setItem('story-last',String(i))}catch(e){}
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
-    if(dir){if(p.sfx)playSfx(p.sfx);else if(meta?.flip)playSfx(meta.flip);else synthFlip();t.classList.add('out')}
+    if(dir){if(p.sfx)playSfx(p.sfx);else if(meta?.flip)playSfx(meta.flip);t.classList.add('out')}
     applyMusic(i,true);applyFloat(i);
     if(dir)await sleep(320);
     const play=!writing&&p.cut?.items?.length&&!seen.has(p.id);
@@ -645,7 +641,7 @@ function renderPanel(){
   P.append(Object.assign(H('STORY'),{className:'sec'}));
   const t=field('Title',`<input class="inp" value="${esc(meta.title||'')}">`);t.querySelector('input').onchange=e=>{meta.title=e.target.value;saveMeta()};P.append(t);
   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Default page-turn sound'}));
-  P.append(assetPicker('audio',meta.flip||'',[['','Built-in page flip']],v=>{meta.flip=v;saveMeta();renderPanel()}));
+  P.append(assetPicker('audio',meta.flip||'',[['','None']],v=>{meta.flip=v;saveMeta();renderPanel()}));
   const fd=document.createElement('label');fd.innerHTML='<div class="note">Default text font</div>';
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
