@@ -129,7 +129,8 @@
     "color": "#ff0000",
     "angled": true,
     "opacity": 1,
-    "over": true
+    "over": true,
+    "typed": true
    },
    "bgFade": false
   },
