@@ -3,7 +3,8 @@
  "meta": {
   "title": "Untitled story",
   "pages": [
-   "2aujro6py26r"
+   "2aujro6py26r",
+   "bbo08y04ynlv"
   ],
   "lib": [],
   "fonts": [],
@@ -23,6 +24,10 @@
     "xfade": true,
     "delay": 0
    }
+  },
+  "bbo08y04ynlv": {
+   "id": "bbo08y04ynlv",
+   "text": ""
   }
  }
 }
