@@ -9,7 +9,9 @@
    }
   ],
   "fonts": [],
-  "pages": [],
+  "pages": [
+   "95t0uins151k"
+  ],
   "title": "The Book of Clément Hermón",
   "flip": null,
   "xf": 3,
@@ -17,5 +19,10 @@
   "fs": 20,
   "layout": 4
  },
- "pages": {}
+ "pages": {
+  "95t0uins151k": {
+   "id": "95t0uins151k",
+   "text": ""
+  }
+ }
 }
