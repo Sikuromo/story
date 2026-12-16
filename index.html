@@ -406,6 +406,8 @@ function applyFloat(i){
   const cfg=e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null;
   document.body.classList.toggle('floatover',!!cfg?.over);
   if(JSON.stringify(cfg)===JSON.stringify(floatCfg))return;
+  // the floating text changed: phrases from before fade away quickly instead of finishing their trip
+  for(const el of document.querySelectorAll('#float .fl'))if(!el.dataset.gone){el.dataset.gone=1;el.animate([{opacity:getComputedStyle(el).opacity},{opacity:0}],{duration:600,fill:'forwards'}).onfinish=()=>el.remove()}
   floatCfg=cfg;clearTimeout(floatT);floatT=null;floatBag=[];
   if(!cfg)return;
   // a steady stream: phrases start already mid-way across the screen, then new ones keep coming at
