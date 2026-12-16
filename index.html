@@ -404,14 +404,21 @@ function applyFloat(i){
   const e=effective(i,'float',f=>f&&(f.mode==='on'||f.mode==='off'));
   const cfg=e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null;
   if(JSON.stringify(cfg)===JSON.stringify(floatCfg))return;
-  floatCfg=cfg;clearInterval(floatT);floatT=null;
+  floatCfg=cfg;clearTimeout(floatT);floatT=null;floatBag=[];
   if(!cfg)return;
-  const tick=()=>spawnFloat(cfg);tick();
-  floatT=setInterval(tick,1000/clamp(num(cfg.rate,.6),.05,8));
+  // a steady stream: phrases start already mid-way across the screen, then new ones keep coming at
+  // slightly uneven gaps (never in clumps), going through the whole list before repeating
+  const gap=1000/clamp(num(cfg.rate,.6),.05,8);
+  const seed=Math.min(40,Math.round(clamp(num(cfg.rate,.6),.05,8)*12));
+  for(let k=0;k<seed;k++)spawnFloat(cfg,Math.random());
+  const tick=()=>{if(floatCfg!==cfg)return;if(!document.hidden)spawnFloat(cfg,0);floatT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
+  floatT=setTimeout(tick,gap*Math.random());
 }
-function spawnFloat(cfg){
-  const L=$('#float');if(L.childElementCount>60)return;
-  const ph=cfg.phrases[Math.floor(Math.random()*cfg.phrases.length)];
+let floatBag=[];
+function nextPhrase(list){if(!floatBag.length){floatBag=list.map((_,k)=>k);for(let k=floatBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[floatBag[k],floatBag[j]]=[floatBag[j],floatBag[k]]}}return list[floatBag.pop()]}
+function spawnFloat(cfg,startAt){
+  const L=$('#float');if(L.childElementCount>160)return;
+  const ph=nextPhrase(cfg.phrases);
   const el=document.createElement('div');el.className='fl';el.textContent=ph;
   const sz=num(cfg.size,24)*(0.6+Math.random()*0.9);
   el.style.fontSize=sz+'px';el.style.color=cfg.color||'#ffffff';const op=clamp(num(cfg.opacity,0.5),0,1);el.style.opacity=clamp(op*(0.5+Math.random()),0,1).toFixed(2);
@@ -429,7 +436,7 @@ function spawnFloat(cfg){
     const edge=Math.floor(r()*4),pts=[[-w,r()*H],[W+40,r()*H],[r()*W,-h],[r()*W,H+40]];from=pts[edge];to=pts[[1,0,3,2][edge]];
   }
   const dist=Math.hypot(to[0]-from[0],to[1]-from[1]);const dur=dist/clamp(num(cfg.speed,70),5,800)*1000;
-  el.animate([{transform:`translate(${from[0]}px,${from[1]}px) rotate(${rot}deg)`},{transform:`translate(${to[0]}px,${to[1]}px) rotate(${rot}deg)`}],{duration:dur,easing:'linear'}).onfinish=()=>el.remove();
+  const an=el.animate([{transform:`translate(${from[0]}px,${from[1]}px) rotate(${rot}deg)`},{transform:`translate(${to[0]}px,${to[1]}px) rotate(${rot}deg)`}],{duration:dur,easing:'linear'});an.onfinish=()=>el.remove();if(startAt)an.currentTime=dur*startAt*0.85;
 }
 
 /* ---------- cutscenes ---------- */
