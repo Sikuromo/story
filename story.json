@@ -121,7 +121,7 @@
     "opacity": 1,
     "over": true
    },
-   "bgFade": false
+   "bgFade": null
   }
  }
 }
