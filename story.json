@@ -118,7 +118,8 @@
     "speed": 70,
     "size": 24,
     "color": "#982525",
-    "angled": true
+    "angled": true,
+    "opacity": 1
    },
    "bgFade": false
   }
