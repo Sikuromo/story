@@ -42,13 +42,13 @@ body.cutting #float{z-index:45}
 #sect span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #sect .s2{font-size:10px;font-weight:500;letter-spacing:.12em;opacity:.7}
 #sect .s2+span{font-size:12px}
-#box{flex:1;min-height:0;overflow:hidden;padding:4px 28px 16px;margin-bottom:50px;scrollbar-width:thin}
+#box{flex:1;min-height:0;overflow:hidden;padding:4px 28px 4px;margin-bottom:42px;scrollbar-width:thin}
 #text,.mtext{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:80ch;margin:0 auto}
 #text p,.mtext p{margin:0 0 1.45em;overflow-wrap:break-word}
 #text p.gap,.mtext p.gap{margin:0;line-height:1.5em}
 .brk{border:0;border-top:1px solid currentColor;opacity:.85;margin:0 0 1.45em;height:0}
 #meas{position:fixed;left:-30000px;top:0;width:920px;height:1000px;visibility:hidden;pointer-events:none;display:flex;flex-direction:column;padding:64px 48px 0}
-#meas .mbox{flex:1;min-height:0;overflow:hidden;padding:4px 28px 16px;margin-bottom:50px}
+#meas .mbox{flex:1;min-height:0;overflow:hidden;padding:4px 28px 4px;margin-bottom:42px}
 .redact{display:inline-block;height:1.05em;vertical-align:-.18em;background:#000;border-radius:0}
 #ed{display:none;width:100%;max-width:86ch;margin:0 auto;height:100%;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:serif;font-size:16px;line-height:1.8;color:var(--ink)}
 body.writing #ed{display:block}
@@ -369,9 +369,9 @@ async function bgReveal(id,quick,link){
   setBgLayer(id);
   await sleep(clamp(num(meta?.bgHold,0.4),0,10)*1000);
   $('#box').scrollTop=0;showText();
-  st.style.transition='opacity 1.6s ease';st.style.opacity='1';
-  pg.animate([{filter:'blur(9px)'},{filter:'blur(0px)'}],{duration:1600,easing:'ease-out'});
-  await fadeEl(F,1,0,1700,'ease-in-out');
+  st.style.transition='opacity .7s ease';st.style.opacity='1';
+  pg.animate([{filter:'blur(9px)'},{filter:'blur(0px)'}],{duration:700,easing:'ease-out'});
+  await fadeEl(F,1,0,900,'ease-in-out');
   F.getAnimations().forEach(a=>a.cancel());F.style.opacity='0';document.body.classList.remove('undercard');st.style.transition='';
 }
 
@@ -827,7 +827,7 @@ function findCut(t){
   const largest=list=>{let lo=0,hi=list.length-1,best=-1;while(lo<=hi){const mid=(lo+hi)>>1;if(fits(t.slice(0,list[mid]))){best=list[mid];lo=mid+1}else hi=mid-1}return best};
   const word=largest(cands(/\s+/g));
   const sent=largest(cands(/[.!?…]["”’)\]*]*\s+|\n\s*\n\s*/g));
-  if(sent>0&&sent>=word*0.5)return sent;   // move whole sentences, unless that would leave the page half empty
+  // like a printed book: fill the page to the last word that fits; the paragraph carries on at the top of the next page
   if(word>0)return word;
   let lo=1,hi=t.length-1,best=1;while(lo<=hi){const mid=(lo+hi)>>1;if(fits(t.slice(0,mid))){best=mid;lo=mid+1}else hi=mid-1}
   return best;
@@ -848,10 +848,12 @@ function flow(i,caret){
     const raw=t.slice(cut),lead=raw.length-raw.replace(/^\s+/,'').length;
     let [head,tail]=balance(t.slice(0,cut).replace(/\s+$/,''),raw.replace(/^\s+/,''));
     const pre=tail.length-raw.replace(/^\s+/,'').length;
+    // remember how the cut joined (mid-paragraph: a space or line break), so re-packing can join it back the same way
+    const ws=t.slice(0,cut).match(/\s*$/)[0]+raw.match(/^\s*/)[0],cont=/\n\s*\n/.test(ws)?null:(ws.includes('\n')?'\n':' ');
     savePage(id,{text:head});
     const nid=ids[i+1],np=nid&&pages[nid];
-    if(np&&!hasT(np.section)&&!hasT(np.chapter))savePage(nid,{text:tail+(np.text?'\n\n'+np.text:'')});
-    else{const nw=uid();pages[nw]={id:nw,text:tail};const o=[...meta.pages];o.splice(o.indexOf(id)+1,0,nw);meta.pages=o;saveMeta();savePage(nw,{text:tail});made++}
+    if(np&&!hasT(np.section)&&!hasT(np.chapter))savePage(nid,{text:tail+(np.text?(np.cont||'\n\n')+np.text:''),cont});
+    else{const nw=uid();pages[nw]={id:nw,text:tail,cont};const o=[...meta.pages];o.splice(o.indexOf(id)+1,0,nw);meta.pages=o;saveMeta();savePage(nw,{text:tail});made++}
     if(caret!=null&&(pos?pos.i:i)===i){const c=pos?pos.caret:caret;if(c>=cut)pos={i:i+1,caret:Math.max(0,c-cut-lead+pre)};else if(!pos)pos={i,caret:c}}
     i++;
   }
@@ -860,26 +862,33 @@ function flow(i,caret){
 /* Re-cuts every page to the fixed page, once after the switch to fixed pages and whenever the text size changes.
    Text only ever moves forward onto the next page, the same way typing overflow does. */
 async function reflowAll(force){
-  if(!editor||!meta||(!force&&meta.layout===2))return;
+  if(!editor||!meta||(!force&&meta.layout>=3))return;
   try{await Promise.race([document.fonts.ready,sleep(3000)])}catch(e){}
-  const before=order().length;
-  for(let i=0;i<order().length;i++)flow(i);
-  meta.layout=2;saveMeta();histReset();showText();
+  const before=order().length,repack=(meta.layout||0)<3;
+  histCommit();
+  if(repack){for(let i=0;i<order().length;)i=repackRange(i)}   // one time: fill pages to the last word (pages with their own settings stay put)
+  else for(let i=0;i<order().length;i++)flow(i);
+  meta.layout=3;saveMeta();histCommit();cur=clamp(cur,0,Math.max(0,order().length-1));showText();
   const added=order().length-before;
-  toast(added>0?`✓ Pages re-fitted to the page size (${added} new page${added>1?'s':''}).`:'✓ Pages checked against the page size.',4000,'ok');
+  if(repack)toast(`✓ Pages now fill to the last line, like a printed book (${order().length} page${order().length>1?'s':''}). Ctrl+Z undoes it.`,6000,'ok');else toast(added>0?`✓ Pages re-fitted to the page size (${added} new page${added>1?'s':''}).`:'✓ Pages checked against the page size.',4000,'ok');
 }
 // "Re-pack": joins this chapter's plain pages (pages with only text, no background, music, sound or cutscene of
 // their own) and lets the text flow again, so pages fill up. Pages with their own settings stay where they are.
-const isPlain=p=>Object.entries(p).every(([k,v])=>k==='id'||k==='text'||v==null||v===''||(typeof v==='object'&&(v.mode==='keep'||(Array.isArray(v.items)&&!v.items.length)||!Object.keys(v).length)));
+const isPlain=p=>Object.entries(p).every(([k,v])=>k==='id'||k==='text'||k==='cont'||v==null||v===''||(typeof v==='object'&&(v.mode==='keep'||(Array.isArray(v.items)&&!v.items.length)||!Object.keys(v).length)));
+function repackRange(a){
+  const ids=order();let end=a+1;while(end<ids.length&&!hasT(pageAt(end).section)&&!hasT(pageAt(end).chapter))end++;
+  let anchorId=ids[a];
+  for(let k=a+1;k<end;k++){const id=ids[k],p=pages[id];
+    if(isPlain(p)){const at=pages[anchorId],j=p.cont||'\n\n';savePage(anchorId,{text:at.text&&at.text.trim()&&p.text&&p.text.trim()?at.text.replace(/\s+$/,'')+j+p.text.replace(/^\s+/,''):(at.text||'')+(p.text||'')});meta.pages=meta.pages.filter(x=>x!==id);delete pages[id]}
+    else{flow(order().indexOf(anchorId));anchorId=id}}
+  flow(order().indexOf(anchorId));
+  let n=order().indexOf(anchorId)+1;while(n<order().length&&!hasT(pageAt(n).section)&&!hasT(pageAt(n).chapter))n++;
+  return n;
+}
 function repackChapter(){
   histCommit();
   const ids=order();let a=cur;while(a>0&&!hasT(pageAt(a).section)&&!hasT(pageAt(a).chapter))a--;
-  let end=cur+1;while(end<ids.length&&!hasT(pageAt(end).section)&&!hasT(pageAt(end).chapter))end++;
-  const before=order().length;let anchorId=ids[a];
-  for(let k=a+1;k<end;k++){const id=ids[k],p=pages[id];
-    if(isPlain(p)){const at=pages[anchorId];savePage(anchorId,{text:[at.text,p.text].filter(x=>x&&x.trim()).join('\n\n')});meta.pages=meta.pages.filter(x=>x!==id);delete pages[id]}
-    else{flow(order().indexOf(anchorId));anchorId=id}}
-  flow(order().indexOf(anchorId));saveMeta();histCommit();
+  const before=order().length;repackRange(a);saveMeta();histCommit();
   cur=clamp(order().indexOf(ids[a]),0,order().length-1);showText();refreshBg();
   const d=before-order().length;toast(d>0?`✓ Re-packed: ${d} fewer page${d>1?'s':''}. Ctrl+Z undoes it.`:'✓ This chapter is already packed.',4000,'ok');
 }
