@@ -234,6 +234,7 @@ function render(src){
 
 /* ---------- fonts ---------- */
 function loadFonts(){
+  try{storyF=null}catch(e){}
   $('#fontfaces').textContent=(meta?.fonts||[]).map(f=>`@font-face{font-family:'${safeName(f.name)}';src:url("${url(f.id)}");font-display:swap}`).join('\n');
   document.documentElement.style.setProperty('--font',meta?.font?`'${safeName(meta.font)}',serif`:'serif');
   document.documentElement.style.setProperty('--fs',num(meta?.textSize,16)+'px');
@@ -547,25 +548,40 @@ function showText(){
 }
 /* Pages don't scroll: if an authored page is taller than this reader's screen, the text shrinks a little to fit.
    Only on very small screens (past 78%) does the page fall back to scrolling, so nothing is ever cut off. */
-let fillF=null;   // the size full pages use on this screen; short pages match it so sizes stay consistent
+/* Text scales to the reader's screen with ONE size for the whole story: the largest size at which every page
+   fits this screen (between 60% and 170% of the set size). Pages never get different sizes, and nothing is cut off.
+   Each page is measured in the real reading box, all inside one step, so nothing flickers. */
+let storyF=null,fitT;
+function boxRoom(box){const cs=getComputedStyle(box);return box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)}
+function computeF(){
+  const box=$('#box'),t=$('#text'),base=num(meta?.textSize,16),room=boxRoom(box);
+  if(room<40)return null;
+  const keepH=t.innerHTML,keepF=t.style.fontSize;
+  const ok=f=>{t.style.fontSize=(base*f)+'px';return box.scrollHeight<=box.clientHeight+1&&t.offsetHeight<=room+1};
+  let hi=1.7;
+  for(const id of order()){
+    const tx=pages[id]?.text||'';if(!tx.trim())continue;
+    t.innerHTML=render(tx);if(ok(hi))continue;
+    let lo=0.6;if(!ok(lo)){continue}   // a page too long even at 60% handles itself below
+    for(let k=0;k<8;k++){const mid=(lo+hi)/2;if(ok(mid))lo=mid;else hi=mid}
+    hi=lo;
+  }
+  t.innerHTML=keepH;t.style.fontSize=keepF;
+  return Math.floor(hi*100)/100;
+}
 function fitPage(){
   const box=$('#box'),t=$('#text');t.style.fontSize='';box.classList.remove('spill');
-  if(writing)return;
-  // Text scales to this reader's screen: full pages grow or shrink so they fill the page without cutting off.
-  const base=num(meta?.textSize,16),cs=getComputedStyle(box),room=box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  const set=f=>{t.style.fontSize=(base*f)+'px'};
-  const ok=f=>{set(f);return box.scrollHeight<=box.clientHeight+1&&t.offsetHeight<=room+1};
-  // a page counts as full when the story carries on onto the next page (same chapter), however much of this screen it covers
-  const nx=pageAt(cur+1),full=!!nx&&!hasT(nx.section)&&!hasT(nx.chapter);
-  let lo=0.5,hi=1.7;
-  if(!ok(lo)){set(lo);box.classList.add('spill');return}
-  if(ok(hi))lo=hi;else for(let k=0;k<9;k++){const mid=(lo+hi)/2;if(ok(mid))lo=mid;else hi=mid}
-  let f=lo;
-  if(full){if(fillF!=null)f=Math.min(f,fillF*1.12);else fillF=f}else f=Math.min(f,fillF??1);
-  set(f);
+  if(writing||!meta)return;
+  if(storyF==null)storyF=computeF();
+  const base=num(meta?.textSize,16),room=boxRoom(box);let f=storyF??1;
+  const ok=()=>{t.style.fontSize=(base*f)+'px';return box.scrollHeight<=box.clientHeight+1&&t.offsetHeight<=room+1};
+  while(!ok()&&f>0.5)f-=0.03;   // safety net for an unusually long page
+  if(!ok())box.classList.add('spill');
 }
-let fitT;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(()=>{fillF=null;fitPage()},150)});
-document.fonts?.addEventListener?.('loadingdone',()=>fitPage());
+const refit=()=>{storyF=null;fitPage()};
+if(window.ResizeObserver){let lastSz='';new ResizeObserver(()=>{const b=$('#box'),sz=b.clientWidth+'x'+b.clientHeight;if(sz!==lastSz&&b.clientHeight>40){lastSz=sz;clearTimeout(fitT);fitT=setTimeout(refit,120)}}).observe($('#box'))}
+addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(refit,150)});
+document.fonts?.addEventListener?.('loadingdone',()=>refit());
 async function turn(i,dir){
   const n=order().length;if(busy||i<0||i>=n)return;busy=true;
   try{
@@ -724,7 +740,7 @@ function offerRestore(){
   failed=true;dirty=true;setStatus('Saving your offline changes…');flush();
 }
 function saveMeta(){meta={...meta};scheduleSave();histTouch()}
-function savePage(id,patch){pages[id]={...pages[id],...patch};scheduleSave();histTouch()}
+function savePage(id,patch){storyF=null;pages[id]={...pages[id],...patch};scheduleSave();histTouch()}
 
 /* ---------- uploads ---------- */
 const EXT={
@@ -1292,7 +1308,7 @@ async function loadStory(){
 }
 function useStory(d){
   meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id};
-  loadFonts();loadAllFonts();document.title=meta.title||'Story';histReset();showReady();preload(lastPage());
+  storyF=null;loadFonts();loadAllFonts();document.title=meta.title||'Story';histReset();showReady();preload(lastPage());
 }
 async function reload(){
   startScreen('Opening the story…');
