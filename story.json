@@ -37,7 +37,14 @@
     "title": "Stubbornness in the Face of Icy Death",
     "label": ""
    },
-   "bgBright": 0.85
+   "bgBright": 0.85,
+   "music": {
+    "mode": "play",
+    "loop": true,
+    "resume": true,
+    "xfade": true,
+    "delay": 0
+   }
   }
  }
 }
