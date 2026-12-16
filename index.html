@@ -130,9 +130,6 @@ textarea.inp{min-height:80px;resize:vertical}
 #login label{display:grid;gap:4px;font-size:13px}
 #toast.ok{background:#0f3d24f2;border-color:#4fd18b;font-weight:600}
 #toast.bad{background:#4a1416f2;border-color:#ff7b7b}
-#restore{position:fixed;inset:0;z-index:115;display:none;place-items:center;background:#000b;padding:16px}
-#restore>div{background:var(--ui);border:1px solid var(--uiline);border-radius:12px;padding:20px;width:min(440px,100%)}
-#restore h2{margin:0 0 8px;font-size:20px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:120;background:#000d;border:1px solid #fff3;border-radius:8px;padding:10px 16px;display:none;max-width:90vw}
 #prog{position:fixed;left:0;top:0;height:3px;background:var(--acc);z-index:130;width:0;transition:width .2s}
 @media(max-width:700px){#stage{grid-template-columns:0 minmax(0,1fr) 0}
@@ -171,7 +168,6 @@ textarea.inp{min-height:80px;resize:vertical}
 <label>Token<input class="inp" name="token" type="password" autocomplete="off" required></label>
 <p id="lmsg" class="note" style="color:#ff9a9a"></p>
 <div class="row"><button class="big" type="submit">Sign in</button><button class="ghost" type="button" id="lcancel">Cancel</button></div></form></div>
-<div id="restore"><div><h2>Restore unsaved changes?</h2><p class="note" style="font-size:14px"></p><div class="row"><button class="big" data-a="yes">Restore</button><button class="ghost" data-a="no">Discard them</button></div></div></div>
 <div id="toast"></div>
 <div id="prog"></div>
 
@@ -646,13 +642,14 @@ addEventListener('online',()=>{if(dirty&&editor){setStatus('Back online, saving�
 addEventListener('offline',()=>{if(editor){failed=true;setStatus('Offline. Changes kept on this device.');toast('You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.',8000)}});
 addEventListener('beforeunload',e=>{if(dirty){keepDraft();flush();e.preventDefault();e.returnValue=''}});
 function offerRestore(){
+  // A draft only exists while changes have not reached GitHub (it is deleted after every successful save),
+  // so it always holds the newest work: put it back and save it before anything else.
   let d=null;try{d=JSON.parse(localStorage.getItem(draftKey())||'null')}catch(e){}
   if(!d?.meta||!d.pages)return;
   if(JSON.stringify({meta:d.meta,pages:d.pages})===JSON.stringify({meta,pages})){dropDraft();return}
-  const R=$('#restore');R.style.display='grid';
-  R.querySelector('p').textContent=`You have changes from ${new Date(d.t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})} that never reached GitHub (for example, the tab closed while you were offline).`;
-  R.querySelector('[data-a=yes]').onclick=()=>{meta={lib:[],fonts:[],pages:[],...d.meta};pages=d.pages;R.style.display="none";loadFonts();loadAllFonts();if(started)showText();else showReady();dirty=true;flush();toast('Restored your unsaved changes. Saving now…',5000)};
-  R.querySelector('[data-a=no]').onclick=()=>{dropDraft();R.style.display='none'};
+  meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages))pages[id]={...p,id};
+  loadFonts();loadAllFonts();if(started)showText();else showReady();
+  failed=true;dirty=true;setStatus('Saving your offline changes…');flush();
 }
 function saveMeta(){meta={...meta};scheduleSave()}
 function savePage(id,patch){pages[id]={...pages[id],...patch};scheduleSave()}
