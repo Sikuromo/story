@@ -19,7 +19,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 #bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0b0a0e}
-.bgl{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgb,1)));opacity:0;transform:scale(var(--bgs,1));transition:opacity 1.2s,filter .8s,transform .8s}
+.bgl{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgb,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter .8s,transform .8s}
 .bgl.on{opacity:1}
 #float{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 body.cutting #float{z-index:45}
@@ -313,8 +313,8 @@ function applyMusic(i,turned){
 /* ---------- backgrounds & page gradient ---------- */
 let curBg=null,bgFlip=false;const palCache={};
 const effNum=(i,k,lo,hi)=>{const e=effective(i,k,v=>typeof v==='number');return e?clamp(e.v,lo,hi):1};
-const effBright=i=>effNum(i,'bgBright',0,2),effScale=i=>effNum(i,'bgScale',.5,3);
-function applyBright(i){const r=document.documentElement.style;r.setProperty('--bgb',String(effBright(i)));r.setProperty('--bgs',String(effScale(i)))}
+const effBright=i=>effNum(i,'bgBright',0,2),effScale=i=>effNum(i,'bgScale',.5,3),effSx=i=>effNum(i,'bgSx',.5,3),effSy=i=>effNum(i,'bgSy',.5,3);
+function applyBright(i){const r=document.documentElement.style;r.setProperty('--bgb',String(effBright(i)));r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
 function effBg(i){const e=effective(i,'bg',v=>!!v);return e&&e.v!=='-'?e.v:null}
 async function palette(id){
   if(palCache[id])return palCache[id];
@@ -1022,10 +1022,11 @@ function renderPanel(){
       } else P.append(Object.assign(document.createElement('div'),{className:'note',textContent:eff?`Part of "${eff.v.title}" (from page ${eff.j+1}).`:`Not in a ${nm} yet.`}));
     }
     P.append(H('BACKGROUND'),assetPicker('image',p.bg||'',[['','Keep previous page\'s'],['-','No background']],v=>{savePage(p.id,{bg:v});refreshBg()}));
-    for(const [k,label,max,cssv,eff] of [['bgBright','Brightness',2,'--bgb',effBright],['bgScale','Size',3,'--bgs',effScale]]){
+    for(const [k,label,max,cssv,eff] of [['bgBright','Brightness',2,'--bgb',effBright],['bgScale','Size',3,'--bgs',effScale],['bgSx','Stretch sideways',3,'--bgx',effSx],['bgSy','Stretch up/down',3,'--bgy',effSy]]){
+     const minHalf=k!=='bgBright';
      const own=typeof p[k]==='number',eb=effective(cur,k,v=>typeof v==='number');
-     const sl=volSlider(label,eff(cur),max,v=>{savePage(p.id,{[k]:k==='bgScale'?Math.max(.5,v):v});applyBright(cur);renderPanel()},v=>document.documentElement.style.setProperty(cssv,String(k==='bgScale'?Math.max(.5,v):v)));
-     if(k==='bgScale')sl.querySelector('input').min='50';
+     const sl=volSlider(label,eff(cur),max,v=>{savePage(p.id,{[k]:minHalf?Math.max(.5,v):v});applyBright(cur);renderPanel()},v=>document.documentElement.style.setProperty(cssv,String(minHalf?Math.max(.5,v):v)));
+     if(minHalf)sl.querySelector('input').min='50';
      P.append(sl);
      const nr=document.createElement('div');nr.className='row';
      nr.append(Object.assign(document.createElement('span'),{className:'note',style:'flex:1',textContent:own?'Set on this page. Later pages follow it until one sets its own.':eb?`Following page ${eb.j+1}. Move the slider to change it from here on.`:'Move the slider to change it from this page on.'}));
