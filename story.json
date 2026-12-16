@@ -100,12 +100,24 @@
    "text": "And with that final declaration, my vision faded.\n\n---",
    "bgBright": 0,
    "float": {
-    "mode": "keep",
-    "phrases": [],
+    "mode": "on",
+    "phrases": [
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*"
+    ],
     "rate": 0.6,
     "speed": 70,
     "size": 24,
-    "color": "#ffffff"
+    "color": "#982525"
    },
    "bgFade": false
   }
