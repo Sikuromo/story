@@ -30,19 +30,29 @@
    "q0w4p1k54qdh",
    "w4rew4kz58ld",
    "ekauvmxylmq0",
-   "081r3ekmwvjz"
+   "081r3ekmwvjz",
+   "s6mn8ff3t1bi",
+   "syz98ll6t1bm",
+   "2gbr944ft1bo",
+   "lndd35tvt1bq",
+   "4k8zv0txt1br",
+   "qbvci559t1bt",
+   "7xfam5ngt1bu",
+   "4a86vkzxt1bw",
+   "wou3a9xut1bx"
   ],
   "title": "The Book of Clément Hermón",
   "flip": null,
   "xf": 3,
   "blur": 6,
   "fs": 20,
-  "layout": 4
+  "layout": 4,
+  "textSize": 38
  },
  "pages": {
   "95t0uins151k": {
    "id": "95t0uins151k",
-   "text": "???: \"Ahhh, damnit, I really screwed up this time...\"\n\nIt was cold and desolate, as things usually tend to be out here. The wind was howling. I'd managed to crawl into a dark cave, but that didn't save me from the cold, just the snow.\n\n*Drip, drip, drip.*\n\n???: \"To think that I'd actually be caught off guard like that...that's what I get for getting cocky, haha-\"\n\nMy conjecture was cut short by the feeling of something hot rising in my throat, obstructing my voice. I instinctively tried to cough it out, but upon doing so, liquid spilled out in front of me. It tasted like iron. I put my ungloved right hand onto it to hopefully siphon some of that warmth. Although it had been hot in my throat just a second ago, it now felt like water on the verge of freezing. I instead put my hand to my stomach, only to feel something wet meet my touch.\n\n???: “Yeah, this one’s fatal…that last attack left a deep gash. I’m glad I can’t feel it, at least.”\n\nI brought my blood-soaked hand to my gaze and turned it around, just to stare at my palm for a few seconds. I squinted my eyes to try and inspect it, but in this darkness, I could barely even make the shape of my hand out. The one thing that I could tell is that it’d lost most of its color by this point.\n\n???: \"I'm surprised I can still feel anything with this hand, I'd thought for sure it would've been fully frostbitten by now. Not like that makes much of a difference though, it’ll freeze over sooner or later.\"",
+   "text": "???: \"Ahhh, damnit, I really screwed up this time...\"\n\nIt was cold and desolate, as things usually tend to be out here. The wind was howling. I'd managed to crawl into a dark cave, but that didn't save me from the cold, just the snow.\n\n*Drip, drip, drip.*\n\n???: \"To think that I'd actually be caught off guard like that...that's what I get for getting cocky,",
    "bg": "assets/gxbhdx90198g-white-snow-mountains.png",
    "section": {
     "title": "-[PROLOGUE]-",
@@ -67,21 +77,21 @@
   },
   "juxeo9343z53": {
    "id": "juxeo9343z53",
-   "text": "I let out a sigh, lamenting my circumstances. Would *The ???* really go out like this?\n\nUsing my gloved hand, I pulled myself across the floor to the wall of the cave so that I could lay my back against it. The whole way there, the sound of dripping persisted. After getting to the wall, I tried to reach for my ledger with my right hand, only to realize that any control I’d had over it had been annulled.\n\n???: \"Figures.\"\n\nI instead pulled out my ledger with my left hand. Wasting no time, I quickly powered it on and switched to our main channel.\n\n*They might be able to get me out of this.* I thought to myself\n\n???: \"Oi, it's ???. I'm in critical condition, send backup with YS Vials to my location ASAP, do you co-...\"\n\nIn my desperation, I hadn't realized the sound of static permeated throughout the cave. Typically, the pager’s quiet while you speak a message into it. It would appear that I'm not in range of any signal.\n\n???: “Hah, our fight really went that far from the signal towers? Damn it all...if it weren't for those damned ######, I wouldn't be in this shitty situation…”\n\nGritting my teeth, I brought my still-functional hand to my forehead in frustration.",
-   "cont": null,
+   "text": "haha-\"\n\nMy conjecture was cut short by the feeling of something hot rising in my throat, obstructing my voice. I instinctively tried to cough it out, but upon doing so, liquid spilled out in front of me. It tasted like iron. I put my ungloved right hand onto it to hopefully siphon some of that warmth. Although it had been hot in my throat just a second ago, it now felt like water on the verge of freezing. I instead put my hand to my stomach,",
+   "cont": " ",
    "bgBright": 0.65,
    "sfx": null
   },
   "q0w4p1k54qdh": {
    "id": "q0w4p1k54qdh",
-   "text": "???: “...*They* set me up. *SHE* set me up. This was...all according to *her* plan...DAMNIT!\"\n\nI drove my fist into the ground, causing a thud to echo throughout the cave. That sound was quickly overtaken by the sound of dripping, yet again.\n\n???: \"Those bastards, that woman, this fraudulent \"strongest\", they all-\"\n\nI coughed up even more blood. My time was running short.\n\n???: \"...It seems that I don't have much time left...to think that I'd actually be in such a sorry state, all at their hands...\"\n\nFrustration at everything that had transpired leading up to this point quickly transformed into a boiling rage.\n\n???: \"I…I can't let this be the end. I want to- no, I WILL make them rue the day they set foot in this hell. I will ENSURE that they are sent to a place worse than ANY hell this world could offer.\"\n\nRage consumed my voice, rage at those who'd forsaken me with this terrible fate, and rage at those who’d allowed it to happen. Following my outburst, I tried to put my rage aside momentarily, so I could do one last thing with my limited time. I closed my eyes, channeling all of my remaining willpower into **[REDACTED]**. After about a minute, I opened my eyes. There was a **[REDACTED]** in my hands.\n\n???: \"The spoils of my plunder...if I am to die here, then I will make sure that this is what brings",
-   "cont": null,
+   "text": "only to feel something wet meet my touch.\n\n???: “Yeah, this one’s fatal…that last attack left a deep gash. I’m glad I can’t feel it, at least.”\n\nI brought my blood-soaked hand to my gaze and turned it around, just to stare at my palm for a few seconds. I squinted my eyes to try and inspect it, but in this darkness, I could barely even make the shape of my hand out. The one thing that I could tell is that it’d lost most of its color by this point.",
+   "cont": " ",
    "bgBright": 0.5
   },
   "w4rew4kz58ld": {
    "id": "w4rew4kz58ld",
-   "text": "about my vengeance if it's the last thing I do...YOU HEAR ME, WOMAN?! YOU WILL NOT GET YOUR WAY! YOU MAY THINK YOU'VE WON, BUT THIS **[REDACTED]** CARRIES THE VERY THING THAT WILL SEAL ALL OF YOUR FATES! FROM THIS MOMENT FORWARD, YOU HAVE BEEN FORSAKEN AS YOU'VE FORSAKEN ME, IN DUE TIME YOU'LL SUFFER FOR ALL YOU'VE DONE!\"\n\nIf there had been any bystanders, I probably looked like a crazy person barking at hallucinations of my own making in their eyes.\n\n???: “BAHAHAHAHAHAHAHAHAHA!”\n\nAt this fleeting thought, I laughed, and laughed, and laughed for what felt like an hour.\n\n???: “-...”\n\nRemembering that I didn’t have much more time to waste, I cut my laughing fit short with a sigh. After regaining the sliver of concentration that I could muster, I began to focus. Using every last bit of energy I had, I **[REDACTED]**. The moment I’d finished, my vision began to go dark rapidly, though this was a hard thing to tell given I could barely see anything as things were.\n\n???: \"...*cough*, *cough*. These...are my final words. I curse all of you whom **[REDACTED]**, and I curse the rest of this world for **[REDACTED]**.\"\n",
-   "cont": " ",
+   "text": "???: \"I'm surprised I can still feel anything with this hand, I'd thought for sure it would've been fully frostbitten by now. Not like that makes much of a difference though, it’ll freeze over sooner or later.\"\n\nI let out a sigh, lamenting my circumstances. Would *The ???* really go out like this?\n\nUsing my gloved hand, I pulled myself across the floor to the wall of the cave so that I could lay my",
+   "cont": null,
    "bgBright": 0.35,
    "float": {
     "mode": "on",
@@ -106,7 +116,7 @@
   },
   "ekauvmxylmq0": {
    "id": "ekauvmxylmq0",
-   "text": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n**And with that final declaration, my vision faded.**\n\n---",
+   "text": "back against it. The whole way there, the sound of dripping persisted. After getting to the wall, I tried to reach for my ledger with my right hand, only to realize that any control I’d had over it had been annulled.\n\n???: \"Figures.\"\n\nI instead pulled out my ledger with my left hand. Wasting no time, I quickly powered it on and switched to our main channel.",
    "bgBright": 0,
    "float": {
     "mode": "on",
@@ -130,11 +140,12 @@
     "opacity": 1,
     "over": true
    },
-   "bgFade": false
+   "bgFade": false,
+   "cont": " "
   },
   "081r3ekmwvjz": {
    "id": "081r3ekmwvjz",
-   "text": "",
+   "text": "*They might be able to get me out of this.* I thought to myself\n\n???: \"Oi, it's ???. I'm in critical condition, send backup with YS Vials to my location ASAP, do you co-...\"\n\nIn my desperation, I hadn't realized the sound of static permeated throughout the cave. Typically, the pager’s quiet while you speak a message into it. It would appear that I'm not in range of any",
    "float": {
     "mode": "on",
     "phrases": [
@@ -156,7 +167,53 @@
     "color": "#982525",
     "over": true
    },
-   "sfx": null
+   "sfx": null,
+   "cont": null
+  },
+  "s6mn8ff3t1bi": {
+   "id": "s6mn8ff3t1bi",
+   "text": "signal.\n\n???: “Hah, our fight really went that far from the signal towers? Damn it all...if it weren't for those damned ######, I wouldn't be in this shitty situation…”\n\nGritting my teeth, I brought my still-functional hand to my forehead in frustration.\n\n???: “...*They* set me up. *SHE* set me up. This was...all according to *her* plan...DAMNIT!\"",
+   "cont": " "
+  },
+  "syz98ll6t1bm": {
+   "id": "syz98ll6t1bm",
+   "text": "I drove my fist into the ground, causing a thud to echo throughout the cave. That sound was quickly overtaken by the sound of dripping, yet again.\n\n???: \"Those bastards, that woman, this fraudulent \"strongest\", they all-\"\n\nI coughed up even more blood. My time was running short.\n\n???: \"...It seems that I don't have much time left...to think that I'd actually be in such a sorry",
+   "cont": null
+  },
+  "2gbr944ft1bo": {
+   "id": "2gbr944ft1bo",
+   "text": "state, all at their hands...\"\n\nFrustration at everything that had transpired leading up to this point quickly transformed into a boiling rage.\n\n???: \"I…I can't let this be the end. I want to- no, I WILL make them rue the day they set foot in this hell. I will ENSURE that they are sent to a place worse than ANY hell this world could offer.\"\n\nRage consumed my voice, rage at those who'd",
+   "cont": " "
+  },
+  "lndd35tvt1bq": {
+   "id": "lndd35tvt1bq",
+   "text": "forsaken me with this terrible fate, and rage at those who’d allowed it to happen. Following my outburst, I tried to put my rage aside momentarily, so I could do one last thing with my limited time. I closed my eyes, channeling all of my remaining willpower into **[REDACTED]**. After about a minute, I opened my eyes. There was a **[REDACTED]** in my hands.\n\n???: \"The spoils of my plunder...if I am to die here, then I will make sure that this is what brings",
+   "cont": " "
+  },
+  "4k8zv0txt1br": {
+   "id": "4k8zv0txt1br",
+   "text": "about my vengeance if it's the last thing I do...YOU HEAR ME, WOMAN?! YOU WILL NOT GET YOUR WAY! YOU MAY THINK YOU'VE WON, BUT THIS **[REDACTED]** CARRIES THE VERY THING THAT WILL SEAL ALL OF YOUR FATES! FROM THIS MOMENT FORWARD, YOU HAVE BEEN FORSAKEN AS YOU'VE FORSAKEN ME, IN DUE TIME YOU'LL SUFFER FOR ALL YOU'VE DONE!\"",
+   "cont": " "
+  },
+  "qbvci559t1bt": {
+   "id": "qbvci559t1bt",
+   "text": "If there had been any bystanders, I probably looked like a crazy person barking at hallucinations of my own making in their eyes.\n\n???: “BAHAHAHAHAHAHAHAHAHA!”\n\nAt this fleeting thought, I laughed, and laughed, and laughed for what felt like an hour.\n\n???: “-...”\n\nRemembering that I didn’t have much more time",
+   "cont": null
+  },
+  "7xfam5ngt1bu": {
+   "id": "7xfam5ngt1bu",
+   "text": "to waste, I cut my laughing fit short with a sigh. After regaining the sliver of concentration that I could muster, I began to focus. Using every last bit of energy I had, I **[REDACTED]**. The moment I’d finished, my vision began to go dark rapidly, though this was a hard thing to tell given I could barely see anything as things were.\n\n???: \"...*cough*, *cough*. These...are my final words. I curse all of you whom **[REDACTED]**, and I curse the rest of this world for",
+   "cont": " "
+  },
+  "4a86vkzxt1bw": {
+   "id": "4a86vkzxt1bw",
+   "text": "**[REDACTED]**.\"",
+   "cont": " "
+  },
+  "wou3a9xut1bx": {
+   "id": "wou3a9xut1bx",
+   "text": "**And with that final declaration, my vision faded.**\n\n---",
+   "cont": null
   }
  }
 }
