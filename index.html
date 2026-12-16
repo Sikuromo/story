@@ -24,7 +24,9 @@ button{cursor:pointer}
 #float{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 body.cutting #float{z-index:45}
 .fl{position:absolute;left:0;top:0;white-space:nowrap;text-shadow:0 2px 10px #000a;font-family:serif;will-change:transform}
-#stage{position:fixed;inset:0;z-index:3;display:grid;grid-template-columns:minmax(40px,1fr) minmax(0,min(72vw,920px)) minmax(40px,1fr);transition:opacity .9s}
+#stage{position:fixed;inset:0;z-index:3;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(40px,1fr) var(--pws,920px) minmax(40px,1fr);transition:opacity .9s}
+/* The page is one fixed shape (920 x 1000), laid out once and scaled evenly to fit the screen, like a real book page. */
+#pw{position:relative;height:100%;overflow:visible}
 .side{background:none;border:0;display:grid;align-items:center;color:#fff;padding:0 clamp(10px,1.6vw,22px)}
 #prev{justify-items:end}#next{justify-items:start}
 .sq{width:clamp(34px,3.6vw,48px);aspect-ratio:1;display:grid;place-items:center;background:#0000008c;border:1.5px solid #ffffff80;border-radius:6px;box-shadow:0 4px 14px #0008;transition:background .2s,border-color .2s,transform .15s}
@@ -33,21 +35,21 @@ body.cutting #float{z-index:45}
 .side:active .sq{transform:scale(.94)}
 .side[disabled]{cursor:default}
 .side[disabled] .sq{visibility:hidden}
-#page{position:relative;height:100%;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080;transition:background 1s;display:flex;flex-direction:column;overflow:hidden}
-#pnum{position:absolute;bottom:clamp(10px,2.2vh,22px);left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.85}
-#sect{position:absolute;top:0;left:0;right:0;height:clamp(30px,5vh,42px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 16px;font:600 12.5px/1.15 Inter,sans-serif;letter-spacing:.06em;background:#00000026;border-bottom:1px solid #ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#page{position:absolute;left:0;top:var(--pgtop,0px);width:920px;height:1000px;transform-origin:0 0;transform:scale(var(--pgs,1));padding:64px 48px 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080;transition:background 1s;display:flex;flex-direction:column;overflow:hidden}
+#pnum{position:absolute;bottom:22px;left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.85}
+#sect{position:absolute;top:0;left:0;right:0;height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 16px;font:600 12.5px/1.15 Inter,sans-serif;letter-spacing:.06em;background:#00000026;border-bottom:1px solid #ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sect[hidden]{display:none}
 #sect span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #sect .s2{font-size:10px;font-weight:500;letter-spacing:.12em;opacity:.7}
 #sect .s2+span{font-size:12px}
-#box{flex:1;overflow:hidden;padding:4px clamp(4px,2vw,28px) 16px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
+#box{flex:1;min-height:0;overflow:hidden;padding:4px 28px 16px;margin-bottom:50px;scrollbar-width:thin}
 #text,.mtext{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:80ch;margin:0 auto}
 #text p,.mtext p{margin:0 0 1.45em;overflow-wrap:break-word}
 #text p.gap,.mtext p.gap{margin:0;line-height:1.5em}
-#meas{position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none;display:flex;flex-direction:column;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0}
-#meas .mbox{flex:1;min-height:0;overflow:hidden;padding:4px clamp(4px,2vw,28px) 16px;margin-bottom:clamp(34px,5vh,50px)}
+#meas{position:fixed;left:-30000px;top:0;width:920px;height:1000px;visibility:hidden;pointer-events:none;display:flex;flex-direction:column;padding:64px 48px 0}
+#meas .mbox{flex:1;min-height:0;overflow:hidden;padding:4px 28px 16px;margin-bottom:50px}
 .redact{display:inline-block;height:1.05em;vertical-align:-.18em;background:#000;border-radius:0}
-#ed{display:none;width:100%;max-width:86ch;margin:0 auto;height:100%;min-height:60vh;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:serif;font-size:16px;line-height:1.8;color:var(--ink)}
+#ed{display:none;width:100%;max-width:86ch;margin:0 auto;height:100%;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:serif;font-size:16px;line-height:1.8;color:var(--ink)}
 body.writing #ed{display:block}
 body.writing #box{overflow:auto}
 #box.spill{overflow:auto}
@@ -145,8 +147,8 @@ textarea.inp{min-height:80px;resize:vertical}
 .side{position:fixed;bottom:12px;z-index:5;padding:0;width:auto}
 #prev{right:66px}#next{right:12px}
 .sq{width:44px}
-#page{grid-column:2;padding-left:16px;padding-right:16px}
-#box{margin-bottom:66px}#pnum{bottom:28px}}
+#pw{grid-column:2}#page{position:relative;width:auto;height:100%;top:0;transform:none;padding:40px 16px 0}
+#box{margin-bottom:66px;overflow-y:auto}#sect{height:34px}#pnum{bottom:28px}}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01s !important}}
 </style>
 </head>
@@ -155,10 +157,10 @@ textarea.inp{min-height:80px;resize:vertical}
 <div id="float"></div>
 <main id="stage">
   <button class="side" id="prev" aria-label="Previous page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M9 0v12L0 6z" fill="currentColor"/></svg></span></button>
-  <section id="page">
+  <div id="pw"><section id="page">
     <div id="sect" hidden></div><div id="pnum"></div>
     <div id="box"><div id="text"></div><textarea id="ed" spellcheck="true" placeholder="Write this page. *italic*  **bold**  ##### for redacted. Highlight text and right-click for fonts and sizes."></textarea></div>
-  </section>
+  </section></div>
   <button class="side" id="next" aria-label="Next page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M1 0v12l9-6z" fill="currentColor"/></svg></span></button>
 </main>
 <div id="flashB"></div><div id="flash"></div>
@@ -234,7 +236,6 @@ function render(src){
 
 /* ---------- fonts ---------- */
 function loadFonts(){
-  try{storyF=null}catch(e){}
   $('#fontfaces').textContent=(meta?.fonts||[]).map(f=>`@font-face{font-family:'${safeName(f.name)}';src:url("${url(f.id)}");font-display:swap}`).join('\n');
   document.documentElement.style.setProperty('--font',meta?.font?`'${safeName(meta.font)}',serif`:'serif');
   document.documentElement.style.setProperty('--fs',num(meta?.textSize,16)+'px');
@@ -548,41 +549,22 @@ function showText(){
 }
 /* Pages don't scroll: if an authored page is taller than this reader's screen, the text shrinks a little to fit.
    Only on very small screens (past 78%) does the page fall back to scrolling, so nothing is ever cut off. */
-/* Text scales to the reader's screen with ONE size for the whole story: the largest size at which every page
-   fits this screen (between 60% and 170% of the set size). Pages never get different sizes, and nothing is cut off.
-   Each page is measured in the real reading box, all inside one step, so nothing flickers. */
-let storyF=null,fitT;
-function boxRoom(box){const cs=getComputedStyle(box);return box.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)}
-function computeF(){
-  const box=$('#box'),t=$('#text'),base=num(meta?.textSize,16),room=boxRoom(box);
-  if(room<120||!t.offsetParent||getComputedStyle(t).display==='none')return null;   // not laid out yet: measure later
-  const keepH=t.innerHTML,keepF=t.style.fontSize;
-  const ok=f=>{t.style.fontSize=(base*f)+'px';return box.scrollHeight<=box.clientHeight+1&&t.offsetHeight<=room+1};
-  let hi=1.7;
-  for(const id of order()){
-    const tx=pages[id]?.text||'';if(!tx.trim())continue;
-    t.innerHTML=render(tx);if(ok(hi))continue;
-    let lo=0.6;if(!ok(lo)){hi=lo;break}   // a page too long even at 60%: use the smallest size
-    for(let k=0;k<8;k++){const mid=(lo+hi)/2;if(ok(mid))lo=mid;else hi=mid}
-    hi=lo;
-  }
-  t.innerHTML=keepH;t.style.fontSize=keepF;
-  return Math.floor(hi*100)/100;
+const PW=920,PH=1000;
+function layoutPage(){
+  const st=$('#stage'),r=document.documentElement.style;
+  if(innerWidth<=700){r.setProperty('--pgs','1');r.setProperty('--pws','1fr');r.setProperty('--pgtop','0px');return}
+  const W=st.clientWidth,H=st.clientHeight,side=Math.max(64,W*0.04);
+  const sc=Math.max(0.2,Math.min((W-2*side)/PW,H/PH));
+  r.setProperty('--pgs',sc.toFixed(4));r.setProperty('--pws',(PW*sc).toFixed(2)+'px');r.setProperty('--pgtop',((H-PH*sc)/2).toFixed(2)+'px');
 }
 function fitPage(){
-  const box=$('#box'),t=$('#text');t.style.fontSize='';box.classList.remove('spill');
-  if(writing||!meta)return;
-  if(storyF==null)storyF=computeF();
-  const base=num(meta?.textSize,16),room=boxRoom(box);let f=storyF??1;
-  const ok=()=>{t.style.fontSize=(base*f)+'px';return box.scrollHeight<=box.clientHeight+1&&t.offsetHeight<=room+1};
-  if(!ok()&&storyF!=null){storyF=computeF();f=storyF??f}   // the screen changed since we measured: measure again
-  while(!ok()&&f>0.5)f-=0.03;   // safety net for an unusually long page
-  if(!ok())box.classList.add('spill');
+  layoutPage();
+  // a page that hasn't been re-flowed into the fixed page yet scrolls rather than cutting text off
+  const box=$('#box');box.classList.toggle('spill',!writing&&box.scrollHeight>box.clientHeight+1);
 }
-const refit=()=>{storyF=null;fitPage()};
-if(window.ResizeObserver){let lastSz='';new ResizeObserver(()=>{const b=$('#box'),sz=b.clientWidth+'x'+b.clientHeight;if(sz!==lastSz&&b.clientHeight>40){lastSz=sz;clearTimeout(fitT);fitT=setTimeout(refit,120)}}).observe($('#box'))}
-addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(refit,150)});
-document.fonts?.addEventListener?.('loadingdone',()=>refit());
+addEventListener('resize',layoutPage);
+if(window.ResizeObserver)new ResizeObserver(layoutPage).observe($('#stage'));
+layoutPage();
 async function turn(i,dir){
   const n=order().length;if(busy||i<0||i>=n)return;busy=true;
   try{
@@ -742,7 +724,7 @@ function offerRestore(){
   failed=true;dirty=true;setStatus('Saving your offline changes…');flush();
 }
 function saveMeta(){meta={...meta};scheduleSave();histTouch()}
-function savePage(id,patch){storyF=null;pages[id]={...pages[id],...patch};scheduleSave();histTouch()}
+function savePage(id,patch){pages[id]={...pages[id],...patch};scheduleSave();histTouch()}
 
 /* ---------- uploads ---------- */
 const EXT={
@@ -831,7 +813,6 @@ const ed=$('#ed');
 let meas=null;
 function measBox(){
   if(!meas){meas=document.createElement('div');meas.id='meas';meas.innerHTML='<div class="mbox"><div class="mtext"></div></div>';document.body.append(meas)}
-  const W=innerWidth<=700?innerWidth:Math.min(innerWidth*0.72,920);meas.style.width=W+'px';meas.style.height=innerHeight+'px';
   return meas;
 }
 function fits(t){const m=measBox(),bx=m.firstChild,tx=bx.firstChild;tx.innerHTML=render(t);return bx.scrollHeight<=bx.clientHeight+1}
@@ -871,6 +852,32 @@ function flow(i,caret){
     i++;
   }
   return {pos,made};
+}
+/* Re-cuts every page to the fixed page, once after the switch to fixed pages and whenever the text size changes.
+   Text only ever moves forward onto the next page, the same way typing overflow does. */
+async function reflowAll(force){
+  if(!editor||!meta||(!force&&meta.layout===2))return;
+  try{await Promise.race([document.fonts.ready,sleep(3000)])}catch(e){}
+  const before=order().length;
+  for(let i=0;i<order().length;i++)flow(i);
+  meta.layout=2;saveMeta();histReset();showText();
+  const added=order().length-before;
+  toast(added>0?`✓ Pages re-fitted to the page size (${added} new page${added>1?'s':''}).`:'✓ Pages checked against the page size.',4000,'ok');
+}
+// "Re-pack": joins this chapter's plain pages (pages with only text, no background, music, sound or cutscene of
+// their own) and lets the text flow again, so pages fill up. Pages with their own settings stay where they are.
+const isPlain=p=>Object.entries(p).every(([k,v])=>k==='id'||k==='text'||v==null||v===''||(typeof v==='object'&&(v.mode==='keep'||(Array.isArray(v.items)&&!v.items.length)||!Object.keys(v).length)));
+function repackChapter(){
+  histCommit();
+  const ids=order();let a=cur;while(a>0&&!hasT(pageAt(a).section)&&!hasT(pageAt(a).chapter))a--;
+  let end=cur+1;while(end<ids.length&&!hasT(pageAt(end).section)&&!hasT(pageAt(end).chapter))end++;
+  const before=order().length;let anchorId=ids[a];
+  for(let k=a+1;k<end;k++){const id=ids[k],p=pages[id];
+    if(isPlain(p)){const at=pages[anchorId];savePage(anchorId,{text:[at.text,p.text].filter(x=>x&&x.trim()).join('\n\n')});meta.pages=meta.pages.filter(x=>x!==id);delete pages[id]}
+    else{flow(order().indexOf(anchorId));anchorId=id}}
+  flow(order().indexOf(anchorId));saveMeta();histCommit();
+  cur=clamp(order().indexOf(ids[a]),0,order().length-1);showText();refreshBg();
+  const d=before-order().length;toast(d>0?`✓ Re-packed: ${d} fewer page${d>1?'s':''}. Ctrl+Z undoes it.`:'✓ This chapter is already packed.',4000,'ok');
 }
 let flowT=null;
 function flowNow(paste){
@@ -1107,7 +1114,7 @@ function renderPanel(){
   P.append(H(p?`PAGE ${cur+1} OF ${n}`:'NO PAGES'));
   const r1=document.createElement('div');r1.className='row';
   const b=(t,fn)=>{const x=document.createElement('button');x.className='ghost';x.textContent=t;x.onclick=fn;return x};
-  r1.append(b('+ New page after',addPage));
+  r1.append(b('+ New page after',addPage),b('Re-pack this chapter',repackChapter));
   if(p){r1.append(b('Move ◀',()=>movePage(-1)),b('Move ▶',()=>movePage(1)),b(delArm?'Tap again to delete':'Delete page',delPage))}
   P.append(r1);
   if(p){
@@ -1190,7 +1197,7 @@ function renderPanel(){
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
   const g=document.createElement('div');g.className='grid2';
-  for(const [k,l,d,st] of [['textSize','Text size (px)',16,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1],['bgHold','New image: pause before page (s)',0.4,0.1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts()};g.append(x)}
+  for(const [k,l,d,st] of [['textSize','Text size (px)',16,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1],['bgHold','New image: pause before page (s)',0.4,0.1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts();if(k==='textSize')reflowAll(true)};g.append(x)}
   P.append(g);
   const ab=field('File location (advanced, leave blank)',`<input class="inp" placeholder="https://… ending in /" value="${esc(meta.assetBase||'')}">`);
   ab.querySelector('input').onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\/[^"'()\s]+\/$/.test(v)){toast('Use a full https:// address ending in /');return}meta.assetBase=v;saveMeta()};P.append(ab);
@@ -1310,7 +1317,7 @@ async function loadStory(){
 }
 function useStory(d){
   meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id};
-  storyF=null;loadFonts();loadAllFonts();document.title=meta.title||'Story';histReset();showReady();preload(lastPage());
+  loadFonts();loadAllFonts();document.title=meta.title||'Story';histReset();showReady();preload(lastPage());if(editor)setTimeout(()=>reflowAll(false),0);
 }
 async function reload(){
   startScreen('Opening the story…');
