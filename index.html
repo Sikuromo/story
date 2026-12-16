@@ -39,16 +39,15 @@ body.cutting #float{z-index:45}
 #sect[hidden]{display:none}
 #sect span{overflow:hidden;text-overflow:ellipsis}
 #box{flex:1;overflow:hidden;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px);scrollbar-width:thin}
-#text{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:80ch;margin:0 auto}
-#text p{margin:0 0 1.45em;overflow-wrap:break-word}
+#text,.mtext{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:80ch;margin:0 auto}
+#text p,.mtext p{margin:0 0 1.45em;overflow-wrap:break-word}
+#meas{position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none;display:flex;flex-direction:column;padding:clamp(36px,6vh,64px) clamp(14px,4vw,48px) 0}
+#meas .mbox{flex:1;min-height:0;overflow:hidden;padding:4px clamp(4px,2vw,28px) 64px;margin-bottom:clamp(34px,5vh,50px)}
 .redact{display:inline-block;height:1.05em;vertical-align:-.18em;background:#000;box-shadow:0 0 0 1px #ffffff1f;border-radius:1px}
 #ed{display:none;width:100%;max-width:86ch;margin:0 auto;height:100%;min-height:60vh;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:serif;font-size:16px;line-height:1.8;color:var(--ink)}
 body.writing #ed{display:block}
 body.writing #box{overflow:auto}
 #box.spill{overflow:auto}
-#cnt{display:none;position:absolute;bottom:clamp(10px,2.2vh,22px);right:clamp(14px,3vw,40px);font:12.5px/1 Inter,sans-serif;opacity:.8;background:#0006;padding:5px 9px;border-radius:6px}
-body.writing #cnt{display:block}
-#cnt.full{color:#ffb4b4;opacity:1}
 body.writing #text{display:none}
 #flash{position:fixed;inset:0;z-index:60;background:#000 center/cover no-repeat;opacity:0;pointer-events:none}
 #cut{position:fixed;inset:0;z-index:40;display:none;overflow:hidden}
@@ -152,7 +151,7 @@ textarea.inp{min-height:80px;resize:vertical}
 <main id="stage">
   <button class="side" id="prev" aria-label="Previous page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M9 0v12L0 6z" fill="currentColor"/></svg></span></button>
   <section id="page">
-    <div id="sect" hidden></div><div id="pnum"></div><div id="cnt"></div>
+    <div id="sect" hidden></div><div id="pnum"></div>
     <div id="box"><div id="text"></div><textarea id="ed" spellcheck="true" placeholder="Write this page. *italic*  **bold**  ##### for redacted. Highlight text and right-click for fonts and sizes."></textarea></div>
   </section>
   <button class="side" id="next" aria-label="Next page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M1 0v12l9-6z" fill="currentColor"/></svg></span></button>
@@ -516,7 +515,7 @@ function showText(){
   const {s:se,c:ce}=secChap(cur),sb=$('#sect');sb.hidden=!(se||ce);sb.innerHTML='';if(se||ce){const sp=document.createElement('span');sp.textContent=[se?.v.title,ce?.v.title].filter(Boolean).join('  ·  ');sb.append(sp)}
   $('#prev').disabled=cur<=0;$('#next').disabled=cur>=n-1;
   const ed=$('#ed');if(document.activeElement!==ed||ed.dataset.pid!==p?.id){ed.value=p?.text||'';ed.dataset.pid=p?.id||''}
-  updCount();fitPage();
+  fitPage();
   if(writing)renderPanel();
 }
 /* Pages don't scroll: if an authored page is taller than this reader's screen, the text shrinks a little to fit.
@@ -696,41 +695,68 @@ async function upload(kind){
 
 /* ---------- context menu (fonts / sizes) ---------- */
 const ed=$('#ed');
-const LIMIT=()=>Math.max(200,num(meta?.pageChars,1500));
-const vis=t=>String(t||'').replace(/\[\/?[fs](:[^\]\n]*)?\]/g,'').replace(/\*/g,'').length;
-function updCount(){const c=$('#cnt'),n=vis(ed.value),L=LIMIT();c.textContent=`${n.toLocaleString()} / ${L.toLocaleString()} characters`;c.classList.toggle('full',n>=L)}
-ed.addEventListener('input',()=>{const p=pageAt(cur);if(p)savePage(p.id,{text:ed.value});updCount()});
-ed.addEventListener('beforeinput',e=>{
-  if(!/^insert/.test(e.inputType)||e.inputType==='insertFromPaste'||e.inputType==='insertFromDrop')return;
-  const sel=ed.value.slice(ed.selectionStart,ed.selectionEnd),add=e.data!=null?e.data:(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph'?'\n':'');
-  if(vis(ed.value)-vis(sel)+vis(add)>LIMIT()){e.preventDefault();const c=$('#cnt');c.animate([{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],{duration:180});toast('This page is full. Start a new page, or paste text and it will flow onto new pages.',3500)}
-});
-// Split text into page-sized chunks: at blank lines first, then sentence ends, then spaces.
-function splitPages(text,L){
-  const out=[];let rest=text.replace(/\r/g,'').replace(/^\n+/,'');
-  while(vis(rest)>L){
-    let i=0,n=0;while(i<rest.length){const add=rest[i]==='*'?0:1;if(n+add>L)break;n+=add;i++}
-    const head=rest.slice(0,i),min=head.length*0.4;
-    let cut=head.lastIndexOf('\n\n');
-    if(cut<min){const m=[...head.matchAll(/[.!?…]["”’)\]]*\s+/g)].pop();cut=m?m.index+m[0].length:-1}
-    if(cut<min)cut=Math.max(head.lastIndexOf(' '),head.lastIndexOf('\n'));
-    if(cut<=0)cut=i;
-    out.push(rest.slice(0,cut).replace(/\s+$/,''));rest=rest.slice(cut).replace(/^\s+/,'');
-  }
-  if(rest.trim()||!out.length)out.push(rest);
-  return out;
+/* ---------- automatic page flow (like a word processor) ----------
+   Each page is measured against the reading page on this screen. When text no longer fits,
+   the overflow (cut at a sentence end, else a word) moves to the start of the next page.
+   That can cascade. A page that starts a section or chapter is never merged into: a new page is inserted instead. */
+let meas=null;
+function measBox(){
+  if(!meas){meas=document.createElement('div');meas.id='meas';meas.innerHTML='<div class="mbox"><div class="mtext"></div></div>';document.body.append(meas)}
+  const W=innerWidth<=700?innerWidth:Math.min(innerWidth*0.72,920);meas.style.width=W+'px';meas.style.height=innerHeight+'px';
+  return meas;
 }
-ed.addEventListener('paste',e=>{
-  const txt=e.clipboardData?.getData('text/plain');const p=pageAt(cur);if(txt==null||!p)return;
-  const a=ed.selectionStart,b=ed.selectionEnd,full=ed.value.slice(0,a)+txt+ed.value.slice(b);
-  if(vis(full)<=LIMIT())return;
-  e.preventDefault();
-  const chunks=splitPages(full,LIMIT());
-  ed.value=chunks[0];savePage(p.id,{text:chunks[0]});
-  const o=[...meta.pages];let at=o.indexOf(p.id)+1;
-  for(const c of chunks.slice(1)){const id=uid();pages[id]={id,text:c};o.splice(at++,0,id)}
-  meta.pages=o;saveMeta();showText();
-  const k=chunks.length-1;toast(`✓ Your paste filled this page and ${k} new page${k>1?'s':''} after it.`,6000,'ok');
+function fits(t){const m=measBox(),bx=m.firstChild,tx=bx.firstChild;tx.innerHTML=render(t);return bx.scrollHeight<=bx.clientHeight+1}
+function findCut(t){
+  if(!t||fits(t))return null;
+  const cands=re=>{const a=[];let m;re.lastIndex=0;while((m=re.exec(t)))if(m.index+m[0].length<t.length)a.push(m.index+m[0].length);return a};
+  const largest=list=>{let lo=0,hi=list.length-1,best=-1;while(lo<=hi){const mid=(lo+hi)>>1;if(fits(t.slice(0,list[mid]))){best=list[mid];lo=mid+1}else hi=mid-1}return best};
+  const word=largest(cands(/\s+/g));
+  const sent=largest(cands(/[.!?…]["”’)\]*]*\s+|\n\s*\n\s*/g));
+  if(sent>0&&sent>=word*0.5)return sent;   // move whole sentences, unless that would leave the page half empty
+  if(word>0)return word;
+  let lo=1,hi=t.length-1,best=1;while(lo<=hi){const mid=(lo+hi)>>1;if(fits(t.slice(0,mid))){best=mid;lo=mid+1}else hi=mid-1}
+  return best;
+}
+function balance(head,tail){
+  // keep font/size tags and bold/italic intact across the cut
+  const st=[];for(const m of head.matchAll(/\[(\/?)([fs])(?::([^\]\n]*))?\]/g)){if(m[1]){const i=st.map(x=>x.k).lastIndexOf(m[2]);if(i>=0)st.splice(i,1)}else st.push({k:m[2],tag:m[0]})}
+  if(st.length){head+=st.slice().reverse().map(x=>`[/${x.k}]`).join('');tail=st.map(x=>x.tag).join('')+tail}
+  const bold=(head.match(/\*\*/g)||[]).length%2,ital=(head.replace(/\*\*/g,'').match(/\*/g)||[]).length%2;
+  if(bold){head+='**';tail='**'+tail}if(ital){head+='*';tail='*'+tail}
+  return [head,tail];
+}
+function flow(i,caret){
+  let pos=null,made=0;
+  for(let guard=0;guard<1000;guard++){
+    const ids=order(),id=ids[i],p=pages[id];if(!p)break;
+    const t=p.text||'',cut=findCut(t);if(cut==null)break;
+    const raw=t.slice(cut),lead=raw.length-raw.replace(/^\s+/,'').length;
+    let [head,tail]=balance(t.slice(0,cut).replace(/\s+$/,''),raw.replace(/^\s+/,''));
+    const pre=tail.length-raw.replace(/^\s+/,'').length;
+    savePage(id,{text:head});
+    const nid=ids[i+1],np=nid&&pages[nid];
+    if(np&&!hasT(np.section)&&!hasT(np.chapter))savePage(nid,{text:tail+(np.text?'\n\n'+np.text:'')});
+    else{const nw=uid();pages[nw]={id:nw,text:tail};const o=[...meta.pages];o.splice(o.indexOf(id)+1,0,nw);meta.pages=o;saveMeta();savePage(nw,{text:tail});made++}
+    if(caret!=null&&(pos?pos.i:i)===i){const c=pos?pos.caret:caret;if(c>=cut)pos={i:i+1,caret:Math.max(0,c-cut-lead+pre)};else if(!pos)pos={i,caret:c}}
+    i++;
+  }
+  return {pos,made};
+}
+let flowT=null;
+function flowNow(paste){
+  clearTimeout(flowT);const p=pageAt(cur);if(!p||!writing)return;
+  if(ed.value!==p.text)savePage(p.id,{text:ed.value});
+  const before=order().length,{pos}=flow(cur,ed.selectionStart),added=order().length-before;
+  if(!pos&&!added&&pages[p.id].text===ed.value)return;
+  const target=pos||{i:cur,caret:ed.selectionStart};
+  cur=target.i;try{localStorage.setItem('story-last',String(cur))}catch(e){}
+  ed.dataset.pid='';ed.blur();showText();refreshBg();ed.focus();const c=Math.min(target.caret,ed.value.length);ed.setSelectionRange(c,c);
+  if(paste&&order().length>before)toast(`✓ Your paste flowed onto ${added} new page${added>1?'s':''}.`,5000,'ok');
+}
+ed.addEventListener('input',e=>{
+  const p=pageAt(cur);if(p)savePage(p.id,{text:ed.value});
+  clearTimeout(flowT);
+  if(e.inputType==='insertFromPaste'||e.inputType==='insertFromDrop')flowNow(true);else flowT=setTimeout(()=>flowNow(false),400);
 });
 function wrapSel(before,after,replace){
   const s=ed.selectionStart,e=ed.selectionEnd;const sel=ed.value.slice(s,e);
@@ -862,7 +888,7 @@ function renderPanel(){
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
   const g=document.createElement('div');g.className='grid2';
-  for(const [k,l,d,st] of [['textSize','Text size (px)',16,1],['pageChars','Page character limit',1500,50],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts()};g.append(x)}
+  for(const [k,l,d,st] of [['textSize','Text size (px)',16,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts()};g.append(x)}
   P.append(g);
   const ab=field('File location (advanced, leave blank)',`<input class="inp" placeholder="https://… ending in /" value="${esc(meta.assetBase||'')}">`);
   ab.querySelector('input').onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\/[^"'()\s]+\/$/.test(v)){toast('Use a full https:// address ending in /');return}meta.assetBase=v;saveMeta()};P.append(ab);
