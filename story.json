@@ -6,6 +6,11 @@
     "id": "assets/bhtcsvv0xcby-white-snow-mountains.png",
     "name": "white snow mountains",
     "kind": "image"
+   },
+   {
+    "id": "assets/gxbhdx90198g-white-snow-mountains.png",
+    "name": "white snow mountains",
+    "kind": "image"
    }
   ],
   "fonts": [],
@@ -22,7 +27,12 @@
  "pages": {
   "95t0uins151k": {
    "id": "95t0uins151k",
-   "text": ""
+   "text": "",
+   "bg": "assets/gxbhdx90198g-white-snow-mountains.png",
+   "section": {
+    "title": "Untitled section",
+    "label": ""
+   }
   }
  }
 }
