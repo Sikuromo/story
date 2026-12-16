@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Story</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#09080c">
+<link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style id="fontfaces"></style>
@@ -616,6 +619,8 @@ function commit(files,msg){
 
 /* ---------- saving ---------- */
 let dirty=false,saveT=null,failed=false;
+const knownKey=()=>'story-known:'+GH.owner+'/'+GH.repo;
+function keepKnown(json){try{localStorage.setItem(knownKey(),json)}catch(e){}}
 const draftKey=()=>'story-draft:'+GH.owner+'/'+GH.repo;
 function keepDraft(){try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.now(),meta,pages}))}catch(e){}}
 function dropDraft(){try{localStorage.removeItem(draftKey())}catch(e){}}
@@ -626,6 +631,7 @@ async function flush(){
   const data=JSON.stringify({v:1,meta,pages},null,1);
   try{
     await commit([{path:'story.json',b64:b64(new TextEncoder().encode(data))}],'Update story');
+    keepKnown(data);
     if(!dirty){dropDraft();setStatus('Saved. Readers see it in about a minute.');if(failed)toast('✓ You\'re back online. All your changes are saved.',6000,'ok')}
     failed=false;
   }catch(e){
@@ -814,6 +820,12 @@ function renderPanel(){
   const fl=document.createElement('div');
   for(const f of meta.fonts||[]){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=f.name;s.style.cssText=`flex:1;font-family:'${safeName(f.name)}',serif;font-size:18px`;r.append(s,b('Remove',()=>{meta.fonts=meta.fonts.filter(x=>x!==f);saveMeta();loadFonts();renderPanel()}));fl.append(r)}
   P.append(fl,b('Upload a font',async()=>{if(await upload('font'))renderPanel()}));
+  P.append(H('OFFLINE'));
+  P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Once this browser has opened the editor online, it works offline too: reopen the site (or the installed app) with no connection, keep writing, and it saves when you reconnect. Media you have viewed is kept automatically; use the button to keep all of it.'}));
+  const r3=document.createElement('div');r3.className='row';
+  const sm=b('Save all media for offline',()=>saveAllMedia(sm));r3.append(sm);
+  if(installEvt)r3.append(b('Install as an app',async()=>{installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;renderPanel()}));
+  P.append(r3);
   P.append(Object.assign(document.createElement('p'),{className:'note',textContent:'Formatting: *italic*, **bold**, ##### for redacted. Highlight text and right-click for fonts and sizes. Readers can only read; your changes save automatically.'}));
   P.scrollTop=keep;
 }
@@ -914,15 +926,49 @@ async function loadStory(){
   const r=await fetch('story.json?t='+Date.now(),{cache:'no-store'});
   if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
 }
+function useStory(d){
+  meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id};
+  loadFonts();loadAllFonts();document.title=meta.title||'Story';showReady();preload(lastPage());
+}
 async function reload(){
   startScreen('Opening the story…');
   try{
     const d=await loadStory();
     if(!d){meta=null;pages={};if(editor)startScreen('Your story is empty.',[['Start writing',createStory],['Sign out of writer',logout,'big ghost']]);else startScreen('Nothing has been published here yet.');return}
-    meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id};
-    loadFonts();loadAllFonts();document.title=meta.title||'Story';showReady();preload(lastPage());
-    if(editor)offerRestore();
-  }catch(e){startScreen(editor?'Could not load from GitHub. '+e.message:'The story could not be loaded. Try refreshing.',editor?[['Retry',reload],['Sign out of writer',logout,'big ghost']]:[['Retry',reload]])}
+    useStory(d);
+    if(editor){keepKnown(JSON.stringify({v:1,meta:d.meta,pages:d.pages}));offerRestore()}
+  }catch(e){
+    if(editor&&(e instanceof TypeError||!navigator.onLine)){
+      let draft=null,known=null;
+      try{draft=JSON.parse(localStorage.getItem(draftKey())||'null')}catch(x){}
+      try{known=JSON.parse(localStorage.getItem(knownKey())||'null')}catch(x){}
+      const d=draft?.meta?draft:known?.meta?known:null;
+      if(d){
+        useStory(d);failed=true;
+        if(d===draft){dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,15000)}
+        setStatus('Offline. Changes kept on this device.');
+        toast('You\'re offline. Working from the copy on this device; changes will save when you reconnect.',8000);
+        return;
+      }
+    }
+    startScreen(editor?'Could not load from GitHub. '+e.message:'The story could not be loaded. Try refreshing.',editor?[['Retry',reload],['Sign out of writer',logout,'big ghost']]:[['Retry',reload]]);
+  }
+}
+/* ---------- offline app (author only) ---------- */
+let installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(writing)renderPanel()});
+function registerSW(){if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
+async function saveAllMedia(btn){
+  if(!('caches' in window)){toast('This browser can\'t keep files offline.');return}
+  const list=(meta.lib||[]).map(a=>a.id).filter(id=>url(id)&&!localUrls[id]);
+  const c=await caches.open('media-v1');let done=0,bytes=0,bad=0;
+  for(const id of list){
+    const abs=new URL(url(id),location.href).href;
+    try{let hit=await c.match(abs);if(!hit){const r=await fetch(abs,{cache:'no-store'});if(!r.ok)throw 0;await c.put(abs,r.clone());hit=r}bytes+=+(hit.headers.get('content-length')||0)}catch(e){bad++}
+    done++;btn.textContent=`Saving… ${done}/${list.length}`;prog(done/list.length);
+  }
+  prog(null);btn.textContent='Save all media for offline';
+  toast(bad?`Saved ${done-bad} of ${list.length} files. ${bad} couldn't be fetched; try again online.`:`✓ All ${list.length} files are saved on this device${bytes?` (${(bytes/1048576).toFixed(1)} MB)`:''}.`,6000,bad?'bad':'ok');
 }
 function showLogin(){
   const g={...guessRepo(),...Object.fromEntries(Object.entries(GH).filter(([k,v])=>v))};
@@ -936,13 +982,13 @@ $('#login form').onsubmit=async e=>{
   try{const r=await gh('');if(!r.permissions?.push)throw new Error('This token can read the repository but not write to it. Give it Contents: Read and write.');
     try{localStorage.setItem('story-gh',JSON.stringify(GH))}catch(x){}
     editor=true;document.body.classList.add('editor');$('#login').style.display='none';msg.textContent='';
-    if(location.hash==='#write')history.replaceState(null,'',location.pathname);started=false;reload();
+    if(location.hash==='#write')history.replaceState(null,'',location.pathname);started=false;registerSW();reload();
   }catch(x){GH.token='';msg.textContent=x.message}
 };
 $('#lcancel').onclick=()=>{$('#login').style.display='none'};
 function logout(){try{localStorage.removeItem('story-gh')}catch(e){}GH.token='';editor=false;writing=false;document.body.classList.remove('editor','writing');started=false;reload()}
 async function boot(){
-  if(GH.token){editor=true;document.body.classList.add('editor')}
+  if(GH.token){editor=true;document.body.classList.add('editor');registerSW()}
   await reload();
   if(!editor&&location.hash==='#write')showLogin();
 }
