@@ -56,9 +56,26 @@ body.writing #text{display:none}
 .ctx span,.boss span{opacity:0}
 .boss{position:absolute;white-space:nowrap;font-family:Oswald,sans-serif;font-weight:700;letter-spacing:.02em;text-shadow:0 0 18px #000,0 3px 0 #000}
 #skip{position:absolute;right:18px;bottom:18px;z-index:5;background:#0008;border:1px solid #fff4;border-radius:20px;padding:8px 16px;color:#fff}
-#start{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2a1f2e,#09080c 70%);text-align:center;padding:24px}
-#start h1{font:600 clamp(34px,6vw,64px)/1.05 serif;margin:0 0 10px}
-#start p{opacity:.7;margin:0 0 26px}
+#start{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 38%,#2b2030,#09080c 72%) center/cover;text-align:center;padding:24px;overflow:auto}
+#start .mwrap{max-width:760px;width:100%}
+#start h1{font:500 clamp(36px,6.4vw,76px)/1.08 var(--font,serif);margin:0 0 14px;text-shadow:0 4px 30px #000}
+#start h1::after{content:"";display:block;width:min(240px,40%);height:1px;margin:22px auto 0;background:linear-gradient(90deg,transparent,#ffffffaa,transparent)}
+#smsg{opacity:.65;margin:0 0 28px;font-style:italic;font-family:serif}
+#shint{margin:26px 0 0;font-size:13px;opacity:.55;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.2}}
+#toc{margin:30px auto 0;max-width:460px;text-align:left}
+#toc summary{cursor:pointer;opacity:.75;text-align:center;list-style:none;font-size:14px}
+#toc summary::-webkit-details-marker{display:none}
+#toc .ts{margin:14px 0 4px;font:600 15px/1.3 var(--font,serif)}
+#toc button{display:block;width:100%;text-align:left;background:none;border:0;border-left:1px solid #ffffff30;padding:6px 12px;font:15px/1.3 var(--font,serif);opacity:.85}
+#toc button:hover{opacity:1;border-color:#fff;background:#ffffff0d}
+#toc button.top{border:0;padding-left:0;font-weight:600}
+#tcard{position:fixed;inset:0;z-index:55;display:none;place-items:center;background:#060509;text-align:center;padding:24px;cursor:pointer}
+.tl1{font:500 13px/1 Inter,sans-serif;letter-spacing:.18em;opacity:.6;margin-bottom:14px}
+.tcs .tl2{font:500 clamp(36px,6vw,72px)/1.1 var(--font,serif)}
+.tcc{margin-top:30px}
+.tcc::before{content:"";display:block;width:80px;height:1px;margin:0 auto 26px;background:#ffffff66}
+.tcc .tl2{font:italic 400 clamp(22px,3.2vw,38px)/1.2 var(--font,serif)}
 .big{background:var(--acc);border:0;color:#fff;border-radius:999px;padding:14px 30px;font-weight:600;margin:6px}
 .ghost{background:#ffffff14;border:1px solid var(--uiline);border-radius:8px;padding:8px 12px}
 #hud{position:fixed;left:12px;bottom:12px;z-index:30;display:flex;gap:8px}
@@ -125,12 +142,13 @@ textarea.inp{min-height:80px;resize:vertical}
 </main>
 <div id="flash"></div>
 <div id="cut"><div id="cam"><div id="cstage"></div></div><div id="ctext"></div><button id="skip">Skip ›</button></div>
-<div id="hud"><button id="mute" aria-label="Mute"><svg width="20" height="20" viewBox="0 0 24 24"><path id="mutep" d="M4 9v6h4l5 4V5L8 9zm12 .5a4 4 0 010 5M18.5 7a7.5 7.5 0 010 10" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="mute" aria-label="Mute"><svg width="20" height="20" viewBox="0 0 24 24"><path id="mutep" d="M4 9v6h4l5 4V5L8 9zm12 .5a4 4 0 010 5M18.5 7a7.5 7.5 0 010 10" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>
 <div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button></div>
 <aside id="panel"></aside>
 <div id="menu"></div>
 <div id="cse"></div>
-<div id="start"><div><h1 id="stitle">Loading…</h1><p id="smsg">Opening the story</p><div id="sbtns"></div></div></div>
+<div id="start"><div class="mwrap"><h1 id="stitle">Loading…</h1><p id="smsg">Opening the story</p><div id="sbtns"></div><p id="shint" hidden></p><details id="toc" hidden><summary>Chapters ▾</summary><div id="tocl"></div></details></div></div>
+<div id="tcard"></div>
 <div id="login"><form><h2>Writer sign-in</h2>
 <p class="note">Paste a GitHub token that can write to this story's repository. It stays in this browser only.</p>
 <div class="grid2"><label>Owner<input class="inp" name="owner" required></label><label>Repository<input class="inp" name="repo" required></label></div>
@@ -418,11 +436,33 @@ function camMove(cam,p,a,d){
 }
 $('#skip').onclick=()=>cutAbort&&cutAbort();
 
+/* ---------- sections, chapters, title cards ---------- */
+const hasT=v=>!!(v&&v.title);
+function secChap(i){const s=effective(i,'section',hasT),c=effective(i,'chapter',hasT);return {s,c:c&&(!s||c.j>=s.j)?c:null}}
+let skipCard=null;
+function titleCard(sec,chap){return new Promise(res=>{
+  const T=$('#tcard');T.innerHTML='';T.style.display='grid';T.getAnimations().forEach(a=>a.cancel());
+  const box=document.createElement('div');T.append(box);
+  const mk=(o,cls)=>{const d=document.createElement('div');d.className=cls;if(o.label){const l=document.createElement('div');l.className='tl1';l.textContent=o.label;d.append(l)}const h=document.createElement('div');h.className='tl2';h.textContent=o.title;d.append(h);box.append(d);return d};
+  const parts=[];if(sec)parts.push(mk(sec,'tcs'));if(chap)parts.push(mk(chap,sec?'tcc':'tcs'));
+  let done=false,tm;
+  const end=()=>{if(done)return;done=true;clearTimeout(tm);skipCard=null;T.animate([{opacity:1},{opacity:0}],{duration:900,fill:'forwards'}).onfinish=()=>{T.style.display='none';T.innerHTML='';res()}};
+  T.animate([{opacity:0},{opacity:1}],{duration:600,fill:'forwards'});
+  parts.forEach((p,k)=>p.animate([{opacity:0,transform:'translateY(12px)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:1400,delay:500+k*1700,fill:'both',easing:'ease-out'}));
+  tm=setTimeout(end,500+(parts.length-1)*1700+1400+2300);
+  T.onclick=end;skipCard=end;
+})}
+async function maybeCard(p){
+  const sc=hasT(p.section)?p.section:null,cc=hasT(p.chapter)?p.chapter:null;
+  if(writing||!(sc||cc)||seen.has('tc-'+p.id))return;
+  await titleCard(sc,cc);markSeen('tc-'+p.id);
+}
+
 /* ---------- page rendering & turning ---------- */
 function showText(){
   const p=pageAt(cur);const t=$('#text');t.innerHTML=render(p?.text||'');
   const n=order().length;$('#pnum').textContent=n?`${cur+1} / ${n}`:'';
-  const se=effective(cur,'section',v=>!!(v&&v.title)),sb=$('#sect');sb.hidden=!se;sb.innerHTML='';if(se){const sp=document.createElement('span');sp.textContent=se.v.title;sb.append(sp)}
+  const {s:se,c:ce}=secChap(cur),sb=$('#sect');sb.hidden=!(se||ce);sb.innerHTML='';if(se||ce){const sp=document.createElement('span');sp.textContent=[se?.v.title,ce?.v.title].filter(Boolean).join('  ·  ');sb.append(sp)}
   $('#prev').disabled=cur<=0;$('#next').disabled=cur>=n-1;
   const ed=$('#ed');if(document.activeElement!==ed||ed.dataset.pid!==p?.id){ed.value=p?.text||'';ed.dataset.pid=p?.id||''}
   if(writing)renderPanel();
@@ -435,6 +475,7 @@ async function turn(i,dir){
     if(dir){if(p.sfx)playSfx(p.sfx);else if(meta?.flip)playSfx(meta.flip);t.classList.add('out')}
     applyMusic(i,true);applyFloat(i);
     if(dir)await sleep(320);
+    if(dir>0)await maybeCard(p);
     const play=!writing&&p.cut?.items?.length&&!seen.has(p.id);
     if(play){await playCut(p.cut);markSeen(p.id)}
     const bg=effBg(i);
@@ -446,6 +487,7 @@ async function turn(i,dir){
 $('#prev').onclick=()=>turn(cur-1,-1);
 $('#next').onclick=()=>turn(cur+1,1);
 addEventListener('keydown',e=>{
+  if(skipCard&&/Enter| |Escape|Arrow/.test(e.key)){e.preventDefault();skipCard();return}
   if(!started||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||$('#cse').classList.contains('on'))return;
   if(e.key==='ArrowRight'){e.preventDefault();turn(cur+1,1)}
   if(e.key==='ArrowLeft'){e.preventDefault();turn(cur-1,-1)}
@@ -453,27 +495,49 @@ addEventListener('keydown',e=>{
 let sx=null;$('#box').addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
 $('#box').addEventListener('touchend',e=>{if(sx==null||writing)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>70)dx<0?turn(cur+1,1):turn(cur-1,-1)});
 
-/* ---------- start screen ---------- */
-function startScreen(msg,btns){
-  $('#start').style.display='grid';$('#stitle').textContent=meta?.title||'Story';$('#smsg').textContent=msg;
+/* ---------- main menu ---------- */
+let menuGo=null;
+function startScreen(msg,btns,ready){
+  const S=$('#start');S.style.display='grid';$('#stitle').textContent=meta?.title||'The Book of Clément Hermón';$('#smsg').textContent=msg||'';
   const b=$('#sbtns');b.innerHTML='';
-  for(const [label,fn,cls] of btns||[]){const x=document.createElement('button');x.className=cls||'big';x.textContent=label;x.onclick=fn;b.appendChild(x)}
+  for(const [label,fn,cls] of btns||[]){const x=document.createElement('button');x.className=cls||'big';x.textContent=label;x.onclick=e=>{e.stopPropagation();fn()};b.appendChild(x)}
+  menuGo=ready?btns[0][1]:null;
+  $('#shint').hidden=!ready;$('#shint').textContent=matchMedia('(pointer:coarse)').matches?(started?'Tap anywhere to resume':'Tap anywhere to begin'):(started?'Press any key or click anywhere to resume':'Press any key or click anywhere to begin');
+  const first=ready&&order().map(effBg).find(Boolean);
+  S.style.backgroundImage=first?`linear-gradient(#09080cb3,#09080cee),url("${url(first)}")`:'';
+  buildToc(ready);
 }
-function showReady(){
-  if(started)return;
-  let last=0;try{last=parseInt(localStorage.getItem('story-last'))||0}catch(e){}
-  const n=order().length;last=clamp(last,0,Math.max(0,n-1));
-  const btns=[['Begin reading',()=>begin(0)]];
-  if(last>0)btns.push([`Continue from page ${last+1}`,()=>begin(last),'big ghost']);
-  startScreen(n?`${n} page${n>1?'s':''}`:'No pages yet',n?btns:(editor?[['Open writer',()=>begin(0)]]:[]));
+function buildToc(show){
+  const T=$('#toc'),L=$('#tocl');L.innerHTML='';const ids=order();let any=false;
+  ids.forEach((id,i)=>{const p=pages[id];
+    if(hasT(p.section)){const d=document.createElement('button');d.className='top';d.textContent=(p.section.label?p.section.label+' · ':'')+p.section.title;d.onclick=e=>{e.stopPropagation();jump(i)};L.append(d);any=true}
+    if(hasT(p.chapter)){const d=document.createElement('button');d.textContent=(p.chapter.label?p.chapter.label+' · ':'')+p.chapter.title;d.onclick=e=>{e.stopPropagation();jump(i)};L.append(d);any=true}});
+  T.hidden=!(show&&any);
 }
+$('#start').addEventListener('click',e=>{if(menuGo&&!e.target.closest('button,summary,details,a'))menuGo()});
+addEventListener('keydown',e=>{if(menuGo&&$('#start').style.display!=='none'&&!e.target.closest?.('input,textarea,select,#login')&&!['Tab','Shift','Control','Alt','Meta'].includes(e.key)){e.preventDefault();e.stopPropagation();menuGo()}},true);
+function lastPage(){let last=0;try{last=parseInt(localStorage.getItem('story-last'))||0}catch(e){}return clamp(last,0,Math.max(0,order().length-1))}
+function showReady(force){
+  if(started&&!force)return;
+  const n=order().length,last=lastPage();
+  if(!n){startScreen('No pages yet',editor?[['Open writer',()=>begin(0)]]:[]);return}
+  let btns;
+  if(started)btns=[['Resume reading',closeMenu],['Start from the beginning',()=>jump(0),'big ghost']];
+  else{btns=last>0?[[`Continue from page ${last+1}`,()=>begin(last)],['Start from the beginning',()=>begin(0),'big ghost']]:[['Begin reading',()=>begin(0)]]}
+  const {s,c}=secChap(started?cur:last);
+  startScreen(last>0||started?[s?.v.title,c?.v.title].filter(Boolean).join(' · ')||`Page ${(started?cur:last)+1} of ${n}`:'',btns,true);
+}
+function closeMenu(){$('#start').style.display='none';menuGo=null}
+function jump(i){if(!started)return begin(i);closeMenu();if(i!==cur)turn(i,i>cur?1:-1)}
+$('#menub').onclick=()=>{if(started&&!busy)showReady(true)};
 async function begin(i){
-  audioInit();$('#start').style.display='none';started=true;cur=i;
+  audioInit();closeMenu();started=true;cur=i;
   const s=$('#stage');s.style.opacity='0';
   busy=false;
   const p=pageAt(i);
   if(!p){showText();s.style.opacity='1';return}
   applyMusic(i,true);applyFloat(i);
+  await maybeCard(p);
   if(p.cut?.items?.length&&!seen.has(p.id)&&!writing){await playCut(p.cut);markSeen(p.id)}
   const bg=effBg(i);
   if(bg){await bgReveal(bg,false)}else setPageColors(null);
@@ -598,11 +662,18 @@ function renderPanel(){
   if(p){r1.append(b('Move ◀',()=>movePage(-1)),b('Move ▶',()=>movePage(1)),b(delArm?'Tap again to delete':'Delete page',delPage))}
   P.append(r1);
   if(p){
-    P.append(H('SECTION'));
-    const sc=document.createElement('label');sc.className='chk';sc.innerHTML=`<input type="checkbox"${p.section?' checked':''}> A new section starts on this page`;
-    sc.querySelector('input').onchange=e=>{savePage(p.id,{section:e.target.checked?{title:'Untitled section'}:null});showText()};P.append(sc);
-    if(p.section){const st=field('Section name',`<input class="inp" value="${esc(p.section.title||'')}">`);st.querySelector('input').onchange=e=>{savePage(p.id,{section:{...p.section,title:e.target.value.trim()||'Untitled section'}});showText()};P.append(st)}
-    else{const se=effective(cur,'section',v=>!!(v&&v.title));P.append(Object.assign(document.createElement('div'),{className:'note',textContent:se?`Part of "${se.v.title}" (from page ${se.j+1}).`:'Not in a section yet.'}))}
+    const {s:es,c:ec}=secChap(cur);
+    for(const [k,name,eff] of [['section','SECTION',es],['chapter','CHAPTER',ec]]){
+      P.append(H(name));const v=p[k];const nm=name.toLowerCase();
+      const sc=document.createElement('label');sc.className='chk';sc.innerHTML=`<input type="checkbox"${hasT(v)?' checked':''}> A new ${nm} starts on this page`;
+      sc.querySelector('input').onchange=e=>{savePage(p.id,{[k]:e.target.checked?{title:'Untitled '+nm,label:''}:null});showText()};P.append(sc);
+      if(hasT(v)){const g=document.createElement('div');g.className='grid2';
+        const a1=field('Name',`<input class="inp" value="${esc(v.title)}">`);a1.querySelector('input').onchange=e=>{savePage(p.id,{[k]:{...p[k],title:e.target.value.trim()||'Untitled '+nm}});showText()};
+        const a2=field('Small label (optional)',`<input class="inp" placeholder="${k==='section'?'e.g. Part One':'e.g. Chapter 3'}" value="${esc(v.label||'')}">`);a2.querySelector('input').onchange=e=>{savePage(p.id,{[k]:{...p[k],label:e.target.value.trim()}});showText()};
+        g.append(a1,a2);P.append(g);
+        P.append(b('▶ Preview title card',()=>titleCard(hasT(p.section)?p.section:null,hasT(p.chapter)?p.chapter:null)));
+      } else P.append(Object.assign(document.createElement('div'),{className:'note',textContent:eff?`Part of "${eff.v.title}" (from page ${eff.j+1}).`:`Not in a ${nm} yet.`}));
+    }
     P.append(H('BACKGROUND'),assetPicker('image',p.bg||'',[['','Keep previous page\'s'],['-','No background']],v=>{savePage(p.id,{bg:v});refreshBg()}));
     P.append(H('PAGE-TURN SOUND'),assetPicker('audio',p.sfx||'',[['','Story default']],v=>savePage(p.id,{sfx:v})));
     // music
@@ -795,7 +866,7 @@ async function boot(){
 }
 addEventListener('hashchange',()=>{if(location.hash==='#write'&&!editor)showLogin()});
 async function createStory(){
-  const id=uid();meta={title:'Untitled story',pages:[id],lib:[],fonts:[],flip:null,xf:3,blur:6,textSize:16};
+  const id=uid();meta={title:'The Book of Clément Hermón',pages:[id],lib:[],fonts:[],flip:null,xf:3,blur:6,textSize:16};
   pages={[id]:{id,text:'Your first page.\n\nUse *italics*, **bold**, and ###### to redact.'}};
   dirty=true;flush();
   writing=true;document.body.classList.add('writing');$('#wbtn').classList.add('act');$('#wbtn').textContent='✓ Done writing';
