@@ -115,6 +115,7 @@ textarea.inp{min-height:80px;resize:vertical}
 .vol .note{margin:0}.vol b{font-weight:500;font-size:12.5px;text-align:right}
 .vol input{width:100%;accent-color:var(--acc)}
 .chk{display:flex;gap:6px;align-items:center;flex:0 0 auto !important}
+.chk input{flex:none}
 .note{opacity:.6;font-size:12.5px;margin:4px 0}
 .sec{border-top:1px solid var(--uiline);padding-top:4px}
 #menu{position:fixed;z-index:100;display:none;background:#1b1a22;border:1px solid #fff3;border-radius:8px;padding:6px;min-width:200px;max-height:80vh;overflow:auto;box-shadow:0 10px 30px #000c}
@@ -409,11 +410,36 @@ let floatCfg=null,floatT=null;
    when the next page has exactly the same ones, so a copied ambience doesn't restart. */
 const FX={key:'',osKey:'',lp:{timers:[],live:[]},os:{timers:[],live:[]}};
 function fxOf(i){const f=pageAt(i)?.fx;if(!f)return {loops:[],shots:[],rand:null};const s=(f.sounds||[]).filter(x=>x&&x.id);
-  const r=f.rand?.on&&(f.rand.ids||[]).length?{ids:f.rand.ids,vol:num(f.rand.vol,1),min:Math.max(.2,num(f.rand.min,4)),max:Math.max(.2,num(f.rand.max,12))}:null;
+  const r=f.rand?.on&&(f.rand.ids||[]).length?{ids:f.rand.ids,vol:num(f.rand.vol,1),pv:f.rand.pv?.on?f.rand.pv:null,min:Math.max(.2,num(f.rand.min,4)),max:Math.max(.2,num(f.rand.max,12))}:null;
   return {loops:s.filter(x=>x.loop),shots:s.filter(x=>!x.loop),rand:r}}
-function fxStop(g,fade=.6){for(const t of g.timers)clearTimeout(t);g.timers=[];for(const tr of g.live){ramp(tr.g,0,fade);setTimeout(()=>{tr.el.pause();tr.el.removeAttribute('src');try{tr.g.disconnect()}catch(e){}},fade*1000+80)}g.live=[]}
+function fxStop(g,fade=.6){g.gen=(g.gen||0)+1;for(const t of g.timers)clearTimeout(t);g.timers=[];for(const tr of g.live){ramp(tr.g,0,fade);setTimeout(()=>{tr.el.pause();tr.el.removeAttribute('src');try{tr.g.disconnect()}catch(e){}},fade*1000+80)}g.live=[]}
 function fxLater(g,sec,fn){const t=setTimeout(()=>{g.timers=g.timers.filter(x=>x!==t);fn()},Math.max(0,sec)*1000);g.timers.push(t)}
-function fxPlay(g,id,vol,loop,onEnd){if(!AC||!url(id))return;const tr=elTrack(id,sfxBus,!!loop);tr.g.gain.value=clamp(vol,0,1.5);g.live.push(tr);tr.el.play().catch(()=>{});
+// pitch variety: each play gets a random pitch (in semitones). With 'speed' on, pitch and speed change together
+// (plain resampling, like a tape). Otherwise the pitch moves and the length stays the same (a granular pitch shift).
+const fxBufs={},fxShift={};
+function fxBuf(id){return fxBufs[id]||(fxBufs[id]=fetch(url(id)).then(r=>r.arrayBuffer()).then(a=>new Promise((ok,no)=>AC.decodeAudioData(a,ok,no))).catch(e=>{delete fxBufs[id];throw e}))}
+function pitchShift(buf,st){
+  const r=Math.pow(2,st/12),L=buf.length,out=AC.createBuffer(buf.numberOfChannels,L,buf.sampleRate);
+  const N=1024,Hs=N/2,D=320,w=new Float32Array(N);for(let n=0;n<N;n++)w[n]=.5-.5*Math.cos(2*Math.PI*n/N);
+  const M=Math.max(2,Math.floor(L/r)),zs=[],a=M/L;
+  for(let c=0;c<buf.numberOfChannels;c++){const x=buf.getChannelData(c),z=new Float32Array(M);for(let o=0;o<M;o++){const p=o*r,i=p|0,f=p-i;z[o]=i+1<L?x[i]+(x[i+1]-x[i])*f:(x[i]||0)}zs.push(z)}
+  // resampled (pitch+speed), then WSOLA-stretched back to the original length; frame alignment found on a mono mix
+  const m=zs.length>1?zs[0].map((v,o)=>(v+zs[1][o])/2):zs[0],pos=[];let prev=0;
+  for(let t=0,k=0;t<L;t+=Hs,k++){let p=Math.round(t*a);
+    if(k>0){const nat=prev+Hs;let best=0,bv=-Infinity;for(let d=-D;d<=D;d+=2){const q=p+d;if(q<0||q+N>M)continue;let c=0;for(let n=0;n<N;n+=4)c+=m[q+n]*(m[nat+n]||0);if(c>bv){bv=c;best=d}}if(bv>-Infinity)p+=best}
+    p=Math.max(0,Math.min(p,M-1));prev=p;pos.push(p)}
+  zs.forEach((z,c)=>{const y=out.getChannelData(c),nrm=new Float32Array(L);
+    pos.forEach((p,k)=>{const t=k*Hs;for(let n=0;n<N;n++){const o=t+n;if(o>=L)break;y[o]+=w[n]*(z[p+n]||0);nrm[o]+=w[n]}});
+    for(let o=0;o<L;o++)if(nrm[o]>1e-3)y[o]/=Math.max(nrm[o],.5)});
+  return out}
+function fxPitched(g,id,vol,pv,onEnd){
+  const gen=g.gen,lo=Math.min(num(pv.lo,-2),num(pv.hi,2)),hi=Math.max(num(pv.lo,-2),num(pv.hi,2)),st=Math.round((lo+Math.random()*(hi-lo))*4)/4;
+  fxBuf(id).then(buf=>{if(gen!==g.gen)return;
+    let b=buf,rate=1;if(pv.speed)rate=Math.pow(2,st/12);else if(st){const k=id+'|'+st;b=fxShift[k]||(fxShift[k]=pitchShift(buf,st))}
+    const src=AC.createBufferSource();src.buffer=b;src.playbackRate.value=rate;const gn=AC.createGain();gn.gain.value=clamp(vol,0,1.5);src.connect(gn).connect(sfxBus);
+    const tr={g:gn,el:{pause:()=>{try{src.stop()}catch(e){}},removeAttribute(){}}};g.live.push(tr);
+    src.onended=()=>{if(!g.live.includes(tr))return;g.live=g.live.filter(x=>x!==tr);try{gn.disconnect()}catch(e){};onEnd&&onEnd()};src.start()}).catch(()=>{})}
+function fxPlay(g,id,vol,loop,onEnd,pv){if(!AC||!url(id))return;if(pv?.on)return fxPitched(g,id,vol,pv,onEnd);const tr=elTrack(id,sfxBus,!!loop);tr.g.gain.value=clamp(vol,0,1.5);g.live.push(tr);tr.el.play().catch(()=>{});
   tr.el.onended=()=>{g.live=g.live.filter(x=>x!==tr);try{tr.g.disconnect()}catch(e){};onEnd&&onEnd()};return tr}
 function applyFx(i,turned){
   if(!AC)return;const c=fxOf(i);
@@ -421,13 +447,13 @@ function applyFx(i,turned){
   if(key!==FX.key){FX.key=key;fxStop(FX.lp);const g=FX.lp;
     for(const x of c.loops){const vol=num(x.vol,1),gap=Math.max(0,num(x.gap,0)),max=Math.max(0,Math.round(num(x.plays,0)));let n=0;
       // no pause between loops: loop the file itself, seamlessly (and endlessly unless a play count is set)
-      const go=()=>{n++;const last=max&&n>=max;fxPlay(g,x.id,vol,!gap&&!max,last?null:()=>fxLater(g,gap,go))};
+      const go=()=>{n++;const last=max&&n>=max;fxPlay(g,x.id,vol,!gap&&!max&&!x.pv?.on,last?null:()=>fxLater(g,gap,go),x.pv)};
       fxLater(g,num(x.delay,0),go)}
     if(c.rand){const r=c.rand;let prev=null;
-      const next=()=>{const lo=Math.min(r.min,r.max),hi=Math.max(r.min,r.max);fxLater(g,lo+Math.random()*(hi-lo),()=>{const pool=r.ids.length>1?r.ids.filter(x=>x!==prev):r.ids;prev=pool[Math.floor(Math.random()*pool.length)];fxPlay(g,prev,r.vol);next()})};
+      const next=()=>{const lo=Math.min(r.min,r.max),hi=Math.max(r.min,r.max);fxLater(g,lo+Math.random()*(hi-lo),()=>{const pool=r.ids.length>1?r.ids.filter(x=>x!==prev):r.ids;prev=pool[Math.floor(Math.random()*pool.length)];fxPlay(g,prev,r.vol,false,null,r.pv);next()})};
       next()}}
   const osKey=pageAt(i)?.id+JSON.stringify(c.shots);
-  if(turned||osKey!==FX.osKey){FX.osKey=osKey;fxStop(FX.os,.3);for(const x of c.shots)fxLater(FX.os,num(x.delay,0),()=>fxPlay(FX.os,x.id,num(x.vol,1)))}
+  if(turned||osKey!==FX.osKey){FX.osKey=osKey;fxStop(FX.os,.3);for(const x of c.shots)fxLater(FX.os,num(x.delay,0),()=>fxPlay(FX.os,x.id,num(x.vol,1),false,null,x.pv))}
 }
 function applyFloat(i){
   const e=effective(i,'float',f=>f&&(f.mode==='on'||f.mode==='off'));
@@ -1305,6 +1331,14 @@ function renderPanel(){
      const setS=(k,patch,re)=>{const a=fx.sounds.map((x,j)=>j===k?{...x,...patch}:x);fx.sounds=a;setX({sounds:a},re)};
      const setR=(patch,re)=>{Object.assign(rnd,patch);setX({rand:{...rnd}},re)};
      const numF=(label,val,step,fn)=>{const x=field(label,`<input class="inp" type="number" min="0" step="${step}" value="${val}">`);x.querySelector('input').onchange=e=>fn(Math.max(0,+e.target.value||0));return x};
+     const pvUI=(box,pv,set)=>{pv={on:false,lo:-2,hi:2,speed:false,...(pv||{})};
+       const pc=document.createElement('label');pc.className='chk';pc.innerHTML=`<input type="checkbox"${pv.on?' checked':''}> Pitch variety (a random pitch each time it plays)`;pc.querySelector('input').onchange=e=>set({...pv,on:e.target.checked},true);box.append(pc);
+       if(!pv.on)return;
+       const sl=(label,key)=>{const l=document.createElement('label');l.className='vol';const fmt=v=>(v>0?'+':'')+v+' st';
+         l.innerHTML=`<span class="note">${label}</span><input type="range" min="-12" max="12" step="0.5" value="${num(pv[key],0)}"><b>${fmt(num(pv[key],0))}</b>`;
+         const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>set({...pv,[key]:+r.value});return l};
+       box.append(sl('Lowest pitch','lo'),sl('Highest pitch','hi'),Object.assign(document.createElement('div'),{className:'note',textContent:'In semitones: 12 is one octave up, -12 one octave down.'}));
+       const sc=document.createElement('label');sc.className='chk';sc.innerHTML=`<input type="checkbox"${pv.speed?' checked':''}> Speed variety (speed changes with the pitch: higher plays faster, lower plays slower)`;sc.querySelector('input').onchange=e=>set({...pv,speed:e.target.checked});box.append(sc)};
      P.append(H('SOUND EFFECTS'),Object.assign(document.createElement('div'),{className:'note',textContent:'For this page only. They start when the page is turned to.'}));
      {const srcs=order().map((id,j)=>[j,pages[id]]).filter(([j,q])=>j!==cur&&((q.fx?.sounds||[]).some(x=>x.id)||(q.fx?.rand?.on&&(q.fx.rand.ids||[]).length)));
       if(srcs.length){const nm=id=>(meta.lib||[]).find(a=>a.id===id)?.name||'sound';const cs=document.createElement('select');
@@ -1319,6 +1353,7 @@ function renderPanel(){
        const lc=document.createElement('label');lc.className='chk';lc.innerHTML=`<input type="checkbox"${x.loop?' checked':''}> Loop`;lc.querySelector('input').onchange=e=>setS(k,{loop:e.target.checked},true);box.append(lc);
        if(x.loop){const g2=document.createElement('div');g2.className='grid2';
          g2.append(numF('Pause between loops (s)',num(x.gap,0),.1,v=>setS(k,{gap:v})),numF('Times to play (0 = forever)',Math.round(num(x.plays,0)),1,v=>setS(k,{plays:Math.round(v)})));box.append(g2)}
+       pvUI(box,x.pv,(pv,re)=>setS(k,{pv},re));
        P.append(box)});
      const ar=document.createElement('div');ar.className='row';ar.append(b('+ Add sound effect',()=>{fx.sounds=[...fx.sounds,{id:null,vol:1,delay:0}];setX({sounds:fx.sounds},true)}));P.append(ar);
      const rc=document.createElement('label');rc.className='chk';rc.innerHTML=`<input type="checkbox"${rnd.on?' checked':''}> Random sounds (advanced): play a mix of sounds at random times`;rc.querySelector('input').onchange=e=>setR({on:e.target.checked},true);P.append(rc);
@@ -1331,6 +1366,7 @@ function renderPanel(){
        const g2=document.createElement('div');g2.className='grid2';
        g2.append(numF('Shortest wait (s)',num(rnd.min,4),.5,v=>setR({min:v})),numF('Longest wait (s)',num(rnd.max,12),.5,v=>setR({max:v})));box.append(g2);
        box.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Each sound plays after a random wait between these two times.'}));
+       pvUI(box,rnd.pv,(pv,re)=>setR({pv},re));
        P.append(box)}}
     // cutscene
     P.append(H('CUTSCENE'));
