@@ -1,13 +1,15 @@
 // Offline support for the author's editor.
 // Page and story: always fetched fresh when online; the cached copy is only used offline.
 // Media (assets/): file names never change, so a saved copy is reused, also offline.
-const SHELL = 'shell-v1', MEDIA = 'media-v1';
+const SHELL = 'shell-v2', MEDIA = 'media-v1';
 const SCOPE = new URL(self.registration.scope);
 const k = p => new URL(p, SCOPE).href;
+// Converters for HEIC/TIFF images and non-MP3 audio, so offline uploads can still be converted.
+const VENDOR = ['vendor/heic2any.min.js', 'vendor/UTIF.js', 'vendor/pako_inflate.min.js', 'vendor/lame.min.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL)
-    .then(c => c.addAll(['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].map(k)))
+    .then(c => c.addAll(['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', ...VENDOR].map(k)))
     .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
@@ -20,6 +22,7 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET' || u.origin !== SCOPE.origin || !u.pathname.startsWith(SCOPE.pathname)) return;
   const rel = u.pathname.slice(SCOPE.pathname.length);
   if (rel.startsWith('assets/')) return e.respondWith(media(e, u));
+  if (VENDOR.includes(rel)) return e.respondWith(caches.match(k(rel)).then(h => h || fresh(k(rel))));
   if (r.mode === 'navigate' || rel === '' || rel === 'index.html') return e.respondWith(fresh(k('./')));
   if (['story.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].includes(rel)) return e.respondWith(fresh(k(rel)));
 });

@@ -638,13 +638,28 @@ function keepDraft(){try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.
 function dropDraft(){try{localStorage.removeItem(draftKey())}catch(e){}}
 function setStatus(t){const e=$('#sstat');if(e)e.textContent=t}
 function scheduleSave(ms=2500){if(!editor)return;dirty=true;keepDraft();setStatus(failed?'Offline. Changes kept on this device.':'Unsaved changes…');clearTimeout(saveT);saveT=setTimeout(flush,ms)}
+/* ---------- offline upload queue ----------
+   Files uploaded with no connection wait in this browser's storage (IndexedDB), survive restarts,
+   and go to GitHub in the same commit as the next story save, files first, so readers never get a page
+   pointing at a file that isn't online yet. */
+const repoKey=()=>GH.owner+'/'+GH.repo;
+function qdb(){return new Promise((ok,no)=>{const r=indexedDB.open('story-offline',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'path'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function qAll(){try{const d=await qdb();return await new Promise((ok,no)=>{const q=d.transaction('files').objectStore('files').getAll();q.onsuccess=()=>ok(q.result.filter(x=>x.repo===repoKey()));q.onerror=()=>no(q.error)})}catch(e){return []}}
+async function qPut(o){const d=await qdb();await new Promise((ok,no)=>{const tx=d.transaction('files','readwrite');tx.objectStore('files').put(o);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)})}
+async function qDel(paths){if(!paths.length)return;const d=await qdb();await new Promise(ok=>{const tx=d.transaction('files','readwrite');const st=tx.objectStore('files');paths.forEach(p=>st.delete(p));tx.oncomplete=ok;tx.onerror=ok})}
+async function qRestoreUrls(){for(const q of await qAll())if(!localUrls[q.path])localUrls[q.path]=URL.createObjectURL(q.blob)}
 async function flush(){
   clearTimeout(saveT);if(!dirty||!editor)return;dirty=false;setStatus('Saving…');
   const data=JSON.stringify({v:1,meta,pages},null,1);
   try{
-    await commit([{path:'story.json',b64:b64(new TextEncoder().encode(data))}],'Update story');
+    const queued=await qAll(),files=[];
+    for(const q of queued){setStatus(`Uploading ${files.length+1} of ${queued.length} waiting file${queued.length>1?'s':''}…`);files.push({path:q.path,b64:b64(await q.blob.arrayBuffer())})}
+    files.push({path:'story.json',b64:b64(new TextEncoder().encode(data))});
+    await commit(files,queued.length?`Update story (+${queued.length} file${queued.length>1?'s':''} uploaded after reconnecting)`:'Update story');
+    await qDel(queued.map(q=>q.path));
+    if(offAll()&&'caches' in window)for(const q of queued)caches.open('media-v1').then(c=>c.put(assetAbs(q.path),new Response(q.blob,{headers:{'Content-Type':q.blob.type||'application/octet-stream','Content-Length':String(q.blob.size)}}))).catch(()=>{});
     keepKnown(data);
-    if(!dirty){dropDraft();setStatus('Saved. Readers see it in about a minute.');if(failed)toast('✓ You\'re back online. All your changes are saved.',6000,'ok')}
+    if(!dirty){dropDraft();setStatus('Saved. Readers see it in about a minute.');if(failed)toast(`✓ You're back online. All your changes${queued.length?` and ${queued.length} waiting file${queued.length>1?'s':''}`:''} are saved.`,6000,'ok')}
     failed=false;
   }catch(e){
     dirty=true;keepDraft();
@@ -654,7 +669,7 @@ async function flush(){
     clearTimeout(saveT);saveT=setTimeout(flush,15000);
   }
 }
-addEventListener('online',()=>{if(dirty&&editor){setStatus('Back online, saving…');flush()}if(editor&&meta&&offAll())setTimeout(()=>saveAllMedia(true),5000)});
+addEventListener('online',async()=>{if(editor&&!dirty&&(await qAll()).length)dirty=true;if(dirty&&editor){setStatus('Back online, saving…');flush()}if(editor&&meta&&offAll())setTimeout(()=>saveAllMedia(true),5000)});
 addEventListener('offline',()=>{if(editor){failed=true;setStatus('Offline. Changes kept on this device.');toast('You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.',8000)}});
 addEventListener('beforeunload',e=>{if(dirty){keepDraft();flush();e.preventDefault();e.returnValue=''}});
 function offerRestore(){
@@ -729,12 +744,21 @@ async function upload(kind){
     if(out.size>95*1024*1024)throw new Error('GitHub only accepts files under 100 MB.');
     path='assets/'+uid()+'-'+(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'file')+'.'+ext;
     toast('Uploading '+file.name+'…',600000);
-    const buf=await out.arrayBuffer();localUrls[path]=URL.createObjectURL(out);prog(.4);
-    await commit([{path,b64:b64(buf)}],`Add ${kind}: ${file.name}`);
-    if(offAll()&&'caches' in window)caches.open('media-v1').then(c=>c.put(assetAbs(path),new Response(out,{headers:{'Content-Type':out.type||'application/octet-stream','Content-Length':String(out.size)}}))).catch(()=>{});
+    localUrls[path]=URL.createObjectURL(out);prog(.4);
+    let waiting=false;
+    const park=async()=>{
+      try{await qPut({path,repo:repoKey(),blob:out,kind,name,t:Date.now()})}
+      catch(e){throw new Error(e?.name==='QuotaExceededError'?'There isn\'t enough free space on this device to keep this file until you reconnect.':'This browser couldn\'t keep the file offline.')}
+      try{navigator.storage?.persist?.()}catch(e){}
+      waiting=true;
+    };
+    if(!navigator.onLine)await park();
+    else{try{await commit([{path,b64:b64(await out.arrayBuffer())}],`Add ${kind}: ${file.name}`)}catch(e){if(e instanceof TypeError)await park();else throw e}}
+    if(!waiting&&offAll()&&'caches' in window)caches.open('media-v1').then(c=>c.put(assetAbs(path),new Response(out,{headers:{'Content-Type':out.type||'application/octet-stream','Content-Length':String(out.size)}}))).catch(()=>{});
     meta.lib=[...(meta.lib||[]),{id:path,name,kind}];
     if(kind==='font'){const used=new Set((meta.fonts||[]).map(f=>f.name));let fn=safeName(name)||'Font',k=2;while(used.has(fn))fn=safeName(name)+' '+k++;meta.fonts=[...(meta.fonts||[]),{id:path,name:fn}]}
-    saveMeta();loadFonts();toast('Uploaded '+file.name+(ext!==ext0?` (converted to ${ext.toUpperCase()})`:''));return path;
+    saveMeta();loadFonts();
+    toast(waiting?`Saved ${file.name} on this device. You can use it now; it will upload when you reconnect.`:'Uploaded '+file.name+(ext!==ext0?` (converted to ${ext.toUpperCase()})`:''),waiting?6000:3500);return path;
   }catch(e){if(path)delete localUrls[path];toast('Upload failed. '+e.message,8000);return null}
   finally{prog(null)}
 }
@@ -1055,11 +1079,12 @@ function useStory(d){
 }
 async function reload(){
   startScreen('Opening the story…');
+  if(editor)await qRestoreUrls();
   try{
     const d=await loadStory();
     if(!d){meta=null;pages={};if(editor)startScreen('Your story is empty.',[['Start writing',createStory],['Sign out of writer',logout,'big ghost']]);else startScreen('Nothing has been published here yet.');return}
     useStory(d);
-    if(editor){keepKnown(JSON.stringify({v:1,meta:d.meta,pages:d.pages}));offerRestore();if(offAll())setTimeout(()=>saveAllMedia(true),4000)}
+    if(editor){keepKnown(JSON.stringify({v:1,meta:d.meta,pages:d.pages}));offerRestore();if(!dirty&&(await qAll()).length){dirty=true;flush()}if(offAll())setTimeout(()=>saveAllMedia(true),4000)}
   }catch(e){
     if(editor&&(e instanceof TypeError||!navigator.onLine)){
       let draft=null,known=null;
