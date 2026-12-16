@@ -80,6 +80,7 @@ body.writing #text{display:none}
 #smsg{opacity:.65;margin:0 0 28px;font-style:italic;font-family:serif}
 #shint{margin:26px 0 0;font-size:13px;opacity:.55;animation:pulse 2.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.2}}
+@keyframes flt{from{opacity:0}to{opacity:1}}
 #toc{margin:30px auto 0;max-width:460px;text-align:left}
 #toc summary{cursor:pointer;opacity:.75;text-align:center;list-style:none;font-size:14px}
 #toc summary::-webkit-details-marker{display:none}
@@ -111,8 +112,8 @@ body.writing #stage{right:min(380px,92vw);left:0}
 .row label{flex:1 1 120px}
 .inp,select,textarea.inp{background:#0006;border:1px solid var(--uiline);border-radius:6px;padding:7px 9px;width:100%;font-size:14px}
 textarea.inp{min-height:80px;resize:vertical}
-.vol{display:grid;grid-template-columns:auto 1fr 44px;gap:8px;align-items:center;margin:6px 0}
-.vol .note{margin:0}.vol b{font-weight:500;font-size:12.5px;text-align:right}
+.vol{display:grid;grid-template-columns:auto 1fr minmax(44px,auto);gap:8px;align-items:center;margin:6px 0}
+.vol .note{margin:0}.vol b{font-weight:500;font-size:12.5px;text-align:right;white-space:nowrap}
 .vol input{width:100%;accent-color:var(--acc)}
 .chk{display:flex;gap:6px;align-items:center;flex:0 0 auto !important}
 .chk input{flex:none}
@@ -432,15 +433,32 @@ function pitchShift(buf,st){
     pos.forEach((p,k)=>{const t=k*Hs;for(let n=0;n<N;n++){const o=t+n;if(o>=L)break;y[o]+=w[n]*(z[p+n]||0);nrm[o]+=w[n]}});
     for(let o=0;o<L;o++)if(nrm[o]>1e-3)y[o]/=Math.max(nrm[o],.5)});
   return out}
-function fxPitched(g,id,vol,pv,onEnd){
+function fxPitched(g,id,vol,pv,onEnd,bus){
   const gen=g.gen,lo=Math.min(num(pv.lo,-2),num(pv.hi,2)),hi=Math.max(num(pv.lo,-2),num(pv.hi,2)),st=Math.round((lo+Math.random()*(hi-lo))*4)/4;
   fxBuf(id).then(buf=>{if(gen!==g.gen)return;
     let b=buf,rate=1;if(pv.speed)rate=Math.pow(2,st/12);else if(st){const k=id+'|'+st;b=fxShift[k]||(fxShift[k]=pitchShift(buf,st))}
-    const src=AC.createBufferSource();src.buffer=b;src.playbackRate.value=rate;const gn=AC.createGain();gn.gain.value=clamp(vol,0,1.5);src.connect(gn).connect(sfxBus);
+    const src=AC.createBufferSource();src.buffer=b;src.playbackRate.value=rate;const gn=AC.createGain();gn.gain.value=clamp(vol,0,1.5);src.connect(gn).connect(bus||sfxBus);
     const tr={g:gn,el:{pause:()=>{try{src.stop()}catch(e){}},removeAttribute(){}}};g.live.push(tr);
     src.onended=()=>{if(!g.live.includes(tr))return;g.live=g.live.filter(x=>x!==tr);try{gn.disconnect()}catch(e){};onEnd&&onEnd()};src.start()}).catch(()=>{})}
-function fxPlay(g,id,vol,loop,onEnd,pv){if(!AC||!url(id))return;if(pv?.on)return fxPitched(g,id,vol,pv,onEnd);const tr=elTrack(id,sfxBus,!!loop);tr.g.gain.value=clamp(vol,0,1.5);g.live.push(tr);tr.el.play().catch(()=>{});
+function fxPlay(g,id,vol,loop,onEnd,pv,bus){if(!AC||!url(id))return;if(pv?.on)return fxPitched(g,id,vol,pv,onEnd,bus);const tr=elTrack(id,bus||sfxBus,!!loop);tr.g.gain.value=clamp(vol,0,1.5);g.live.push(tr);tr.el.play().catch(()=>{});
   tr.el.onended=()=>{g.live=g.live.filter(x=>x!==tr);try{tr.g.disconnect()}catch(e){};onEnd&&onEnd()};return tr}
+/* ---------- background sounds (ambience) ----------
+   Carry forward like music: page.amb = {mode:'play'|'stop', sounds:[{id,vol,loop,gap,pv}]}; pages without one keep what's playing.
+   Changing them crossfades over AMB_FADE seconds; the same set on a later page keeps playing without a restart. */
+const AMB={key:'none',g:null,bus:null},AMB_FADE=2;
+function applyAmb(i){
+  if(!AC)return;
+  const e=effective(i,'amb',m=>m&&(m.mode==='play'||m.mode==='stop'));
+  const list=e&&e.v.mode==='play'?(e.v.sounds||[]).filter(x=>x&&x.id):[];
+  const key=list.length?JSON.stringify(list):'none';
+  if(key===AMB.key)return;AMB.key=key;
+  if(AMB.g){const g=AMB.g,bus=AMB.bus;ramp(bus,0,AMB_FADE);for(const t of g.timers)clearTimeout(t);g.timers=[];g.gen=(g.gen||0)+1;
+    setTimeout(()=>{for(const tr of g.live){try{tr.el.pause();tr.el.removeAttribute('src')}catch(e){}try{tr.g.disconnect()}catch(e){}}g.live=[];try{bus.disconnect()}catch(e){}},AMB_FADE*1000+100)}
+  AMB.g=null;AMB.bus=null;if(!list.length)return;
+  const g={timers:[],live:[],gen:0},bus=AC.createGain();bus.gain.value=0;bus.connect(sfxBus);ramp(bus,1,AMB_FADE);AMB.g=g;AMB.bus=bus;
+  for(const x of list){const vol=num(x.vol,1),gap=Math.max(0,num(x.gap,0)),loop=x.loop!==false;
+    const go=()=>fxPlay(g,x.id,vol,loop&&!gap&&!x.pv?.on,loop?()=>fxLater(g,gap,go):null,x.pv,bus);go()}
+}
 function applyFx(i,turned){
   if(!AC)return;const c=fxOf(i);
   const key=JSON.stringify([c.loops,c.rand]);
@@ -472,14 +490,24 @@ function applyFloat(i){
   const tick=()=>{if(floatCfg!==cfg)return;if(!document.hidden)spawnFloat(cfg,0);floatT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
   floatT=setTimeout(tick,gap*Math.random());
 }
-let floatBag=[],edgeBag=[];
+let floatBag=[],edgeBag=[],floatHidAt=0;
+// while the tab is hidden the browser stops our timers, but phrases already on screen keep moving and leave;
+// coming back fills the screen with phrases already on their way, as if the stream had never paused
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){floatHidAt=performance.now();return}
+  const cfg=floatCfg;if(!cfg||!floatHidAt)return;const away=(performance.now()-floatHidAt)/1000;floatHidAt=0;
+  const rate=clamp(num(cfg.rate,.6),.05,8),life=num(cfg.life,0),full=Math.min(40,Math.round(rate*Math.min(life>0?life:12,12)));
+  const n=Math.min(full,Math.round(away*rate));for(let k=0;k<n;k++)spawnFloat(cfg,Math.random())});
 // edges come round in turn (shuffled), so phrases arrive evenly from every side
 function nextEdge(){if(!edgeBag.length){edgeBag=[0,1,2,3,0,1];for(let k=edgeBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[edgeBag[k],edgeBag[j]]=[edgeBag[j],edgeBag[k]]}}return edgeBag.pop()}
 function nextPhrase(list){if(!floatBag.length){floatBag=list.map((_,k)=>k);for(let k=floatBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[floatBag[k],floatBag[j]]=[floatBag[j],floatBag[k]]}}return list[floatBag.pop()]}
 function spawnFloat(cfg,startAt){
   const L=$('#float');if(L.childElementCount>160)return;
   const ph=nextPhrase(cfg.phrases);
-  const el=document.createElement('div');el.className='fl';el.textContent=ph;
+  const el=document.createElement('div');el.className='fl';
+  // letter by letter: each character fades in on its turn (phrases already mid-way across the screen arrive fully typed)
+  if(cfg.typed&&!startAt){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt .12s linear ${(k/cps).toFixed(3)}s both`;el.append(sp)})}
+  else el.textContent=ph;
   const sz=num(cfg.size,24)*(0.6+Math.random()*0.9);
   el.style.fontSize=sz+'px';el.style.color=cfg.color||'#ffffff';const op=clamp(num(cfg.opacity,0.5),0,1);el.style.opacity=clamp(op*(0.5+Math.random()),0,1).toFixed(2);
   if(cfg.font)el.style.fontFamily=`'${safeName(cfg.font)}',serif`;
@@ -599,7 +627,7 @@ function take(kind,id){const k=kind+':'+id,v=pool.get(k);if(!v)return null;pool.
 function preload(i){
   if(!meta)return;const n=order().length;if(!n)return;
   const W={i:new Set(),a:new Set(),v:new Set()},add=(k,id)=>{if(id&&url(id))W[k].add(id)};
-  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);for(const x of p.fx?.sounds||[])add('a',x.id);for(const x of p.fx?.rand?.on?p.fx.rand.ids||[]:[])add('a',x);
+  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);for(const x of p.fx?.sounds||[])add('a',x.id);for(const x of p.amb?.sounds||[])add('a',x.id);for(const x of p.fx?.rand?.on?p.fx.rand.ids||[]:[])add('a',x);
     for(const it of p.cut?.items||[]){if(it.type==='image')add('i',it.asset);if(it.type==='sfx')add('a',it.asset)}}
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++){const p=pageAt(j),m=p.music;
     if(m?.mode==='play'){add('a',m.song);add('a',m.second?.song)}
@@ -676,7 +704,7 @@ async function turn(i,dir){
     setTimeout(()=>preload(i),0);
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
     if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol)}
-    applyMusic(i,true);applyFloat(i);applyFx(i,true);applyBright(i);
+    applyMusic(i,true);applyAmb(i);applyFloat(i);applyFx(i,true);applyBright(i);
     const play=!writing&&p.cut?.items?.length&&!seen.has(p.id);
     const bg=effBg(i),quickBg=writing||!dir&&!started;
     const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&!play&&cardDue(p)?bgPrep(bg):null;
@@ -740,7 +768,7 @@ async function begin(i){
   busy=true;   // page turns wait until the opening reveal is done, so it can't show a page over the one you moved to
   try{
     try{await Promise.race([document.fonts.ready,sleep(1500)])}catch(e){}
-    applyMusic(i,true);applyFloat(i);applyFx(i,true);applyBright(i);
+    applyMusic(i,true);applyAmb(i);applyFloat(i);applyFx(i,true);applyBright(i);
     const bg=effBg(i),play=p.cut?.items?.length&&!seen.has(p.id)&&!writing;
     // starting or resuming always re-introduces where you are: the current section/chapter card, then the image reveal
     const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
@@ -1079,7 +1107,7 @@ function histApply(st,back){
     let i=order().indexOf(pid);
     if(i<0){const ch=Object.keys(pg).map(id=>order().indexOf(id)).filter(x=>x>=0);i=ch.length?Math.min(...ch):cur}
     cur=clamp(i,0,Math.max(0,order().length-1));try{localStorage.setItem('story-last',String(cur))}catch(e){}
-    ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyFloat(cur);applyFx(cur,false);
+    ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyAmb(cur);applyFloat(cur);applyFx(cur,false);
     if(writing){renderPanel();if(caret!=null){ed.focus();const c=Math.min(caret,ed.value.length);ed.setSelectionRange(c,c)}}
   }finally{hBusy=false}
   hBase=hSnap();
@@ -1303,7 +1331,7 @@ function renderPanel(){
     const f={mode:'keep',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff',...(p.float||{})};
     P.append(H('FLOATING TEXT'));
     const fs=document.createElement('select');fs.innerHTML=[['keep','Keep previous page\'s'],['on','On, with this list'],['off','Off']].map(([v,l])=>`<option value="${v}"${f.mode===v?' selected':''}>${l}</option>`).join('');
-    const setF=patch=>{savePage(p.id,{float:{...f,...patch}});applyFloat(cur);};
+    const setF=patch=>{Object.assign(f,patch);savePage(p.id,{float:{...f}});applyFloat(cur);};
     fs.onchange=()=>{setF({mode:fs.value});renderPanel()};P.append(fs);
     // copy another page's floating text here (all its settings), to tweak it on this page
     {const srcs=order().map((id,j)=>[j,pages[id]]).filter(([j,q])=>j!==cur&&q.float?.mode==='on'&&(q.float.phrases||[]).length);
@@ -1314,15 +1342,20 @@ function renderPanel(){
       const ta=field('Words / phrases, one per line',`<textarea class="inp">${esc((f.phrases||[]).join('\n'))}</textarea>`);
       ta.querySelector('textarea').onchange=e=>setF({phrases:e.target.value.split('\n').map(s=>s.trim()).filter(Boolean)});P.append(ta);
       const g=document.createElement('div');g.className='grid2';
-      for(const [k,l,st] of [['rate','Per second','0.1'],['speed','Speed (px/s)','5'],['size','Size (px)','1']]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(f[k],0)}">`);x.querySelector('input').onchange=e=>setF({[k]:num(e.target.value,f[k])});g.append(x)}
       const c=field('Colour',`<input class="inp" type="color" value="${esc(f.color||'#ffffff')}" style="height:36px;padding:2px">`);c.querySelector('input').onchange=e=>setF({color:e.target.value});g.append(c);
       P.append(g);
+      const rng=(label,k,d,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=num(f[k],d);
+        l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
+        const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
+      P.append(rng('Per second','rate',.6,.1,5,.1,v=>(+v).toFixed(1)+'/s'),rng('Speed','speed',70,5,400,5,v=>v+' px/s'),rng('Size','size',24,8,96,1,v=>v+' px'));
       P.append(volSlider('Opacity',num(f.opacity,0.5),1,v=>setF({opacity:v})));
       {const lf=document.createElement('label');lf.className='vol';const lv=clamp(num(f.life,0),0,60);
        const txt=v=>v>0?v+'s':'Until off-screen';
        lf.innerHTML=`<span class="note">Word lifetime</span><input type="range" min="0" max="60" step="1" value="${lv}"><b>${txt(lv)}</b>`;
        const ri=lf.querySelector('input'),ro=lf.querySelector('b');ri.oninput=()=>ro.textContent=txt(+ri.value);ri.onchange=()=>setF({life:+ri.value});P.append(lf)}
       const ov=document.createElement('label');ov.className='chk';ov.innerHTML=`<input type="checkbox"${f.over?' checked':''}> Float over the page (on top of the text)`;ov.querySelector('input').onchange=e=>setF({over:e.target.checked});P.append(ov);
+      const ty=document.createElement('label');ty.className='chk';ty.innerHTML=`<input type="checkbox"${f.typed?' checked':''}> Letter by letter (each phrase types itself out)`;ty.querySelector('input').onchange=e=>{setF({typed:e.target.checked});renderPanel()};P.append(ty);
+      if(f.typed)P.append(rng('Typing speed','typeSpeed',12,1,60,1,v=>v+' letters/s'));
       const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> Angled paths (drift in diagonally from the corners, tilted to match)`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
     }
     // sound effects (this page only)
@@ -1339,6 +1372,23 @@ function renderPanel(){
          const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>set({...pv,[key]:+r.value});return l};
        box.append(sl('Lowest pitch','lo'),sl('Highest pitch','hi'),Object.assign(document.createElement('div'),{className:'note',textContent:'In semitones: 12 is one octave up, -12 one octave down.'}));
        const sc=document.createElement('label');sc.className='chk';sc.innerHTML=`<input type="checkbox"${pv.speed?' checked':''}> Speed variety (speed changes with the pitch: higher plays faster, lower plays slower)`;sc.querySelector('input').onchange=e=>set({...pv,speed:e.target.checked});box.append(sc)};
+     {const a={mode:'keep',sounds:[],...(p.amb||{})},src=effective(cur,'amb',m=>m&&(m.mode==='play'||m.mode==='stop'));
+      const setA=(patch,re)=>{Object.assign(a,patch);savePage(p.id,{amb:{...a}});applyAmb(cur);if(re)renderPanel()};
+      const setAS=(k,patch,re)=>setA({sounds:a.sounds.map((x,j)=>j===k?{...x,...patch}:x)},re);
+      P.append(H('BACKGROUND SOUNDS'));
+      const ms=document.createElement('select');ms.innerHTML=[['keep','Keep whatever is playing'],['play','Play these from this page on'],['stop','Stop background sounds']].map(([v,l])=>`<option value="${v}"${a.mode===v?' selected':''}>${l}</option>`).join('');
+      ms.onchange=()=>setA({mode:ms.value,sounds:ms.value==='play'&&!a.sounds.length?[{id:null,vol:.6,loop:true}]:a.sounds},true);P.append(ms);
+      const nm=id=>(meta.lib||[]).find(z=>z.id===id)?.name||'a sound';
+      if(a.mode==='keep')P.append(Object.assign(document.createElement('div'),{className:'note',textContent:src&&src.v.mode==='play'&&(src.v.sounds||[]).some(x=>x.id)?`Playing from page ${src.j+1}: ${(src.v.sounds||[]).filter(x=>x.id).map(x=>nm(x.id)).join(', ')}.`:'None playing.'}));
+      if(a.mode==='play'){
+        P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Like music: these keep going on later pages until a page changes or stops them.'}));
+        a.sounds.forEach((x,k)=>{const box=document.createElement('div');box.style.cssText='border:1px solid #ffffff22;border-radius:8px;padding:8px;margin:8px 0';
+          const top=assetPicker('audio',x.id||'',[['','Pick a sound…']],v=>setAS(k,{id:v},true));top.append(b('✕',()=>setA({sounds:a.sounds.filter((_,j)=>j!==k)},true)));box.append(top);
+          box.append(volSlider('Volume',num(x.vol,1),1.5,v=>setAS(k,{vol:v})));
+          const lc=document.createElement('label');lc.className='chk';lc.innerHTML=`<input type="checkbox"${x.loop!==false?' checked':''}> Loop`;lc.querySelector('input').onchange=e=>setAS(k,{loop:e.target.checked},true);box.append(lc);
+          if(x.loop!==false)box.append(numF('Pause between loops (s)',num(x.gap,0),.1,v=>setAS(k,{gap:v})));
+          pvUI(box,x.pv,(pv,re)=>setAS(k,{pv},re));P.append(box)});
+        const ar=document.createElement('div');ar.className='row';ar.append(b('+ Add background sound',()=>setA({sounds:[...a.sounds,{id:null,vol:.6,loop:true}]},true)));P.append(ar)}}
      P.append(H('SOUND EFFECTS'),Object.assign(document.createElement('div'),{className:'note',textContent:'For this page only. They start when the page is turned to.'}));
      {const srcs=order().map((id,j)=>[j,pages[id]]).filter(([j,q])=>j!==cur&&((q.fx?.sounds||[]).some(x=>x.id)||(q.fx?.rand?.on&&(q.fx.rand.ids||[]).length)));
       if(srcs.length){const nm=id=>(meta.lib||[]).find(a=>a.id===id)?.name||'sound';const cs=document.createElement('select');
