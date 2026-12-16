@@ -50,7 +50,7 @@ body.cutting #float{z-index:45}
 #meas{position:fixed;left:-30000px;top:0;width:920px;height:1000px;visibility:hidden;pointer-events:none;display:flex;flex-direction:column;padding:64px 48px 0}
 #meas .mbox{flex:1;min-height:0;overflow:hidden;padding:4px 28px 4px;margin-bottom:42px}
 .redact{display:inline-block;height:1.05em;vertical-align:-.18em;background:#000;border-radius:0}
-#ed{display:none;width:100%;max-width:86ch;margin:0 auto;height:100%;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:serif;font-size:16px;line-height:1.8;color:var(--ink)}
+#ed{display:none;width:100%;max-width:86ch;margin:0 auto;height:100%;resize:none;background:#0003;border:1px dashed #fff4;border-radius:6px;padding:14px;font-family:var(--font,serif);font-size:var(--fs);line-height:1.8;color:var(--ink)}
 body.writing #ed{display:block}
 body.writing #box{overflow:auto}
 #box.spill{overflow:auto}
@@ -240,7 +240,7 @@ function render(src){
 function loadFonts(){
   $('#fontfaces').textContent=(meta?.fonts||[]).map(f=>`@font-face{font-family:'${safeName(f.name)}';src:url("${url(f.id)}");font-display:swap}`).join('\n');
   document.documentElement.style.setProperty('--font',meta?.font?`'${safeName(meta.font)}',serif`:'serif');
-  document.documentElement.style.setProperty('--fs',num(meta?.textSize,16)+'px');
+  document.documentElement.style.setProperty('--fs',num(meta?.textSize,19)+'px');
   document.documentElement.style.setProperty('--blur',(meta?.blur??6)+'px');
 }
 
@@ -862,15 +862,15 @@ function flow(i,caret){
 /* Re-cuts every page to the fixed page, once after the switch to fixed pages and whenever the text size changes.
    Text only ever moves forward onto the next page, the same way typing overflow does. */
 async function reflowAll(force){
-  if(!editor||!meta||(!force&&meta.layout>=3))return;
+  if(!editor||!meta||(!force&&meta.layout>=4))return;
   try{await Promise.race([document.fonts.ready,sleep(3000)])}catch(e){}
   const before=order().length,repack=(meta.layout||0)<3;
   histCommit();
   if(repack){for(let i=0;i<order().length;)i=repackRange(i)}   // one time: fill pages to the last word (pages with their own settings stay put)
   else for(let i=0;i<order().length;i++)flow(i);
-  meta.layout=3;saveMeta();histCommit();cur=clamp(cur,0,Math.max(0,order().length-1));showText();
+  meta.layout=4;saveMeta();histCommit();cur=clamp(cur,0,Math.max(0,order().length-1));showText();
   const added=order().length-before;
-  if(repack)toast(`✓ Pages now fill to the last line, like a printed book (${order().length} page${order().length>1?'s':''}). Ctrl+Z undoes it.`,6000,'ok');else toast(added>0?`✓ Pages re-fitted to the page size (${added} new page${added>1?'s':''}).`:'✓ Pages checked against the page size.',4000,'ok');
+  if(repack)toast(`✓ Pages now fill to the last line, like a printed book (${order().length} page${order().length>1?'s':''}). Ctrl+Z undoes it.`,6000,'ok');else toast(added>0?`✓ Pages re-fitted to the text size (${added} new page${added>1?'s':''}).`:'✓ Pages checked against the page size.',4000,'ok');
 }
 // "Re-pack": joins this chapter's plain pages (pages with only text, no background, music, sound or cutscene of
 // their own) and lets the text flow again, so pages fill up. Pages with their own settings stay where they are.
@@ -1220,7 +1220,7 @@ function renderPanel(){
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
   const g=document.createElement('div');g.className='grid2';
-  for(const [k,l,d,st] of [['textSize','Text size (px)',16,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1],['bgHold','New image: pause before page (s)',0.4,0.1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts();if(k==='textSize')reflowAll(true)};g.append(x)}
+  for(const [k,l,d,st] of [['textSize','Text size (px)',19,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1],['bgHold','New image: pause before page (s)',0.4,0.1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts();if(k==='textSize')reflowAll(true)};g.append(x)}
   P.append(g);
   const ab=field('File location (advanced, leave blank)',`<input class="inp" placeholder="https://… ending in /" value="${esc(meta.assetBase||'')}">`);
   ab.querySelector('input').onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\/[^"'()\s]+\/$/.test(v)){toast('Use a full https:// address ending in /');return}meta.assetBase=v;saveMeta()};P.append(ab);
@@ -1414,7 +1414,7 @@ async function boot(){
 }
 addEventListener('hashchange',()=>{if(location.hash==='#write'&&!editor)showLogin()});
 async function createStory(){
-  const id=uid();meta={title:'The Book of Clément Hermón',pages:[id],lib:[],fonts:[],flip:null,xf:3,blur:6,textSize:16};
+  const id=uid();meta={title:'The Book of Clément Hermón',pages:[id],lib:[],fonts:[],flip:null,xf:3,blur:6,textSize:19};
   pages={[id]:{id,text:'Your first page.\n\nUse *italics*, **bold**, and ###### to redact.'}};
   dirty=true;flush();
   writing=true;document.body.classList.add('writing');$('#wbtn').classList.add('act');$('#wbtn').textContent='✓ Done writing';
