@@ -642,7 +642,7 @@ async function flush(){
     clearTimeout(saveT);saveT=setTimeout(flush,15000);
   }
 }
-addEventListener('online',()=>{if(dirty&&editor){setStatus('Back online, saving…');flush()}});
+addEventListener('online',()=>{if(dirty&&editor){setStatus('Back online, saving…');flush()}if(editor&&meta&&offAll())setTimeout(()=>saveAllMedia(true),5000)});
 addEventListener('offline',()=>{if(editor){failed=true;setStatus('Offline. Changes kept on this device.');toast('You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.',8000)}});
 addEventListener('beforeunload',e=>{if(dirty){keepDraft();flush();e.preventDefault();e.returnValue=''}});
 function offerRestore(){
@@ -672,6 +672,7 @@ async function upload(kind){
   try{
     const buf=await file.arrayBuffer();localUrls[path]=URL.createObjectURL(file);prog(.4);
     await commit([{path,b64:b64(buf)}],`Add ${kind}: ${file.name}`);
+    if(offAll()&&'caches' in window)caches.open('media-v1').then(c=>c.put(assetAbs(path),new Response(file,{headers:{'Content-Type':file.type||'application/octet-stream','Content-Length':String(file.size)}}))).catch(()=>{});
     meta.lib=[...(meta.lib||[]),{id:path,name,kind}];
     if(kind==='font'){const used=new Set((meta.fonts||[]).map(f=>f.name));let fn=safeName(name)||'Font',k=2;while(used.has(fn))fn=safeName(name)+' '+k++;meta.fonts=[...(meta.fonts||[]),{id:path,name:fn}]}
     saveMeta();loadFonts();toast('Uploaded '+file.name);return path;
@@ -821,9 +822,10 @@ function renderPanel(){
   for(const f of meta.fonts||[]){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=f.name;s.style.cssText=`flex:1;font-family:'${safeName(f.name)}',serif;font-size:18px`;r.append(s,b('Remove',()=>{meta.fonts=meta.fonts.filter(x=>x!==f);saveMeta();loadFonts();renderPanel()}));fl.append(r)}
   P.append(fl,b('Upload a font',async()=>{if(await upload('font'))renderPanel()}));
   P.append(H('OFFLINE'));
-  P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Once this browser has opened the editor online, it works offline too: reopen the site (or the installed app) with no connection, keep writing, and it saves when you reconnect. Media you have viewed is kept automatically; use the button to keep all of it.'}));
+  P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Once this browser has opened the editor online, it works offline too: reopen the site (or the installed app) with no connection, keep writing, and it saves when you reconnect. Media you have viewed is kept automatically. Tick the box to always keep all of it, including future uploads.'}));
   const r3=document.createElement('div');r3.className='row';
-  const sm=b('Save all media for offline',()=>saveAllMedia(sm));r3.append(sm);
+  const sm=document.createElement('label');sm.className='chk';sm.innerHTML=`<input type="checkbox"${offAll()?' checked':''}> Always keep all media available offline`;
+  sm.querySelector('input').onchange=e=>{try{localStorage.setItem('story-offline-all',e.target.checked?'1':'0')}catch(x){}if(e.target.checked)saveAllMedia(false)};r3.append(sm);
   if(installEvt)r3.append(b('Install as an app',async()=>{installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;renderPanel()}));
   P.append(r3);
   P.append(Object.assign(document.createElement('p'),{className:'note',textContent:'Formatting: *italic*, **bold**, ##### for redacted. Highlight text and right-click for fonts and sizes. Readers can only read; your changes save automatically.'}));
@@ -936,7 +938,7 @@ async function reload(){
     const d=await loadStory();
     if(!d){meta=null;pages={};if(editor)startScreen('Your story is empty.',[['Start writing',createStory],['Sign out of writer',logout,'big ghost']]);else startScreen('Nothing has been published here yet.');return}
     useStory(d);
-    if(editor){keepKnown(JSON.stringify({v:1,meta:d.meta,pages:d.pages}));offerRestore()}
+    if(editor){keepKnown(JSON.stringify({v:1,meta:d.meta,pages:d.pages}));offerRestore();if(offAll())setTimeout(()=>saveAllMedia(true),4000)}
   }catch(e){
     if(editor&&(e instanceof TypeError||!navigator.onLine)){
       let draft=null,known=null;
@@ -958,17 +960,23 @@ async function reload(){
 let installEvt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(writing)renderPanel()});
 function registerSW(){if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
-async function saveAllMedia(btn){
-  if(!('caches' in window)){toast('This browser can\'t keep files offline.');return}
-  const list=(meta.lib||[]).map(a=>a.id).filter(id=>url(id)&&!localUrls[id]);
-  const c=await caches.open('media-v1');let done=0,bytes=0,bad=0;
-  for(const id of list){
-    const abs=new URL(url(id),location.href).href;
-    try{let hit=await c.match(abs);if(!hit){const r=await fetch(abs,{cache:'no-store'});if(!r.ok)throw 0;await c.put(abs,r.clone());hit=r}bytes+=+(hit.headers.get('content-length')||0)}catch(e){bad++}
-    done++;btn.textContent=`Saving… ${done}/${list.length}`;prog(done/list.length);
-  }
-  prog(null);btn.textContent='Save all media for offline';
-  toast(bad?`Saved ${done-bad} of ${list.length} files. ${bad} couldn't be fetched; try again online.`:`✓ All ${list.length} files are saved on this device${bytes?` (${(bytes/1048576).toFixed(1)} MB)`:''}.`,6000,bad?'bad':'ok');
+const offAll=()=>{try{return localStorage.getItem('story-offline-all')==='1'}catch(e){return false}};
+const assetAbs=id=>new URL((/^https:/.test(meta?.assetBase||'')?meta.assetBase:'')+id,location.href).href;
+let syncing=false;
+async function saveAllMedia(quiet){
+  if(!('caches' in window)){if(!quiet)toast('This browser can\'t keep files offline.');return}
+  if(syncing||!navigator.onLine)return;syncing=true;
+  try{
+    const list=(meta.lib||[]).map(a=>a.id).filter(id=>/^assets\//.test(id));
+    const c=await caches.open('media-v1');let done=0,bytes=0,bad=0,added=0;
+    for(const id of list){
+      const abs=assetAbs(id);
+      try{let hit=await c.match(abs);if(!hit){const r=await fetch(abs,{cache:'no-store'});if(!r.ok)throw 0;await c.put(abs,r.clone());hit=r;added++}bytes+=+(hit.headers.get('content-length')||0)}catch(e){bad++}
+      done++;if(!quiet)prog(done/list.length);
+    }
+    prog(null);
+    if(!quiet||bad)toast(bad?`Kept ${done-bad} of ${list.length} files offline. ${bad} couldn't be fetched yet (new uploads take about a minute to go live); it will try again next time.`:`✓ All ${list.length} files are kept on this device${bytes?` (${(bytes/1048576).toFixed(1)} MB)`:''}.`,6000,bad?'':'ok');
+  }finally{syncing=false}
 }
 function showLogin(){
   const g={...guessRepo(),...Object.fromEntries(Object.entries(GH).filter(([k,v])=>v))};
