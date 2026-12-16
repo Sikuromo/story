@@ -23,9 +23,9 @@ button{cursor:pointer}
 /* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
 #bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);transition:opacity 1.5s ease;will-change:opacity;pointer-events:none}
 .bgl.on{opacity:1}
-#float{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
-body.floatover #float{z-index:4}
-body.cutting #float{z-index:45}
+#float,#still{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+body.floatover #float,body.stillover #still{z-index:4}
+body.cutting #float,body.cutting #still{z-index:45}
 .fl{position:absolute;left:0;top:0;white-space:nowrap;text-shadow:0 2px 10px #000a;font-family:serif;will-change:transform}
 #stage{position:fixed;inset:0;z-index:3;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(40px,1fr) var(--pws,920px) minmax(40px,1fr);transition:opacity .9s}
 /* The page is one fixed shape (920 x 1000), laid out once and scaled evenly to fit the screen, like a real book page. */
@@ -160,7 +160,7 @@ textarea.inp{min-height:80px;resize:vertical}
 </head>
 <body>
 <div id="bg"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div><div id="bgdim"></div></div>
-<div id="float"></div>
+<div id="float"></div><div id="still"></div>
 <main id="stage">
   <button class="side" id="prev" aria-label="Previous page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M9 0v12L0 6z" fill="currentColor"/></svg></span></button>
   <div id="pw"><section id="page">
@@ -405,6 +405,50 @@ async function bgReveal(id,quick,link){
 
 /* ---------- floating phrases ---------- */
 let floatCfg=null,floatT=null;
+/* still text: phrases pop up at random spots (kept clear of each other where possible), stay put, then fade */
+let stillCfg=null,stillT=null,stillBag=[],stillHidAt=0;
+function applyStill(i){
+  const e=effective(i,'still',f=>f&&(f.mode==='on'||f.mode==='off'));
+  const cfg=e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null;
+  document.body.classList.toggle('stillover',!!cfg?.over);
+  if(JSON.stringify(cfg)===JSON.stringify(stillCfg))return;
+  for(const el of document.querySelectorAll('#still .st'))if(!el.dataset.gone){el.dataset.gone=1;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:getComputedStyle(el).opacity},{opacity:0}],{duration:600,fill:'forwards'}).onfinish=()=>el.remove()}
+  stillCfg=cfg;clearTimeout(stillT);stillT=null;stillBag=[];
+  if(!cfg)return;
+  const rate=clamp(num(cfg.rate,.6),.05,8),gap=1000/rate,life=Math.max(1,num(cfg.life,4));
+  for(let k=0,n=Math.min(30,Math.round(rate*life*.6));k<n;k++)spawnStill(cfg,Math.random());
+  const tick=()=>{if(stillCfg!==cfg)return;if(!document.hidden)spawnStill(cfg,0);stillT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
+  stillT=setTimeout(tick,gap*Math.random());
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){stillHidAt=performance.now();return}
+  const cfg=stillCfg;if(!cfg||!stillHidAt)return;const away=(performance.now()-stillHidAt)/1000;stillHidAt=0;
+  const rate=clamp(num(cfg.rate,.6),.05,8),life=Math.max(1,num(cfg.life,4));
+  for(const el of document.querySelectorAll('#still .st'))if(!el.dataset.gone&&+el.dataset.end<performance.now())el.remove();
+  const n=Math.min(30,Math.round(rate*Math.min(away,life)*.6));for(let k=0;k<n;k++)spawnStill(cfg,Math.random())});
+function spawnStill(cfg,startAt){
+  const L=$('#still');if(L.childElementCount>120)return;
+  if(!stillBag.length){stillBag=cfg.phrases.map((_,k)=>k);for(let k=stillBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[stillBag[k],stillBag[j]]=[stillBag[j],stillBag[k]]}}
+  const ph=cfg.phrases[stillBag.pop()];
+  const el=document.createElement('div');el.className='fl st';
+  if(cfg.typed&&!startAt){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt .12s linear ${(k/cps).toFixed(3)}s both`;el.append(sp)})}
+  else el.textContent=ph;
+  el.style.fontSize=num(cfg.size,24)*(0.6+Math.random()*0.9)+'px';el.style.color=cfg.color||'#ffffff';
+  const o=clamp(clamp(num(cfg.opacity,0.5),0,1)*(0.5+Math.random()),0,1);el.style.opacity='0';
+  if(cfg.font)el.style.fontFamily=`'${safeName(cfg.font)}',serif`;
+  L.appendChild(el);
+  const W=innerWidth,H=innerHeight,w=el.offsetWidth,h=el.offsetHeight,rot=cfg.angled?(Math.random()*2-1)*30:0;
+  // a few tries for a spot that doesn't sit on top of another phrase
+  const boxes=[...L.querySelectorAll('.st')].filter(x=>x!==el&&!x.dataset.gone).map(x=>[+x.dataset.x,+x.dataset.y,x.offsetWidth,x.offsetHeight]);
+  let x=0,y=0;for(let k=0;k<10;k++){x=10+Math.random()*Math.max(1,W-w-20);y=10+Math.random()*Math.max(1,H-h-20);if(!boxes.some(([bx,by,bw,bh])=>x<bx+bw&&bx<x+w&&y<by+bh&&by<y+h))break}
+  el.dataset.x=x;el.dataset.y=y;el.style.transform=`translate(${x}px,${y}px) rotate(${rot}deg)`;
+  const life=Math.max(1,num(cfg.life,4))*1000*(0.8+Math.random()*0.4),fin=900,fout=1200;
+  // fade in, hold, fade out; phrases seeded when the page opens start part-way through their life
+  const total=fin+life+fout,an=el.animate([{opacity:0},{opacity:o,offset:fin/total},{opacity:o,offset:(fin+life)/total},{opacity:0}],{duration:total,fill:'forwards'});
+  if(startAt)an.currentTime=Math.min(total*startAt*.8,total-fout-200);
+  el.dataset.end=performance.now()+total-(an.currentTime||0);
+  an.onfinish=()=>el.remove();
+}
 /* ---------- page sound effects ----------
    Per page only (never carried to later pages). page.fx = {sounds:[{id,vol,delay,loop,gap,plays}], rand:{on,ids,vol,min,max}}.
    One-shots replay on every page turn. Looping sounds and random sounds keep going across a turn
@@ -706,7 +750,7 @@ async function turn(i,dir){
     setTimeout(()=>preload(i),0);
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
     if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol)}
-    applyMusic(i,true);applyAmb(i);applyFloat(i);applyFx(i,true);applyBright(i);
+    applyMusic(i,true);applyAmb(i);applyFloat(i);applyStill(i);applyFx(i,true);applyBright(i);
     const play=!writing&&p.cut?.items?.length&&!seen.has(p.id);
     const bg=effBg(i),quickBg=writing||!dir&&!started;
     const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&!play&&cardDue(p)?bgPrep(bg):null;
@@ -770,7 +814,7 @@ async function begin(i){
   busy=true;   // page turns wait until the opening reveal is done, so it can't show a page over the one you moved to
   try{
     try{await Promise.race([document.fonts.ready,sleep(1500)])}catch(e){}
-    applyMusic(i,true);applyAmb(i);applyFloat(i);applyFx(i,true);applyBright(i);
+    applyMusic(i,true);applyAmb(i);applyFloat(i);applyStill(i);applyFx(i,true);applyBright(i);
     const bg=effBg(i),play=p.cut?.items?.length&&!seen.has(p.id)&&!writing;
     // starting or resuming always re-introduces where you are: the current section/chapter card, then the image reveal
     const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
@@ -1109,7 +1153,7 @@ function histApply(st,back){
     let i=order().indexOf(pid);
     if(i<0){const ch=Object.keys(pg).map(id=>order().indexOf(id)).filter(x=>x>=0);i=ch.length?Math.min(...ch):cur}
     cur=clamp(i,0,Math.max(0,order().length-1));try{localStorage.setItem('story-last',String(cur))}catch(e){}
-    ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyAmb(cur);applyFloat(cur);applyFx(cur,false);
+    ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyAmb(cur);applyFloat(cur);applyStill(cur);applyFx(cur,false);
     if(writing){renderPanel();if(caret!=null){ed.focus();const c=Math.min(caret,ed.value.length);ed.setSelectionRange(c,c)}}
   }finally{hBusy=false}
   hBase=hSnap();
@@ -1329,16 +1373,17 @@ function renderPanel(){
         g3.append(c,b('Remove secondary',()=>setM({second:null})));P.append(g3);
       } else P.append(b('+ Add secondary song',()=>setM({second:{song:null,loop:true}})));
     }
-    // floating
-    const f={mode:'keep',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff',...(p.float||{})};
-    P.append(H('FLOATING TEXT'));
+    // floating text, and still text (same settings, but phrases appear in place and fade instead of drifting)
+    for(const K of [{key:'float',title:'FLOATING TEXT',name:'floating text',apply:applyFloat},{key:'still',title:'STILL TEXT',name:'still text',apply:applyStill,still:true}]){
+    const f={mode:'keep',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff',...(p[K.key]||{})};
+    P.append(H(K.title));if(K.still)P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Phrases pop up at random spots, stay still, then fade away. Works alongside floating text.'}));
     const fs=document.createElement('select');fs.innerHTML=[['keep','Keep previous page\'s'],['on','On, with this list'],['off','Off']].map(([v,l])=>`<option value="${v}"${f.mode===v?' selected':''}>${l}</option>`).join('');
-    const setF=patch=>{Object.assign(f,patch);savePage(p.id,{float:{...f}});applyFloat(cur);};
+    const setF=patch=>{Object.assign(f,patch);savePage(p.id,{[K.key]:{...f}});K.apply(cur);};
     fs.onchange=()=>{setF({mode:fs.value});renderPanel()};P.append(fs);
     // copy another page's floating text here (all its settings), to tweak it on this page
-    {const srcs=order().map((id,j)=>[j,pages[id]]).filter(([j,q])=>j!==cur&&q.float?.mode==='on'&&(q.float.phrases||[]).length);
-     if(srcs.length){const cs=document.createElement('select');cs.innerHTML='<option value="">Copy floating text from page…</option>'+srcs.map(([j,q])=>`<option value="${j}">Page ${j+1}: ${esc((q.float.phrases||[]).slice(0,3).join(', ')).slice(0,60)}</option>`).join('');
-       cs.onchange=()=>{const q=pageAt(+cs.value);if(!q)return;savePage(p.id,{float:JSON.parse(JSON.stringify({...q.float,mode:'on'}))});applyFloat(cur);renderPanel();toast(`✓ Copied floating text from page ${+cs.value+1}. Edit it here freely.`,3000,'ok')};
+    {const srcs=order().map((id,j)=>[j,pages[id]]).filter(([j,q])=>j!==cur&&q[K.key]?.mode==='on'&&(q[K.key].phrases||[]).length);
+     if(srcs.length){const cs=document.createElement('select');cs.innerHTML=`<option value="">Copy ${K.name} from page…</option>`+srcs.map(([j,q])=>`<option value="${j}">Page ${j+1}: ${esc((q[K.key].phrases||[]).slice(0,3).join(', ')).slice(0,60)}</option>`).join('');
+       cs.onchange=()=>{const q=pageAt(+cs.value);if(!q)return;savePage(p.id,{[K.key]:JSON.parse(JSON.stringify({...q[K.key],mode:'on'}))});K.apply(cur);renderPanel();toast(`✓ Copied ${K.name} from page ${+cs.value+1}. Edit it here freely.`,3000,'ok')};
        cs.style.marginTop='6px';P.append(cs)}}
     if(f.mode==='on'){
       const ta=field('Words / phrases, one per line',`<textarea class="inp">${esc((f.phrases||[]).join('\n'))}</textarea>`);
@@ -1349,16 +1394,17 @@ function renderPanel(){
       const rng=(label,k,d,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=num(f[k],d);
         l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
         const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
-      P.append(rng('Per second','rate',.6,.1,5,.1,v=>(+v).toFixed(1)+'/s'),rng('Speed','speed',70,5,400,5,v=>v+' px/s'),rng('Size','size',24,8,96,1,v=>v+' px'));
+      P.append(rng('Per second','rate',.6,.1,5,.1,v=>(+v).toFixed(1)+'/s'),...(K.still?[]:[rng('Speed','speed',70,5,400,5,v=>v+' px/s')]),rng('Size','size',24,8,96,1,v=>v+' px'));
       P.append(volSlider('Opacity',num(f.opacity,0.5),1,v=>setF({opacity:v})));
-      {const lf=document.createElement('label');lf.className='vol';const lv=clamp(num(f.life,0),0,60);
+      {const lf=document.createElement('label');lf.className='vol';const lv=clamp(num(f.life,K.still?4:0),K.still?1:0,60);
        const txt=v=>v>0?v+'s':'Until off-screen';
-       lf.innerHTML=`<span class="note">Word lifetime</span><input type="range" min="0" max="60" step="1" value="${lv}"><b>${txt(lv)}</b>`;
+       lf.innerHTML=`<span class="note">Word lifetime</span><input type="range" min="${K.still?1:0}" max="60" step="1" value="${lv}"><b>${txt(lv)}</b>`;
        const ri=lf.querySelector('input'),ro=lf.querySelector('b');ri.oninput=()=>ro.textContent=txt(+ri.value);ri.onchange=()=>setF({life:+ri.value});P.append(lf)}
-      const ov=document.createElement('label');ov.className='chk';ov.innerHTML=`<input type="checkbox"${f.over?' checked':''}> Float over the page (on top of the text)`;ov.querySelector('input').onchange=e=>setF({over:e.target.checked});P.append(ov);
+      const ov=document.createElement('label');ov.className='chk';ov.innerHTML=`<input type="checkbox"${f.over?' checked':''}> ${K.still?'Show':'Float'} over the page (on top of the text)`;ov.querySelector('input').onchange=e=>setF({over:e.target.checked});P.append(ov);
       const ty=document.createElement('label');ty.className='chk';ty.innerHTML=`<input type="checkbox"${f.typed?' checked':''}> Letter by letter (each phrase types itself out)`;ty.querySelector('input').onchange=e=>{setF({typed:e.target.checked});renderPanel()};P.append(ty);
       if(f.typed)P.append(rng('Typing speed','typeSpeed',12,1,60,1,v=>v+' letters/s'));
-      const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> Angled paths (drift in diagonally from the corners, tilted to match)`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
+      const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> ${K.still?'Tilted (each phrase at a random slant)':'Angled paths (drift in diagonally from the corners, tilted to match)'}`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
+    }
     }
     // sound effects (this page only)
     {const fx={sounds:[],...(p.fx||{})},rnd={on:false,ids:[],vol:1,min:4,max:12,...(fx.rand||{})};
