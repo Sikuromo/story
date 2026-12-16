@@ -120,7 +120,7 @@
     "color": "#ff0000",
     "angled": true,
     "opacity": 1,
-    "life": 5
+    "life": 20
    },
    "bgFade": false
   }
