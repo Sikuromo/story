@@ -278,6 +278,8 @@ function blip(){
 
 /* ---------- music ---------- */
 const M={cur:null,pos:{},gen:0};
+// page-turn sound carries forward like music: a page's own sound plays for it and every later page until one picks another ('none' = silent)
+function effFlip(i){const e=effective(i,'sfx',v=>!!v);return e&&e.v!=='none'?{id:e.v,vol:clamp(num(e.p.sfxVol,1),0,1.5),j:e.j}:null}
 function effective(i,field,isSet){for(let j=i;j>=0;j--){const p=pageAt(j);if(p&&isSet(p[field]))return {v:p[field],j,p}}return null}
 function stopTrack(tr,fade){
   if(!tr)return;M.pos[tr.id]=tr.el.currentTime;ramp(tr.g,0,fade);
@@ -545,9 +547,8 @@ function take(kind,id){const k=kind+':'+id,v=pool.get(k);if(!v)return null;pool.
 function preload(i){
   if(!meta)return;const n=order().length;if(!n)return;
   const W={i:new Set(),a:new Set(),v:new Set()},add=(k,id)=>{if(id&&url(id))W[k].add(id)};
-  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',p.sfx);
+  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);
     for(const it of p.cut?.items||[]){if(it.type==='image')add('i',it.asset);if(it.type==='sfx')add('a',it.asset)}}
-  add('a',meta.flip);
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++){const p=pageAt(j),m=p.music;
     if(m?.mode==='play'){add('a',m.song);add('a',m.second?.song)}
     for(const it of p.cut?.items||[])if(it.type==='video')add('v',it.asset)}
@@ -622,7 +623,7 @@ async function turn(i,dir){
     const prevBg=curBg;cur=i;try{localStorage.setItem('story-last',String(i))}catch(e){}
     setTimeout(()=>preload(i),0);
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
-    if(dir){if(p.sfx)playSfx(p.sfx,clamp(num(p.sfxVol,1),0,1.5));else if(meta?.flip)playSfx(meta.flip,clamp(num(meta.flipVol,1),0,1.5));}
+    if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol)}
     applyMusic(i,true);applyFloat(i);applyBright(i);
     const play=!writing&&p.cut?.items?.length&&!seen.has(p.id);
     const bg=effBg(i),quickBg=writing||!dir&&!started;
@@ -1216,8 +1217,11 @@ function renderPanel(){
      if(own)nr.append(b('Follow earlier pages',()=>{savePage(p.id,{[k]:null});applyBright(cur);renderPanel()}));
      P.append(nr);
      if(k==='bgBright'){const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.bgFade!==false?' checked':''}> Fade brightness when turning to this page`;fc.querySelector('input').onchange=e=>savePage(p.id,{bgFade:e.target.checked?null:false});P.append(fc)}}
-    P.append(H('PAGE-TURN SOUND'),Object.assign(document.createElement('div'),{className:'note',textContent:p.sfx?'This page has its own sound. It plays only when turning onto this page; every other page uses the story default (bottom of this panel).':'Uses the story default (bottom of this panel). Pick a sound here only to give this one page a different one.'}),assetPicker('audio',p.sfx||'',[['','Story default']],v=>{savePage(p.id,{sfx:v});renderPanel()}));
-    if(p.sfx)P.append(volSlider('Volume',p.sfxVol,1.5,v=>{savePage(p.id,{sfxVol:v});audioInit();playSfx(p.sfx,v)}));
+    {const own=!!p.sfx,src=own?null:effective(cur,'sfx',v=>!!v),fx=effFlip(cur),nm=id=>(meta.lib||[]).find(x=>x.id===id)?.name||'a sound';
+     P.append(H('PAGE-TURN SOUND'),Object.assign(document.createElement('div'),{className:'note',textContent:own?(p.sfx==='none'?'Silent from this page on, until a later page picks a sound.':'Set on this page. It plays on this page and every later one until a page picks a different sound.'):src?(src.v==='none'?`Silent, following page ${src.j+1}. Pick a sound to change it from this page on.`:`Following page ${src.j+1} (${nm(src.v)}). Pick a sound to change it from this page on.`):'No sound yet. Pick one to use it from this page on.'}),
+       assetPicker('audio',p.sfx||'',[['',own?'Follow earlier pages':'Same as before'],['none','No sound']],v=>{savePage(p.id,{sfx:v,sfxVol:v&&v!=='none'&&v!==p.sfx?null:p.sfxVol});renderPanel()}));
+     if(fx){const lab=fx.j===cur?'Volume':`Volume (set on page ${fx.j+1})`;
+       P.append(volSlider(lab,fx.vol,1.5,v=>{savePage(pageAt(fx.j).id,{sfxVol:v});audioInit();playSfx(fx.id,v)}))}}
     // music
     const m={mode:'keep',loop:true,resume:true,xfade:true,delay:0,...(p.music||{})};
     P.append(H('MUSIC'));
@@ -1278,9 +1282,6 @@ function renderPanel(){
   // story settings
   P.append(Object.assign(H('STORY'),{className:'sec'}));
   const t=field('Title',`<input class="inp" value="${esc(meta.title||'')}">`);t.querySelector('input').onchange=e=>{meta.title=e.target.value;saveMeta()};P.append(t);
-  P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Default page-turn sound'}));
-  P.append(assetPicker('audio',meta.flip||'',[['','None']],v=>{meta.flip=v;saveMeta();renderPanel()}));
-  if(meta.flip)P.append(volSlider('Volume',meta.flipVol,1.5,v=>{meta.flipVol=v;saveMeta();audioInit();playSfx(meta.flip,v)}));
   const fd=document.createElement('label');fd.innerHTML='<div class="note">Default text font</div>';
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
