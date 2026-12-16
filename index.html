@@ -339,7 +339,13 @@ function applyMusic(i,turned){
 let curBg=null,bgFlip=false;const palCache={};
 const effNum=(i,k,lo,hi)=>{const e=effective(i,k,v=>typeof v==='number');return e?clamp(e.v,lo,hi):1};
 const effBright=i=>effNum(i,'bgBright',0,2),effScale=i=>effNum(i,'bgScale',.5,3),effSx=i=>effNum(i,'bgSx',.5,3),effSy=i=>effNum(i,'bgSy',.5,3);
-function applyBright(i){const r=document.documentElement.style,bb=effBright(i);r.setProperty('--bgb',String(bb));r.setProperty('--bgbh',String(Math.max(1,bb)));r.setProperty('--bgdim',String(Math.max(0,1-bb)));r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
+function applyBright(i){
+  // a page can snap straight to its brightness (e.g. a sudden dark scene) instead of fading
+  const snap=pageAt(i)?.bgFade===false,els=snap?[$('#bgdim'),...document.querySelectorAll('.bgl')]:[];
+  if(snap){for(const el of els)el.style.transition='none';requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const el of els)el.style.transition=''}))}
+  setBgVars(i);if(snap)for(const el of els)void el.offsetWidth;
+}
+function setBgVars(i){const r=document.documentElement.style,bb=effBright(i);r.setProperty('--bgb',String(bb));r.setProperty('--bgbh',String(Math.max(1,bb)));r.setProperty('--bgdim',String(Math.max(0,1-bb)));r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
 function effBg(i){const e=effective(i,'bg',v=>!!v);return e&&e.v!=='-'?e.v:null}
 async function palette(id){
   if(palCache[id])return palCache[id];
@@ -1182,7 +1188,8 @@ function renderPanel(){
      const nr=document.createElement('div');nr.className='row';
      nr.append(Object.assign(document.createElement('span'),{className:'note',style:'flex:1',textContent:own?'Set on this page. Later pages follow it until one sets its own.':eb?`Following page ${eb.j+1}. Move the slider to change it from here on.`:'Move the slider to change it from this page on.'}));
      if(own)nr.append(b('Follow earlier pages',()=>{savePage(p.id,{[k]:null});applyBright(cur);renderPanel()}));
-     P.append(nr)}
+     P.append(nr);
+     if(k==='bgBright'){const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.bgFade!==false?' checked':''}> Fade brightness when turning to this page`;fc.querySelector('input').onchange=e=>savePage(p.id,{bgFade:e.target.checked?null:false});P.append(fc)}}
     P.append(H('PAGE-TURN SOUND'),assetPicker('audio',p.sfx||'',[['','Story default']],v=>{savePage(p.id,{sfx:v});renderPanel()}));
     if(p.sfx)P.append(volSlider('Volume',p.sfxVol,1.5,v=>savePage(p.id,{sfxVol:v})));
     // music
