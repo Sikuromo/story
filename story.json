@@ -1,0 +1,21 @@
+{
+ "v": 1,
+ "meta": {
+  "title": "Untitled story",
+  "pages": [
+   "2aujro6py26r"
+  ],
+  "lib": [],
+  "fonts": [],
+  "flip": null,
+  "xf": 3,
+  "blur": 6,
+  "fs": 20
+ },
+ "pages": {
+  "2aujro6py26r": {
+   "id": "2aujro6py26r",
+   "text": "Your first page.\n\nUse *italics*, **bold**, and ###### to redact."
+  }
+ }
+}
