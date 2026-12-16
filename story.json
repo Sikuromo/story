@@ -52,7 +52,8 @@
     "resume": true,
     "xfade": true,
     "delay": 0,
-    "song": "assets/evqdm0pr2u50-day-no-i-m-not-a-human-ost.mp3"
+    "song": "assets/evqdm0pr2u50-day-no-i-m-not-a-human-ost.mp3",
+    "vol": 0.4
    }
   },
   "juxeo9343z53": {
