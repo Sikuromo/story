@@ -403,6 +403,32 @@ async function bgReveal(id,quick,link){
 
 /* ---------- floating phrases ---------- */
 let floatCfg=null,floatT=null;
+/* ---------- page sound effects ----------
+   Per page only (never carried to later pages). page.fx = {sounds:[{id,vol,delay,loop,gap,plays}], rand:{on,ids,vol,min,max}}.
+   One-shots replay on every page turn. Looping sounds and random sounds keep going across a turn
+   when the next page has exactly the same ones, so a copied ambience doesn't restart. */
+const FX={key:'',osKey:'',lp:{timers:[],live:[]},os:{timers:[],live:[]}};
+function fxOf(i){const f=pageAt(i)?.fx;if(!f)return {loops:[],shots:[],rand:null};const s=(f.sounds||[]).filter(x=>x&&x.id);
+  const r=f.rand?.on&&(f.rand.ids||[]).length?{ids:f.rand.ids,vol:num(f.rand.vol,1),min:Math.max(.2,num(f.rand.min,4)),max:Math.max(.2,num(f.rand.max,12))}:null;
+  return {loops:s.filter(x=>x.loop),shots:s.filter(x=>!x.loop),rand:r}}
+function fxStop(g,fade=.6){for(const t of g.timers)clearTimeout(t);g.timers=[];for(const tr of g.live){ramp(tr.g,0,fade);setTimeout(()=>{tr.el.pause();tr.el.removeAttribute('src');try{tr.g.disconnect()}catch(e){}},fade*1000+80)}g.live=[]}
+function fxLater(g,sec,fn){const t=setTimeout(()=>{g.timers=g.timers.filter(x=>x!==t);fn()},Math.max(0,sec)*1000);g.timers.push(t)}
+function fxPlay(g,id,vol,loop,onEnd){if(!AC||!url(id))return;const tr=elTrack(id,sfxBus,!!loop);tr.g.gain.value=clamp(vol,0,1.5);g.live.push(tr);tr.el.play().catch(()=>{});
+  tr.el.onended=()=>{g.live=g.live.filter(x=>x!==tr);try{tr.g.disconnect()}catch(e){};onEnd&&onEnd()};return tr}
+function applyFx(i,turned){
+  if(!AC)return;const c=fxOf(i);
+  const key=JSON.stringify([c.loops,c.rand]);
+  if(key!==FX.key){FX.key=key;fxStop(FX.lp);const g=FX.lp;
+    for(const x of c.loops){const vol=num(x.vol,1),gap=Math.max(0,num(x.gap,0)),max=Math.max(0,Math.round(num(x.plays,0)));let n=0;
+      // no pause between loops: loop the file itself, seamlessly (and endlessly unless a play count is set)
+      const go=()=>{n++;const last=max&&n>=max;fxPlay(g,x.id,vol,!gap&&!max,last?null:()=>fxLater(g,gap,go))};
+      fxLater(g,num(x.delay,0),go)}
+    if(c.rand){const r=c.rand;let prev=null;
+      const next=()=>{const lo=Math.min(r.min,r.max),hi=Math.max(r.min,r.max);fxLater(g,lo+Math.random()*(hi-lo),()=>{const pool=r.ids.length>1?r.ids.filter(x=>x!==prev):r.ids;prev=pool[Math.floor(Math.random()*pool.length)];fxPlay(g,prev,r.vol);next()})};
+      next()}}
+  const osKey=pageAt(i)?.id+JSON.stringify(c.shots);
+  if(turned||osKey!==FX.osKey){FX.osKey=osKey;fxStop(FX.os,.3);for(const x of c.shots)fxLater(FX.os,num(x.delay,0),()=>fxPlay(FX.os,x.id,num(x.vol,1)))}
+}
 function applyFloat(i){
   const e=effective(i,'float',f=>f&&(f.mode==='on'||f.mode==='off'));
   const cfg=e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null;
@@ -547,7 +573,7 @@ function take(kind,id){const k=kind+':'+id,v=pool.get(k);if(!v)return null;pool.
 function preload(i){
   if(!meta)return;const n=order().length;if(!n)return;
   const W={i:new Set(),a:new Set(),v:new Set()},add=(k,id)=>{if(id&&url(id))W[k].add(id)};
-  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);
+  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);for(const x of p.fx?.sounds||[])add('a',x.id);for(const x of p.fx?.rand?.on?p.fx.rand.ids||[]:[])add('a',x);
     for(const it of p.cut?.items||[]){if(it.type==='image')add('i',it.asset);if(it.type==='sfx')add('a',it.asset)}}
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++){const p=pageAt(j),m=p.music;
     if(m?.mode==='play'){add('a',m.song);add('a',m.second?.song)}
@@ -624,7 +650,7 @@ async function turn(i,dir){
     setTimeout(()=>preload(i),0);
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
     if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol)}
-    applyMusic(i,true);applyFloat(i);applyBright(i);
+    applyMusic(i,true);applyFloat(i);applyFx(i,true);applyBright(i);
     const play=!writing&&p.cut?.items?.length&&!seen.has(p.id);
     const bg=effBg(i),quickBg=writing||!dir&&!started;
     const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&!play&&cardDue(p)?bgPrep(bg):null;
@@ -688,7 +714,7 @@ async function begin(i){
   busy=true;   // page turns wait until the opening reveal is done, so it can't show a page over the one you moved to
   try{
     try{await Promise.race([document.fonts.ready,sleep(1500)])}catch(e){}
-    applyMusic(i,true);applyFloat(i);applyBright(i);
+    applyMusic(i,true);applyFloat(i);applyFx(i,true);applyBright(i);
     const bg=effBg(i),play=p.cut?.items?.length&&!seen.has(p.id)&&!writing;
     // starting or resuming always re-introduces where you are: the current section/chapter card, then the image reveal
     const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
@@ -1027,7 +1053,7 @@ function histApply(st,back){
     let i=order().indexOf(pid);
     if(i<0){const ch=Object.keys(pg).map(id=>order().indexOf(id)).filter(x=>x>=0);i=ch.length?Math.min(...ch):cur}
     cur=clamp(i,0,Math.max(0,order().length-1));try{localStorage.setItem('story-last',String(cur))}catch(e){}
-    ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyFloat(cur);
+    ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyFloat(cur);applyFx(cur,false);
     if(writing){renderPanel();if(caret!=null){ed.focus();const c=Math.min(caret,ed.value.length);ed.setSelectionRange(c,c)}}
   }finally{hBusy=false}
   hBase=hSnap();
@@ -1273,6 +1299,39 @@ function renderPanel(){
       const ov=document.createElement('label');ov.className='chk';ov.innerHTML=`<input type="checkbox"${f.over?' checked':''}> Float over the page (on top of the text)`;ov.querySelector('input').onchange=e=>setF({over:e.target.checked});P.append(ov);
       const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> Angled paths (drift in diagonally from the corners, tilted to match)`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
     }
+    // sound effects (this page only)
+    {const fx={sounds:[],...(p.fx||{})},rnd={on:false,ids:[],vol:1,min:4,max:12,...(fx.rand||{})};
+     const setX=(patch,re)=>{savePage(p.id,{fx:{...fx,...patch}});applyFx(cur,false);if(re)renderPanel()};
+     const setS=(k,patch,re)=>{const a=fx.sounds.map((x,j)=>j===k?{...x,...patch}:x);fx.sounds=a;setX({sounds:a},re)};
+     const setR=(patch,re)=>{Object.assign(rnd,patch);setX({rand:{...rnd}},re)};
+     const numF=(label,val,step,fn)=>{const x=field(label,`<input class="inp" type="number" min="0" step="${step}" value="${val}">`);x.querySelector('input').onchange=e=>fn(Math.max(0,+e.target.value||0));return x};
+     P.append(H('SOUND EFFECTS'),Object.assign(document.createElement('div'),{className:'note',textContent:'For this page only. They start when the page is turned to.'}));
+     {const srcs=order().map((id,j)=>[j,pages[id]]).filter(([j,q])=>j!==cur&&((q.fx?.sounds||[]).some(x=>x.id)||(q.fx?.rand?.on&&(q.fx.rand.ids||[]).length)));
+      if(srcs.length){const nm=id=>(meta.lib||[]).find(a=>a.id===id)?.name||'sound';const cs=document.createElement('select');
+        cs.innerHTML='<option value="">Copy sound effects from page…</option>'+srcs.map(([j,q])=>`<option value="${j}">Page ${j+1}: ${esc([...(q.fx.sounds||[]).filter(x=>x.id).map(x=>nm(x.id)),...(q.fx.rand?.on?['random mix']:[])].join(', ')).slice(0,60)}</option>`).join('');
+        cs.onchange=()=>{const q=pageAt(+cs.value);if(!q)return;savePage(p.id,{fx:JSON.parse(JSON.stringify(q.fx))});applyFx(cur,false);renderPanel();toast(`✓ Copied sound effects from page ${+cs.value+1}. Edit them here freely.`,3000,'ok')};
+        P.append(cs)}}
+     fx.sounds.forEach((x,k)=>{
+       const box=document.createElement('div');box.style.cssText='border:1px solid #ffffff22;border-radius:8px;padding:8px;margin:8px 0';
+       const top=assetPicker('audio',x.id||'',[['','Pick a sound…']],v=>setS(k,{id:v},true));top.append(b('✕',()=>{fx.sounds=fx.sounds.filter((_,j)=>j!==k);setX({sounds:fx.sounds},true)}));box.append(top);
+       box.append(volSlider('Volume',x.vol,1.5,v=>{setS(k,{vol:v});if(x.id){audioInit();playSfx(x.id,v)}}));
+       box.append(numF('Delay after page turn (s)',num(x.delay,0),.1,v=>setS(k,{delay:v})));
+       const lc=document.createElement('label');lc.className='chk';lc.innerHTML=`<input type="checkbox"${x.loop?' checked':''}> Loop`;lc.querySelector('input').onchange=e=>setS(k,{loop:e.target.checked},true);box.append(lc);
+       if(x.loop){const g2=document.createElement('div');g2.className='grid2';
+         g2.append(numF('Pause between loops (s)',num(x.gap,0),.1,v=>setS(k,{gap:v})),numF('Times to play (0 = forever)',Math.round(num(x.plays,0)),1,v=>setS(k,{plays:Math.round(v)})));box.append(g2)}
+       P.append(box)});
+     const ar=document.createElement('div');ar.className='row';ar.append(b('+ Add sound effect',()=>{fx.sounds=[...fx.sounds,{id:null,vol:1,delay:0}];setX({sounds:fx.sounds},true)}));P.append(ar);
+     const rc=document.createElement('label');rc.className='chk';rc.innerHTML=`<input type="checkbox"${rnd.on?' checked':''}> Random sounds (advanced): play a mix of sounds at random times`;rc.querySelector('input').onchange=e=>setR({on:e.target.checked},true);P.append(rc);
+     if(rnd.on){const box=document.createElement('div');box.style.cssText='border:1px solid #ffffff22;border-radius:8px;padding:8px;margin:8px 0';
+       const lib=libOf('audio');
+       box.append(Object.assign(document.createElement('div'),{className:'note',textContent:lib.length?'Sounds to pick from (one at random each time):':'Upload some sounds first.'}));
+       for(const a of lib){const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${rnd.ids.includes(a.id)?' checked':''}> ${esc(a.name)}`;
+         c.querySelector('input').onchange=e=>setR({ids:e.target.checked?[...rnd.ids,a.id]:rnd.ids.filter(z=>z!==a.id)});box.append(c)}
+       box.append(volSlider('Volume',rnd.vol,1.5,v=>setR({vol:v})));
+       const g2=document.createElement('div');g2.className='grid2';
+       g2.append(numF('Shortest wait (s)',num(rnd.min,4),.5,v=>setR({min:v})),numF('Longest wait (s)',num(rnd.max,12),.5,v=>setR({max:v})));box.append(g2);
+       box.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Each sound plays after a random wait between these two times.'}));
+       P.append(box)}}
     // cutscene
     P.append(H('CUTSCENE'));
     const cn=p.cut?.items?.length||0;
