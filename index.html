@@ -1216,8 +1216,8 @@ function renderPanel(){
      if(own)nr.append(b('Follow earlier pages',()=>{savePage(p.id,{[k]:null});applyBright(cur);renderPanel()}));
      P.append(nr);
      if(k==='bgBright'){const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.bgFade!==false?' checked':''}> Fade brightness when turning to this page`;fc.querySelector('input').onchange=e=>savePage(p.id,{bgFade:e.target.checked?null:false});P.append(fc)}}
-    P.append(H('PAGE-TURN SOUND'),assetPicker('audio',p.sfx||'',[['','Story default']],v=>{savePage(p.id,{sfx:v});renderPanel()}));
-    if(p.sfx)P.append(volSlider('Volume',p.sfxVol,1.5,v=>savePage(p.id,{sfxVol:v})));
+    P.append(H('PAGE-TURN SOUND'),Object.assign(document.createElement('div'),{className:'note',textContent:p.sfx?'This page has its own sound. It plays only when turning onto this page; every other page uses the story default (bottom of this panel).':'Uses the story default (bottom of this panel). Pick a sound here only to give this one page a different one.'}),assetPicker('audio',p.sfx||'',[['','Story default']],v=>{savePage(p.id,{sfx:v});renderPanel()}));
+    if(p.sfx)P.append(volSlider('Volume',p.sfxVol,1.5,v=>{savePage(p.id,{sfxVol:v});audioInit();playSfx(p.sfx,v)}));
     // music
     const m={mode:'keep',loop:true,resume:true,xfade:true,delay:0,...(p.music||{})};
     P.append(H('MUSIC'));
@@ -1280,7 +1280,7 @@ function renderPanel(){
   const t=field('Title',`<input class="inp" value="${esc(meta.title||'')}">`);t.querySelector('input').onchange=e=>{meta.title=e.target.value;saveMeta()};P.append(t);
   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Default page-turn sound'}));
   P.append(assetPicker('audio',meta.flip||'',[['','None']],v=>{meta.flip=v;saveMeta();renderPanel()}));
-  if(meta.flip)P.append(volSlider('Volume',meta.flipVol,1.5,v=>{meta.flipVol=v;saveMeta()}));
+  if(meta.flip)P.append(volSlider('Volume',meta.flipVol,1.5,v=>{meta.flipVol=v;saveMeta();audioInit();playSfx(meta.flip,v)}));
   const fd=document.createElement('label');fd.innerHTML='<div class="note">Default text font</div>';
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
