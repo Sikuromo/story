@@ -142,10 +142,11 @@
      "*Giggle*",
      "*Giggle*"
     ],
-    "rate": 0.1,
+    "rate": 0.6,
     "speed": 70,
     "size": 14,
-    "color": "#982525"
+    "color": "#982525",
+    "over": true
    }
   }
  }
