@@ -126,7 +126,27 @@
   },
   "081r3ekmwvjz": {
    "id": "081r3ekmwvjz",
-   "text": ""
+   "text": "",
+   "float": {
+    "mode": "on",
+    "phrases": [
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*"
+    ],
+    "rate": 0.6,
+    "speed": 70,
+    "size": 14,
+    "color": "#982525"
+   }
   }
  }
 }
