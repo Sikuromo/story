@@ -19,7 +19,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 #bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0b0a0e}
-.bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgb,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter .8s,transform .8s}
+.bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter 1.5s ease,transform 1.5s ease}
+/* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
+#bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);transition:opacity 1.5s ease;will-change:opacity;pointer-events:none}
 .bgl.on{opacity:1}
 #float{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 body.cutting #float{z-index:45}
@@ -154,7 +156,7 @@ textarea.inp{min-height:80px;resize:vertical}
 </style>
 </head>
 <body>
-<div id="bg"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div></div>
+<div id="bg"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div><div id="bgdim"></div></div>
 <div id="float"></div>
 <main id="stage">
   <button class="side" id="prev" aria-label="Previous page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M9 0v12L0 6z" fill="currentColor"/></svg></span></button>
@@ -337,7 +339,7 @@ function applyMusic(i,turned){
 let curBg=null,bgFlip=false;const palCache={};
 const effNum=(i,k,lo,hi)=>{const e=effective(i,k,v=>typeof v==='number');return e?clamp(e.v,lo,hi):1};
 const effBright=i=>effNum(i,'bgBright',0,2),effScale=i=>effNum(i,'bgScale',.5,3),effSx=i=>effNum(i,'bgSx',.5,3),effSy=i=>effNum(i,'bgSy',.5,3);
-function applyBright(i){const r=document.documentElement.style;r.setProperty('--bgb',String(effBright(i)));r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
+function applyBright(i){const r=document.documentElement.style,bb=effBright(i);r.setProperty('--bgb',String(bb));r.setProperty('--bgbh',String(Math.max(1,bb)));r.setProperty('--bgdim',String(Math.max(0,1-bb)));r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
 function effBg(i){const e=effective(i,'bg',v=>!!v);return e&&e.v!=='-'?e.v:null}
 async function palette(id){
   if(palCache[id])return palCache[id];
@@ -1172,7 +1174,7 @@ function renderPanel(){
     for(const [k,label,max,cssv,eff] of [['bgBright','Brightness',2,'--bgb',effBright],['bgScale','Size',3,'--bgs',effScale],['bgSx','Stretch sideways',3,'--bgx',effSx],['bgSy','Stretch up/down',3,'--bgy',effSy]]){
      const minHalf=k!=='bgBright';
      const own=typeof p[k]==='number',eb=effective(cur,k,v=>typeof v==='number');
-     const sl=volSlider(label,eff(cur),max,v=>{savePage(p.id,{[k]:minHalf?Math.max(.5,v):v});applyBright(cur);renderPanel()},v=>document.documentElement.style.setProperty(cssv,String(minHalf?Math.max(.5,v):v)));
+     const sl=volSlider(label,eff(cur),max,v=>{savePage(p.id,{[k]:minHalf?Math.max(.5,v):v});applyBright(cur);renderPanel()},v=>{const r=document.documentElement.style;if(k==='bgBright'){r.setProperty('--bgbh',String(Math.max(1,v)));r.setProperty('--bgdim',String(Math.max(0,1-v)))}else r.setProperty(cssv,String(minHalf?Math.max(.5,v):v))});
      if(minHalf)sl.querySelector('input').min='50';
      P.append(sl);
      const nr=document.createElement('div');nr.className='row';
