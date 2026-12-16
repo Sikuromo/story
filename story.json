@@ -106,7 +106,8 @@
     "speed": 70,
     "size": 24,
     "color": "#ffffff"
-   }
+   },
+   "bgFade": false
   }
  }
 }
