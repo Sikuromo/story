@@ -62,7 +62,8 @@
     "song": "assets/evqdm0pr2u50-day-no-i-m-not-a-human-ost.mp3",
     "vol": 0.3
    },
-   "sfx": "assets/n0dwk6zh3aax-page-flip.mp3"
+   "sfx": "assets/n0dwk6zh3aax-page-flip.mp3",
+   "sfxVol": 0.45
   },
   "juxeo9343z53": {
    "id": "juxeo9343z53",
