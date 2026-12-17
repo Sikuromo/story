@@ -323,7 +323,14 @@
       "vol": 1,
       "delay": 0
      }
-    ]
+    ],
+    "rand": {
+     "on": true,
+     "ids": [],
+     "vol": 1,
+     "min": 4,
+     "max": 12
+    }
    }
   },
   "ekauvmxylmq0": {
