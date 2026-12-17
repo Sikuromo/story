@@ -276,7 +276,8 @@
     "shake": false,
     "shakeAmt": 8,
     "lRate": 8,
-    "lAmt": 2.5
+    "lAmt": 2.5,
+    "delayOn": true
    },
    "bgFade": false,
    "tx_zaeqiaj79oaw": {
