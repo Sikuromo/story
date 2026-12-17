@@ -441,7 +441,17 @@
     "color": "#982525",
     "over": true
    },
-   "sfx": null
+   "sfx": null,
+   "amb": {
+    "mode": "stop",
+    "sounds": [
+     {
+      "id": null,
+      "vol": 0.6,
+      "loop": true
+     }
+    ]
+   }
   }
  }
 }
