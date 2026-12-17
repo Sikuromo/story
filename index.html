@@ -548,8 +548,12 @@ let edgeBag=[];
 function floatOnScreen(cfg){const trip=(innerWidth+innerHeight)/2/clamp(num(cfg.speed,70),5,800)*(cfg.typed?.45:1),life=num(cfg.life,0);return Math.max(.5,life>0?Math.min(life,trip):trip)}
 // tabbing out freezes floating and still text exactly where it is (the browser stops drawing a hidden tab),
 // and tabbing back picks it up from there, so nothing jumps, vanishes or fades back in
+// only what was running is paused and resumed: calling play() on a finished animation would restart it
+// (that made every typed phrase type itself out again)
+let tlPaused=[];
 document.addEventListener('visibilitychange',()=>{
-  for(const L of document.querySelectorAll('.flay'))for(const a of L.getAnimations({subtree:true}))try{document.hidden?a.pause():a.play()}catch(e){}});
+  if(document.hidden){tlPaused=[];for(const L of document.querySelectorAll('.flay'))for(const a of L.getAnimations({subtree:true}))if(a.playState==='running'){try{a.pause();tlPaused.push(a)}catch(e){}}}
+  else{for(const a of tlPaused)try{a.play()}catch(e){}tlPaused=[]}});
 // edges come round in turn (shuffled), so phrases arrive evenly from every side
 function nextEdge(){if(!edgeBag.length){edgeBag=[0,1,2,3,0,1];for(let k=edgeBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[edgeBag[k],edgeBag[j]]=[edgeBag[j],edgeBag[k]]}}return edgeBag.pop()}
 function nextPhrase(list,S){const B=S.bag;if(!B.length){B.push(...list.map((_,k)=>k));for(let k=B.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[B[k],B[j]]=[B[j],B[k]]}}return list[B.pop()]}
@@ -571,9 +575,11 @@ function spawnFloat(cfg,startAt,S){
   if(cfg.angled){
     // from anywhere along any edge to anywhere on another edge; the text tilts to follow its path,
     // never past sideways, so it's never upside down
-    let e2=Math.floor(r()*3);if(e2>=edge)e2++;
-    from=onEdge(edge,r());to=onEdge(e2,r());
-    rot=Math.atan2(to[1]-from[1],to[0]-from[0])*180/Math.PI;while(rot>90)rot-=180;while(rot<=-90)rot+=180;
+    // letter by letter keeps to slants of up to 55°, so the words clearly read (and type) left to right
+    for(let k=0;k<20;k++){let e2=Math.floor(r()*3);if(e2>=edge)e2++;
+      from=onEdge(edge,r());to=onEdge(e2,r());
+      rot=Math.atan2(to[1]-from[1],to[0]-from[0])*180/Math.PI;while(rot>90)rot-=180;while(rot<=-90)rot+=180;
+      if(!cfg.typed||Math.abs(rot)<=55)break}
   } else {from=onEdge(edge,r());to=onEdge([1,0,3,2][edge],r())}
   const dist=Math.hypot(to[0]-from[0],to[1]-from[1]);const dur=dist/clamp(num(cfg.speed,70),5,800)*1000;
   const an=el.animate([{transform:`translate(${from[0]}px,${from[1]}px) rotate(${rot}deg)`},{transform:`translate(${to[0]}px,${to[1]}px) rotate(${rot}deg)`}],{duration:dur,easing:'linear'});an.onfinish=()=>el.remove();
