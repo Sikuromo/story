@@ -89,7 +89,14 @@
     "flicker": 0,
     "life": 0,
     "origin": "edges",
-    "face": false
+    "face": false,
+    "shakeRate": 8,
+    "shakeAmt": 3,
+    "pcolor": "#ffffff",
+    "hueVar": 0,
+    "soft": 0.5,
+    "glow": 0.3,
+    "over": true
    }
   },
   "juxeo9343z53": {
