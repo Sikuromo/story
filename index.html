@@ -420,18 +420,13 @@ function applyStill(i){
   const tick=()=>{if(stillCfg!==cfg)return;if(!document.hidden)spawnStill(cfg,0);stillT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
   stillT=setTimeout(tick,gap*Math.random());
 }
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){stillHidAt=performance.now();return}
-  const cfg=stillCfg;if(!cfg||!stillHidAt)return;const away=(performance.now()-stillHidAt)/1000;stillHidAt=0;
-  const rate=clamp(num(cfg.rate,.6),.05,40),life=Math.max(1,num(cfg.life,4));
-  for(const el of document.querySelectorAll('#still .st'))if(!el.dataset.gone&&+el.dataset.end<performance.now())el.remove();
-  const n=Math.min(150,Math.round(rate*Math.min(away,life)*.6));for(let k=0;k<n;k++)spawnStill(cfg,Math.random())});
 function spawnStill(cfg,startAt){
   const L=$('#still');if(L.childElementCount>300)return;
   if(!stillBag.length){stillBag=cfg.phrases.map((_,k)=>k);for(let k=stillBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[stillBag[k],stillBag[j]]=[stillBag[j],stillBag[k]]}}
   const ph=cfg.phrases[stillBag.pop()];
   const el=document.createElement('div');el.className='fl st';
-  if(cfg.typed&&!startAt){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt 1ms steps(1,start) ${(k/cps).toFixed(3)}s both`;el.append(sp)})}
+  const life0=Math.max(1,num(cfg.life,4)),age=startAt?Math.random()*life0:0;
+  if(cfg.typed){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt 1ms steps(1,start) ${(k/cps-age).toFixed(3)}s both`;el.append(sp)})}
   else el.textContent=ph;
   el.style.fontSize=num(cfg.size,24)*(0.6+Math.random()*0.9)+'px';el.style.color=cfg.color||'#ffffff';
   const o=clamp(clamp(num(cfg.opacity,0.5),0,1)*(0.5+Math.random()),0,1);el.style.opacity='0';
@@ -529,19 +524,19 @@ function applyFloat(i){
   // a steady stream: phrases start already mid-way across the screen, then new ones keep coming at
   // slightly uneven gaps (never in clumps), going through the whole list before repeating
   const gap=1000/clamp(num(cfg.rate,.6),.05,40);
-  const life=num(cfg.life,0),seed=Math.min(150,Math.round(clamp(num(cfg.rate,.6),.05,40)*Math.min(life>0?life:12,12)));
+  const seed=Math.min(150,Math.round(clamp(num(cfg.rate,.6),.05,40)*floatOnScreen(cfg)));
   for(let k=0;k<seed;k++)spawnFloat(cfg,Math.random());
   const tick=()=>{if(floatCfg!==cfg)return;if(!document.hidden)spawnFloat(cfg,0);floatT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
   floatT=setTimeout(tick,gap*Math.random());
 }
-let floatBag=[],edgeBag=[],floatHidAt=0;
-// while the tab is hidden the browser stops our timers, but phrases already on screen keep moving and leave;
-// coming back fills the screen with phrases already on their way, as if the stream had never paused
+let floatBag=[],edgeBag=[];
+// about how long one phrase stays visible (its trip across the screen, or its lifetime if shorter),
+// so a page opens with as many phrases as the stream itself keeps on screen: no burst that thins out
+function floatOnScreen(cfg){const trip=(innerWidth+innerHeight)/2/clamp(num(cfg.speed,70),5,800)*(cfg.typed?.45:1),life=num(cfg.life,0);return Math.max(.5,life>0?Math.min(life,trip):trip)}
+// tabbing out freezes floating and still text exactly where it is (the browser stops drawing a hidden tab),
+// and tabbing back picks it up from there, so nothing jumps, vanishes or fades back in
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){floatHidAt=performance.now();return}
-  const cfg=floatCfg;if(!cfg||!floatHidAt)return;const away=(performance.now()-floatHidAt)/1000;floatHidAt=0;
-  const rate=clamp(num(cfg.rate,.6),.05,40),life=num(cfg.life,0),full=Math.min(150,Math.round(rate*Math.min(life>0?life:12,12)));
-  const n=Math.min(full,Math.round(away*rate));for(let k=0;k<n;k++)spawnFloat(cfg,Math.random())});
+  for(const id of ['#float','#still'])for(const a of $(id).getAnimations({subtree:true}))try{document.hidden?a.pause():a.play()}catch(e){}});
 // edges come round in turn (shuffled), so phrases arrive evenly from every side
 function nextEdge(){if(!edgeBag.length){edgeBag=[0,1,2,3,0,1];for(let k=edgeBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[edgeBag[k],edgeBag[j]]=[edgeBag[j],edgeBag[k]]}}return edgeBag.pop()}
 function nextPhrase(list){if(!floatBag.length){floatBag=list.map((_,k)=>k);for(let k=floatBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[floatBag[k],floatBag[j]]=[floatBag[j],floatBag[k]]}}return list[floatBag.pop()]}
@@ -550,7 +545,8 @@ function spawnFloat(cfg,startAt){
   const ph=nextPhrase(cfg.phrases);
   const el=document.createElement('div');el.className='fl';
   // letter by letter: each character fades in on its turn (phrases already mid-way across the screen arrive fully typed)
-  if(cfg.typed&&!startAt){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt 1ms steps(1,start) ${(k/cps).toFixed(3)}s both`;el.append(sp)})}
+  const age=startAt?Math.random()*floatOnScreen(cfg):0;
+  if(cfg.typed){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt 1ms steps(1,start) ${(k/cps-age).toFixed(3)}s both`;el.append(sp)})}
   else el.textContent=ph;
   const sz=num(cfg.size,24)*(0.6+Math.random()*0.9);
   el.style.fontSize=sz+'px';el.style.color=cfg.color||'#ffffff';const op=clamp(num(cfg.opacity,0.5),0,1);el.style.opacity=clamp(op*(0.5+Math.random()),0,1).toFixed(2);
@@ -573,9 +569,12 @@ function spawnFloat(cfg,startAt){
   // letter by letter: new phrases appear already on screen (somewhere along their path), so the typing can be seen
   else if(cfg.typed){const W2=innerWidth,H2=innerHeight;for(let k=0;k<12;k++){const t=.1+r()*.55,x=from[0]+(to[0]-from[0])*t,y=from[1]+(to[1]-from[1])*t;if(x>20&&x+w-40<W2-20&&y>20&&y+h-40<H2-20||k===11){an.currentTime=dur*t;break}}}
   // every phrase fades in (so nothing pops up when a page opens), and fades out after its lifetime if one is set
-  const o=+el.style.opacity;el.animate([{opacity:0},{opacity:o}],{duration:startAt?1500:cfg.typed?1:900,easing:'ease-out'});
-  const life=num(cfg.life,0);
-  if(life>0){const left=life*1000*(0.8+r()*0.4)-(startAt?an.currentTime*0.5:0);setTimeout(()=>{if(!el.isConnected)return;el.animate([{opacity:o},{opacity:0}],{duration:1200,fill:'forwards'}).onfinish=()=>el.remove()},Math.max(1500,left))}
+  // the lifetime is part of the fade animation (not a timer), so it pauses with everything else when the tab is hidden;
+  // phrases already there when a page opens are at random ages, so they leave one by one, not all together
+  const o=+el.style.opacity,fin=startAt?1500:cfg.typed?1:900,life=num(cfg.life,0);el.style.opacity='0';
+  if(life>0){const hold=Math.max(300,startAt?life*1000*Math.random():life*1000*(0.8+r()*0.4)),tot=fin+hold+1200;
+    el.animate([{opacity:0},{opacity:o,offset:fin/tot},{opacity:o,offset:(fin+hold)/tot},{opacity:0}],{duration:tot,fill:'forwards'}).onfinish=()=>el.remove()}
+  else el.animate([{opacity:0},{opacity:o}],{duration:fin,easing:'ease-out',fill:'forwards'});
 }
 
 /* ---------- cutscenes ---------- */
