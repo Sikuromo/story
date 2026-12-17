@@ -96,7 +96,8 @@
     "hueVar": 0,
     "soft": 1,
     "glow": 0.3,
-    "over": true
+    "over": true,
+    "look": "flake"
    }
   },
   "juxeo9343z53": {
