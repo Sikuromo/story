@@ -130,7 +130,8 @@
     "angled": true,
     "opacity": 1,
     "over": true,
-    "typed": true
+    "typed": true,
+    "typeSpeed": 1
    },
    "bgFade": false
   },
