@@ -23,6 +23,7 @@ button{cursor:pointer}
 /* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
 #bgw{position:absolute;inset:0;transform-origin:50% 50%}
 .bgl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bgl.wglon{filter:brightness(calc(.72 * var(--bgbh,1)))}   /* warp canvas is pre-blurred: skip the per-frame blur */
 .warpc{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .bgx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1s ease}
 #bgov{background:center/cover no-repeat}#bgov video{width:100%;height:100%;object-fit:cover}
@@ -433,7 +434,7 @@ void main(){vec2 q=uv*cs;
   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();warpStop()});
   WG.cv=cv;WG.gl=gl;return WG.ok=true;
 }
-function warpStop(){cancelAnimationFrame(WG.raf);WG.raf=0;WG.cv?.remove();WG.v=null}
+function warpStop(){cancelAnimationFrame(WG.raf);WG.raf=0;WG.cv?.remove();WG.v=null;document.querySelectorAll('.bgl.wglon').forEach(el=>el.classList.remove('wglon'))}
 // picks the visible background layer's picture/video and keeps the canvas inside it (so brightness, size and blur still apply)
 function warpSource(){
   const on=document.querySelector('.bgl.on');if(!on||!curBg||curBg==='-')return null;
@@ -446,13 +447,22 @@ function warpSource(){
 function warpStart(v){
   if(!warpGLInit())return false;WG.v=v;if(WG.raf)return true;let last=0;const gl=WG.gl;
   const tick=t=>{WG.raf=requestAnimationFrame(tick);if(t-last<33)return;last=t;const s=warpSource(),V=WG.v;if(!s||!V){WG.cv.style.opacity='0';return}
-    const r=WG.cv.parentNode.getBoundingClientRect(),q=.5,w=Math.max(2,Math.round(r.width*q)),h=Math.max(2,Math.round(r.height*q));
+    // Pictures are blurred ONCE into a small texture and the warp runs on that, at low resolution (blurred content has no
+    // fine detail to lose), so the browser no longer has to re-blur the whole screen every frame. Videos change every
+    // frame, so they keep the normal blur.
+    const L=WG.cv.parentNode,r=L.getBoundingClientRect(),vid=s.tagName==='VIDEO',bl=num(meta?.blur,6),q=vid?.5:bl>=4?.4:bl>=2?.5:1;
+    const w=Math.max(2,Math.round(r.width*q)),h=Math.max(2,Math.round(r.height*q));
     if(WG.cv.width!==w||WG.cv.height!==h){WG.cv.width=w;WG.cv.height=h;gl.viewport(0,0,w,h)}
-    if(WG.up||s.tagName==='VIDEO'){try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,s)}catch(e){WG.cv.style.opacity='0';return}WG.up=false}
-    const iw=s.videoWidth||s.naturalWidth,ih=s.videoHeight||s.naturalHeight,ca=r.width/r.height,ia=iw/ih;   // "cover" fit, like the normal background
-    gl.uniform2f(WG.u.ar,ca>ia?1:ca/ia,ca>ia?ia/ca:1);gl.uniform2f(WG.u.cs,r.width/1000,r.height/1000);
+    const iw=s.videoWidth||s.naturalWidth,ih=s.videoHeight||s.naturalHeight,ca=r.width/r.height,ia=iw/ih;
+    if(vid){try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,s)}catch(e){WG.cv.style.opacity='0';return}gl.uniform2f(WG.u.ar,ca>ia?1:ca/ia,ca>ia?ia/ca:1)}
+    else{const pk=WG.srcId+'|'+w+'|'+h+'|'+bl;
+      if(WG.up||WG.pk!==pk){WG.pk=pk;WG.up=false;const pc=WG.pre||(WG.pre=document.createElement('canvas'));pc.width=w;pc.height=h;const x=pc.getContext('2d');
+        const sc=Math.max(w/iw,h/ih),dw=iw*sc,dh=ih*sc;x.filter=bl>0?`blur(${(bl*q*1.15).toFixed(2)}px)`:'none';x.drawImage(s,(w-dw)/2,(h-dh)/2,dw,dh);   // "cover" fit, like the normal background
+        try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc)}catch(e){WG.cv.style.opacity='0';return}}
+      gl.uniform2f(WG.u.ar,1,1)}gl.uniform2f(WG.u.cs,r.width/1000,r.height/1000);
     gl.uniform1f(WG.u.t,t/1000*V.warpSpeed*2);gl.uniform1f(WG.u.amp,V.warp*.03);gl.uniform1f(WG.u.fr,V.warpSize*1000*.8);
-    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);WG.cv.style.opacity='1'};
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);WG.cv.style.opacity='1';
+    for(const el of document.querySelectorAll('.bgl'))el.classList.toggle('wglon',el===L&&!vid)};
   WG.raf=requestAnimationFrame(tick);return true;
 }
 let grainUrl=null,fogUrl=null,warpRaf=0,bgfxKey='';
