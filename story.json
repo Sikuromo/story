@@ -94,7 +94,7 @@
     "shakeAmt": 3,
     "pcolor": "#ffffff",
     "hueVar": 0,
-    "soft": 1,
+    "soft": 0,
     "glow": 0,
     "over": true,
     "look": "flake"
