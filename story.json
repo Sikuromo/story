@@ -205,7 +205,8 @@
     "hueVar": 12,
     "soft": 0.5,
     "glow": 0.8,
-    "look": "glow"
+    "look": "glow",
+    "over": true
    }
   },
   "081r3ekmwvjz": {
