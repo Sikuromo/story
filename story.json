@@ -332,13 +332,13 @@
        "on": true,
        "lo": -2,
        "hi": 2,
-       "speed": false
+       "speed": true
       },
       "gap": 25
      }
     ],
     "rand": {
-     "on": false,
+     "on": true,
      "ids": [],
      "vol": 1,
      "min": 4,
