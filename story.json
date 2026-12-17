@@ -346,7 +346,13 @@
      ],
      "vol": 1,
      "min": 4,
-     "max": 12
+     "max": 12,
+     "pv": {
+      "on": true,
+      "lo": -2,
+      "hi": 2,
+      "speed": false
+     }
     }
    }
   },
