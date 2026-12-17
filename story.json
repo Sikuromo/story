@@ -285,7 +285,13 @@
      {
       "id": null,
       "vol": 1,
-      "delay": 0
+      "delay": 0,
+      "pv": {
+       "on": false,
+       "lo": -2,
+       "hi": 2,
+       "speed": false
+      }
      }
     ]
    }
