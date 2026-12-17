@@ -415,19 +415,19 @@ function applyStill(i){
   for(const el of document.querySelectorAll('#still .st'))if(!el.dataset.gone){el.dataset.gone=1;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:getComputedStyle(el).opacity},{opacity:0}],{duration:600,fill:'forwards'}).onfinish=()=>el.remove()}
   stillCfg=cfg;clearTimeout(stillT);stillT=null;stillBag=[];
   if(!cfg)return;
-  const rate=clamp(num(cfg.rate,.6),.05,8),gap=1000/rate,life=Math.max(1,num(cfg.life,4));
-  for(let k=0,n=Math.min(30,Math.round(rate*life*.6));k<n;k++)spawnStill(cfg,Math.random());
+  const rate=clamp(num(cfg.rate,.6),.05,40),gap=1000/rate,life=Math.max(1,num(cfg.life,4));
+  for(let k=0,n=Math.min(150,Math.round(rate*life*.6));k<n;k++)spawnStill(cfg,Math.random());
   const tick=()=>{if(stillCfg!==cfg)return;if(!document.hidden)spawnStill(cfg,0);stillT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
   stillT=setTimeout(tick,gap*Math.random());
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){stillHidAt=performance.now();return}
   const cfg=stillCfg;if(!cfg||!stillHidAt)return;const away=(performance.now()-stillHidAt)/1000;stillHidAt=0;
-  const rate=clamp(num(cfg.rate,.6),.05,8),life=Math.max(1,num(cfg.life,4));
+  const rate=clamp(num(cfg.rate,.6),.05,40),life=Math.max(1,num(cfg.life,4));
   for(const el of document.querySelectorAll('#still .st'))if(!el.dataset.gone&&+el.dataset.end<performance.now())el.remove();
-  const n=Math.min(30,Math.round(rate*Math.min(away,life)*.6));for(let k=0;k<n;k++)spawnStill(cfg,Math.random())});
+  const n=Math.min(150,Math.round(rate*Math.min(away,life)*.6));for(let k=0;k<n;k++)spawnStill(cfg,Math.random())});
 function spawnStill(cfg,startAt){
-  const L=$('#still');if(L.childElementCount>120)return;
+  const L=$('#still');if(L.childElementCount>300)return;
   if(!stillBag.length){stillBag=cfg.phrases.map((_,k)=>k);for(let k=stillBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[stillBag[k],stillBag[j]]=[stillBag[j],stillBag[k]]}}
   const ph=cfg.phrases[stillBag.pop()];
   const el=document.createElement('div');el.className='fl st';
@@ -528,8 +528,8 @@ function applyFloat(i){
   if(!cfg)return;
   // a steady stream: phrases start already mid-way across the screen, then new ones keep coming at
   // slightly uneven gaps (never in clumps), going through the whole list before repeating
-  const gap=1000/clamp(num(cfg.rate,.6),.05,8);
-  const life=num(cfg.life,0),seed=Math.min(40,Math.round(clamp(num(cfg.rate,.6),.05,8)*Math.min(life>0?life:12,12)));
+  const gap=1000/clamp(num(cfg.rate,.6),.05,40);
+  const life=num(cfg.life,0),seed=Math.min(150,Math.round(clamp(num(cfg.rate,.6),.05,40)*Math.min(life>0?life:12,12)));
   for(let k=0;k<seed;k++)spawnFloat(cfg,Math.random());
   const tick=()=>{if(floatCfg!==cfg)return;if(!document.hidden)spawnFloat(cfg,0);floatT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
   floatT=setTimeout(tick,gap*Math.random());
@@ -540,13 +540,13 @@ let floatBag=[],edgeBag=[],floatHidAt=0;
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){floatHidAt=performance.now();return}
   const cfg=floatCfg;if(!cfg||!floatHidAt)return;const away=(performance.now()-floatHidAt)/1000;floatHidAt=0;
-  const rate=clamp(num(cfg.rate,.6),.05,8),life=num(cfg.life,0),full=Math.min(40,Math.round(rate*Math.min(life>0?life:12,12)));
+  const rate=clamp(num(cfg.rate,.6),.05,40),life=num(cfg.life,0),full=Math.min(150,Math.round(rate*Math.min(life>0?life:12,12)));
   const n=Math.min(full,Math.round(away*rate));for(let k=0;k<n;k++)spawnFloat(cfg,Math.random())});
 // edges come round in turn (shuffled), so phrases arrive evenly from every side
 function nextEdge(){if(!edgeBag.length){edgeBag=[0,1,2,3,0,1];for(let k=edgeBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[edgeBag[k],edgeBag[j]]=[edgeBag[j],edgeBag[k]]}}return edgeBag.pop()}
 function nextPhrase(list){if(!floatBag.length){floatBag=list.map((_,k)=>k);for(let k=floatBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[floatBag[k],floatBag[j]]=[floatBag[j],floatBag[k]]}}return list[floatBag.pop()]}
 function spawnFloat(cfg,startAt){
-  const L=$('#float');if(L.childElementCount>160)return;
+  const L=$('#float');if(L.childElementCount>400)return;
   const ph=nextPhrase(cfg.phrases);
   const el=document.createElement('div');el.className='fl';
   // letter by letter: each character fades in on its turn (phrases already mid-way across the screen arrive fully typed)
@@ -1394,7 +1394,7 @@ function renderPanel(){
       const rng=(label,k,d,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=num(f[k],d);
         l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
         const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
-      P.append(rng('Per second','rate',.6,.1,5,.1,v=>(+v).toFixed(1)+'/s'),...(K.still?[]:[rng('Speed','speed',70,5,400,5,v=>v+' px/s')]),rng('Size','size',24,8,96,1,v=>v+' px'));
+      P.append(rng('Per second','rate',.6,.1,40,.1,v=>(+v).toFixed(1)+'/s'),...(K.still?[]:[rng('Speed','speed',70,5,400,5,v=>v+' px/s')]),rng('Size','size',24,8,96,1,v=>v+' px'));
       P.append(volSlider('Opacity',num(f.opacity,0.5),1,v=>setF({opacity:v})));
       {const lf=document.createElement('label');lf.className='vol';const lv=clamp(num(f.life,K.still?4:0),K.still?1:0,60);
        const txt=v=>v>0?v+'s':'Until off-screen';
