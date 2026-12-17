@@ -118,7 +118,7 @@
     "grain": 0,
     "fog": 0,
     "fogSpeed": 22,
-    "warp": 0,
+    "warp": 0.62,
     "warpSpeed": 0.3,
     "warpSize": 0.008,
     "zoom": 0,
