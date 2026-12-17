@@ -1788,7 +1788,7 @@ function renderPanel(){
     st.append(Object.assign(document.createElement('span'),{className:'note',style:'flex:1',textContent:own?'Set on this page. Later pages follow it until one sets its own.':eb?`Following page ${eb.j+1}. Any change applies from this page on.`:'Default. Any change applies from this page on.'}));
     if(own)st.append(b('Follow earlier pages',()=>{savePage(p.id,{[key]:null});apply(cur);renderPanel()}));
     return {o,set,st}};
-  r1.append(b('+ New page after',addPage),b('Re-pack this chapter',repackChapter));
+  r1.append(b('+ New page after',addPage),b('Duplicate page',dupPage),b('Re-pack this chapter',repackChapter));
   if(p){r1.append(b('Move ◀',()=>movePage(-1)),b('Move ▶',()=>movePage(1)),b(delArm?'Tap again to delete':'Delete page',delPage))}
   P.append(r1);
   if(p){
@@ -2061,6 +2061,14 @@ async function addPage(){
   const id=uid();pages[id]={id,text:''};
   const o=[...(meta.pages||[])];const at=order().length?o.indexOf(order()[cur])+1:o.length;o.splice(at,0,id);meta.pages=o;
   savePage(id,{text:''});saveMeta();await turn(order().indexOf(id),1);
+}
+// an exact copy of this page (text, background, sounds, effects, everything) placed right after it.
+// It doesn't start the section/chapter again, so the title card isn't shown twice.
+async function dupPage(){
+  const src=pageAt(cur);if(!src)return;const id=uid();
+  const c=JSON.parse(JSON.stringify(src));c.id=id;delete c.section;delete c.chapter;pages[id]=c;
+  const o=[...(meta.pages||[])];o.splice(o.indexOf(src.id)+1,0,id);meta.pages=o;
+  savePage(id,{});saveMeta();await turn(order().indexOf(id),1);toast(`✓ Duplicated page ${cur}. This is the copy.`,2500,'ok');
 }
 function movePage(d){
   const ids=order(),i=cur,j=i+d;if(j<0||j>=ids.length)return;
