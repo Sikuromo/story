@@ -117,7 +117,7 @@
     "vigSize": 45,
     "grain": 0,
     "fog": 0,
-    "fogSpeed": 1,
+    "fogSpeed": 25,
     "warp": 0,
     "warpSpeed": 0.3,
     "warpSize": 0.008,
