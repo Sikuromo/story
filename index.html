@@ -23,6 +23,7 @@ button{cursor:pointer}
 /* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
 #bgw{position:absolute;inset:0;transform-origin:50% 50%}
 .bgl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.warpc{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .bgx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1s ease}
 #bgov{background:center/cover no-repeat}#bgov video{width:100%;height:100%;object-fit:cover}
 #bgvig{background:radial-gradient(ellipse at center,transparent var(--vigs,45%),#000 100%)}
@@ -405,6 +406,55 @@ function applyPageStyle(i){
   $('#bg').style.background=!bf||bf.mode==='none'?'':bf.mode==='solid'?(bf.c1||'#000'):`linear-gradient(${num(bf.angle,160)}deg,${bf.c1||'#1b1030'},${bf.c2||'#000'})`;
   applyBgFx(i);
 }
+/* Warp runs as a small WebGL shader on the graphics card: the background picture (or video frame) is redrawn with a
+   moving ripple, at half resolution (it sits under the blur anyway), 30 times a second, and stops when the tab is hidden.
+   Falls back to the SVG filter only where WebGL isn't available. */
+const WG={cv:null,gl:null,tex:null,src:null,srcId:null,u:{},v:null,raf:0,ok:null};
+function warpGLInit(){
+  if(WG.ok!==null)return WG.ok;
+  const cv=document.createElement('canvas');cv.className='warpc';
+  const gl=cv.getContext('webgl',{alpha:false,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:false});
+  if(!gl)return WG.ok=false;
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+  const pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;uv.y=1.-uv.y;gl_Position=vec4(p,0,1);}'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 uv;uniform sampler2D tx;uniform float t,amp,fr;uniform vec2 cs,ar;
+void main(){vec2 q=uv*cs;
+ vec2 d=vec2(sin(q.y*fr+t)+.6*sin((q.x+q.y)*fr*.73-t*1.31)+.35*sin(q.x*fr*1.9+t*.7),
+             cos(q.x*fr*1.07-t*.9)+.6*cos((q.x-q.y)*fr*.61+t*1.17)+.35*cos(q.y*fr*2.1-t*.8));
+ vec2 c=(uv-.5)*ar+.5+d*amp;c=1.-abs(1.-abs(c));   // mirror at the edges so nothing tears
+ gl_FragColor=texture2D(tx,c);}`));
+  gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return WG.ok=false;
+  gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const a=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+  for(const k of ['t','amp','fr','cs','ar'])WG.u[k]=gl.getUniformLocation(pr,k);
+  WG.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,WG.tex);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();warpStop()});
+  WG.cv=cv;WG.gl=gl;return WG.ok=true;
+}
+function warpStop(){cancelAnimationFrame(WG.raf);WG.raf=0;WG.cv?.remove();WG.v=null}
+// picks the visible background layer's picture/video and keeps the canvas inside it (so brightness, size and blur still apply)
+function warpSource(){
+  const on=document.querySelector('.bgl.on');if(!on||!curBg||curBg==='-')return null;
+  if(WG.cv.parentNode!==on)on.append(WG.cv);
+  if(WG.srcId!==curBg){WG.srcId=curBg;WG.src=null;
+    if(isVid(curBg))WG.src=null;else{const im=xo(new Image());im.onload=()=>{if(WG.srcId===curBg){WG.src=im;WG.up=true}};im.src=url(curBg)}}
+  if(isVid(curBg)){const vd=on.querySelector('video');if(vd&&vd.readyState>=2){WG.src=vd;WG.up=true}}
+  return WG.src;
+}
+function warpStart(v){
+  if(!warpGLInit())return false;WG.v=v;if(WG.raf)return true;let last=0;const gl=WG.gl;
+  const tick=t=>{WG.raf=requestAnimationFrame(tick);if(t-last<33)return;last=t;const s=warpSource(),V=WG.v;if(!s||!V){WG.cv.style.opacity='0';return}
+    const r=WG.cv.parentNode.getBoundingClientRect(),q=.5,w=Math.max(2,Math.round(r.width*q)),h=Math.max(2,Math.round(r.height*q));
+    if(WG.cv.width!==w||WG.cv.height!==h){WG.cv.width=w;WG.cv.height=h;gl.viewport(0,0,w,h)}
+    if(WG.up||s.tagName==='VIDEO'){try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,s)}catch(e){WG.cv.style.opacity='0';return}WG.up=false}
+    const iw=s.videoWidth||s.naturalWidth,ih=s.videoHeight||s.naturalHeight,ca=r.width/r.height,ia=iw/ih;   // "cover" fit, like the normal background
+    gl.uniform2f(WG.u.ar,ca>ia?1:ca/ia,ca>ia?ia/ca:1);gl.uniform2f(WG.u.cs,r.width/1000,r.height/1000);
+    gl.uniform1f(WG.u.t,t/1000*V.warpSpeed*2);gl.uniform1f(WG.u.amp,V.warp*.03);gl.uniform1f(WG.u.fr,V.warpSize*1000*.8);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);WG.cv.style.opacity='1'};
+  WG.raf=requestAnimationFrame(tick);return true;
+}
 let grainUrl=null,fogUrl=null,warpRaf=0,bgfxKey='';
 function noiseTile(){if(grainUrl)return grainUrl;const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d'),d=x.createImageData(180,180);for(let k=0;k<d.data.length;k+=4){const v=Math.random()*255;d.data[k]=d.data[k+1]=d.data[k+2]=v;d.data[k+3]=255}x.putImageData(d,0,0);return grainUrl=c.toDataURL()}
 function fogTile(){if(fogUrl)return fogUrl;const c=document.createElement('canvas');c.width=900;c.height=600;const x=c.getContext('2d');
@@ -414,7 +464,7 @@ const BGFX_DEF={sat:1,contrast:1,hue:0,sepia:0,tint:'#ff7a00',tintAmt:0,tintBlen
 function applyBgFx(i){
   const v={...BGFX_DEF,...(effective(i,'bgfx',x=>!!x)?.v||{})},key=JSON.stringify(v);if(key===bgfxKey)return;bgfxKey=key;
   const W=$('#bgw'),B=$('#bg'),set=(id,op,css)=>{const el=$('#'+id);el.style.opacity=String(op);if(css)Object.assign(el.style,css);return el};
-  const fl=[];if(v.sat!==1)fl.push(`saturate(${v.sat})`);if(v.contrast!==1)fl.push(`contrast(${v.contrast})`);if(v.hue)fl.push(`hue-rotate(${v.hue}deg)`);if(v.sepia)fl.push(`sepia(${v.sepia})`);if(v.warp>0)fl.push('url(#warpf)');
+  const fl=[];if(v.sat!==1)fl.push(`saturate(${v.sat})`);if(v.contrast!==1)fl.push(`contrast(${v.contrast})`);if(v.hue)fl.push(`hue-rotate(${v.hue}deg)`);if(v.sepia)fl.push(`sepia(${v.sepia})`);const glw=v.warp>0&&warpStart(v);if(!glw)warpStop();if(v.warp>0&&!glw)fl.push('url(#warpf)');
   W.style.filter=fl.join(' ');
   set('bgtint',v.tintAmt,{background:v.tint,mixBlendMode:v.tintBlend});
   set('bgvig',v.vig);document.documentElement.style.setProperty('--vigs',(100-clamp(v.vigSize,5,95))+'%');
@@ -436,7 +486,7 @@ function applyBgFx(i){
   if(v.flicker){const k=[];for(let n=0;n<12;n++)k.push({opacity:+(Math.random()<.35?v.flicker*(.5+Math.random()*.5):v.flicker*Math.random()*.15).toFixed(2)});k.push(k[0]);fk.animate(k,{duration:12000/Math.max(1,v.flickerSpeed),iterations:Infinity,easing:'steps(1)'})}
   else if(v.pulse)fk.animate([{opacity:0},{opacity:v.pulse},{opacity:0}],{duration:12000/Math.max(1,v.pulseSpeed),iterations:Infinity,easing:'ease-in-out'});
   cancelAnimationFrame(warpRaf);
-  if(v.warp>0){const T=$('#warpt'),Dm=$('#warpd'),f0=v.warpSize;Dm.setAttribute('scale',String(v.warp*60));let last=0;
+  if(v.warp>0&&!glw){const T=$('#warpt'),Dm=$('#warpd'),f0=v.warpSize;Dm.setAttribute('scale',String(v.warp*60));let last=0;
     const tick=t=>{warpRaf=requestAnimationFrame(tick);if(t-last<33)return;last=t;const s=t/1000*v.warpSpeed;T.setAttribute('baseFrequency',`${(f0*(1+.25*Math.sin(s))).toFixed(5)} ${(f0*(1+.25*Math.cos(s*.8))).toFixed(5)}`)};warpRaf=requestAnimationFrame(tick)}
 }
 function applyBright(i){
@@ -765,11 +815,17 @@ function runLayer(S,cfg,kind){
   const t=tnow();for(const it of S.items||[])if(it.gone==null)it.gone=t;
   clearTimeout(S.T);S.T=null;S.bag=[];S.cfg=cfg;
   if(!cfg)return;
+  if(cfg.delayOn&&num(cfg.delay,0)>0){const d=num(cfg.delay,0)*1000,pg=tlPage;let ref=tlTurnAt;
+    const wait=()=>{if(S.cfg!==cfg)return;if(tlPage===pg)ref=tlTurnAt;if(tnow()-ref>=d){S.T=null;layerGo(S,cfg,kind,false)}else S.T=setTimeout(wait,100)};
+    S.T=setTimeout(wait,100);return}
+  layerGo(S,cfg,kind,true);
+}
+function layerGo(S,cfg,kind,seedIt){
   const rate=clamp(num(cfg.rate,.6),.05,kind==='particle'?200:40),gap=1000/rate,spawn=kind==='particle'?spawnPart:kind==='still'?spawnStill:spawnFloat;
   // a steady stream: the page opens with about as many phrases as the stream keeps on screen, then new ones
   // keep coming at slightly uneven gaps (never in clumps), going through the whole list before repeating
   const seed=kind==='particle'?Math.min(800,Math.round(rate*partOnScreen(cfg))):kind==='still'?Math.min(150,Math.round(rate*Math.max(1,num(cfg.life,4))*.6)):Math.min(150,Math.round(rate*floatOnScreen(cfg)));
-  for(let k=0;k<seed;k++)spawn(cfg,Math.random(),S);
+  if(seedIt)for(let k=0;k<seed;k++)spawn(cfg,Math.random(),S);
   tlRun(S);
   // fast streams spawn a few at a time instead of running a timer hundreds of times a second
   const per=Math.max(1,Math.round(25/gap));
@@ -1620,6 +1676,16 @@ function volSlider(label,val,max,onSave,onLive){
 function H(t){const h=document.createElement('h3');h.textContent=t;return h}
 let delArm=false;const panelOpen={};
 // "sink behind the page" + "over the title card (this page only)" controls, shared by text and image layers
+// "wait before starting" toggle, with a slider and a box to type the exact number of seconds
+function delayUI(P,f,setF){
+  const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${f.delayOn?' checked':''}> Delay before it starts`;
+  c.querySelector('input').onchange=e=>{setF({delayOn:e.target.checked});renderPanel()};P.append(c);
+  if(!f.delayOn)return;const v=clamp(num(f.delay,3),0,120);
+  const l=document.createElement('label');l.className='vol vnum';
+  l.innerHTML=`<span class="note">Delay</span><input type="range" min="0" max="60" step="0.1" value="${Math.min(60,v)}"><span class="nb"><input class="inp" type="number" min="0" max="120" step="0.1" value="${v}"><i>s</i></span>`;
+  const r=l.querySelector('input[type=range]'),n=l.querySelector('input[type=number]');
+  r.oninput=()=>n.value=r.value;r.onchange=()=>setF({delay:+r.value});n.onchange=()=>{const x=clamp(+n.value||0,0,120);n.value=x;r.value=Math.min(60,x);setF({delay:x})};
+  P.append(l,Object.assign(document.createElement('div'),{className:'note',textContent:'Counted from when the page appears (after any title card). If the same effect carries on from the page before, it just keeps going.'}))}
 function layerExtras(P,p,K,f,setF,rng2){
   if(f.over){const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${f.sink?' checked':''}> Sink behind the page after a while`;
     c.querySelector('input').onchange=e=>{setF({sink:e.target.checked});renderPanel()};P.append(c);
@@ -1674,6 +1740,7 @@ function partUI(P,p,K,b){
    lf.innerHTML=`<span class="note">Lifetime</span><input type="range" min="0" max="60" step="0.5" value="${lv}"><b>${txt(lv)}</b>`;
    const ri=lf.querySelector('input'),ro=lf.querySelector('b');ri.oninput=()=>ro.textContent=txt(+ri.value);ri.onchange=()=>setF({life:+ri.value});P.append(lf)}
   const chk=(k,label,re)=>{const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${f[k]?' checked':''}> ${label}`;c.querySelector('input').onchange=e=>setF({[k]:e.target.checked},re);P.append(c)};
+  delayUI(P,f,setF);
   chk('face','Point along the direction of travel (for rain, streaks)');
   chk('over','Show over the page (on top of the text)',true);
   layerExtras(P,p,K,f,setF,(l,k,d,mn,mx,st,fm)=>rng(l,k,mn,mx,st,fm));
@@ -1852,6 +1919,7 @@ function renderPanel(){
        const txt=v=>v>0?v+'s':'Until off-screen';
        lf.innerHTML=`<span class="note">Word lifetime</span><input type="range" min="${K.still?1:0}" max="60" step="1" value="${lv}"><b>${txt(lv)}</b>`;
        const ri=lf.querySelector('input'),ro=lf.querySelector('b');ri.oninput=()=>ro.textContent=txt(+ri.value);ri.onchange=()=>setF({life:+ri.value});P.append(lf)}
+      delayUI(P,f,setF);
       const ov=document.createElement('label');ov.className='chk';ov.innerHTML=`<input type="checkbox"${f.over?' checked':''}> ${K.still?'Show':'Float'} over the page (on top of the text)`;ov.querySelector('input').onchange=e=>{setF({over:e.target.checked});renderPanel()};P.append(ov);layerExtras(P,p,K,f,setF,rng);
       const ty=document.createElement('label');ty.className='chk';ty.innerHTML=`<input type="checkbox"${f.typed?' checked':''}> Letter by letter (each phrase types itself out)`;ty.querySelector('input').onchange=e=>{setF({typed:e.target.checked});renderPanel()};P.append(ty);
       if(f.typed)P.append(rng('Typing speed','typeSpeed',12,1,60,1,v=>v+' letters/s'));
