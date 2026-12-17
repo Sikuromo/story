@@ -133,6 +133,14 @@
     "ov": null,
     "ovAmt": 0.6,
     "ovBlend": "screen"
+   },
+   "pstyle": {
+    "mode": "auto",
+    "c1": "#2a2530",
+    "c2": "#141218",
+    "angle": 172,
+    "alpha": 0,
+    "ink": "auto"
    }
   },
   "juxeo9343z53": {
