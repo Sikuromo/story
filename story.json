@@ -295,7 +295,7 @@
        "on": true,
        "lo": -2,
        "hi": 2,
-       "speed": false
+       "speed": true
       },
       "loop": true,
       "gap": 12
