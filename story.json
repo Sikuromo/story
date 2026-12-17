@@ -131,7 +131,8 @@
     "opacity": 1,
     "over": true,
     "typed": true,
-    "typeSpeed": 10
+    "typeSpeed": 10,
+    "life": 9
    },
    "bgFade": false
   },
