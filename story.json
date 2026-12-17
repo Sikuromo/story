@@ -166,7 +166,7 @@
     "size": 40,
     "color": "#ff0000",
     "angled": true,
-    "opacity": 0.3,
+    "opacity": 1,
     "over": true,
     "typed": true,
     "typeSpeed": 9,
