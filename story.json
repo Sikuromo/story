@@ -175,7 +175,7 @@
     "shake": false,
     "shakeAmt": 8,
     "lRate": 35,
-    "lAmt": 6
+    "lAmt": 2.5
    },
    "bgFade": false
   },
