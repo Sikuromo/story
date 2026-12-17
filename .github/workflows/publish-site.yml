@@ -1,0 +1,86 @@
+# Publishes the scrambled build of the site to the public site repository.
+# Runs when the site's code changes; story saves (story.json, assets/) don't trigger it.
+#
+# One-time setup (repository Settings of THIS repo):
+#   Secrets and variables > Actions > Variables:  SITE_REPO = owner/name of the public site repo
+#   Secrets and variables > Actions > Secrets:    SITE_DEPLOY_TOKEN = fine-grained token with
+#                                                 Contents: Read and write on that repo only
+name: Publish site
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - sw.js
+      - manifest.webmanifest
+      - icon-*.png
+      - vendor/**
+      - build/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/publish-site.yml
+  workflow_dispatch:
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check setup
+        id: setup
+        env:
+          SITE_REPO: ${{ vars.SITE_REPO }}
+          HAS_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN != '' }}
+        run: |
+          if [ -z "$SITE_REPO" ] || [ "$HAS_TOKEN" != "true" ]; then
+            echo "::notice::SITE_REPO variable or SITE_DEPLOY_TOKEN secret not set yet; skipping publish."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build scrambled site
+        if: steps.setup.outputs.ready == 'true'
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Push to the public site repository
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          SITE_REPO: ${{ vars.SITE_REPO }}
+          TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: |
+          set -e
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${SITE_REPO}.git" site
+          # Code: always replaced with the fresh build.
+          cp -r dist/. site/
+          # Story content: copied only the first time. After that the writer saves straight
+          # to the public repo, so its story.json and assets/ are the live ones.
+          [ -f site/story.json ] || cp story.json site/
+          mkdir -p site/assets && cp -rn assets/. site/assets/ 2>/dev/null || true
+          touch site/.nojekyll
+          cd site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git commit -q -m "Update site"
+          for i in 1 2 3 4; do
+            git push && exit 0
+            sleep $((i * 3)); git pull --rebase -q
+          done
+          exit 1
