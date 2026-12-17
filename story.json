@@ -86,7 +86,7 @@
     "size": 15,
     "sizeVar": 0.25,
     "opacity": 1,
-    "flicker": 1,
+    "flicker": 0.4,
     "life": 0,
     "origin": "edges",
     "face": false,
