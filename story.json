@@ -154,9 +154,9 @@
      "Please...",
      "Stop..."
     ],
-    "rate": 0.6,
-    "speed": 70,
-    "size": 24,
+    "rate": 9.5,
+    "speed": 155,
+    "size": 49,
     "color": "#0011ff",
     "over": true
    }
