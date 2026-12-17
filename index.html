@@ -415,12 +415,12 @@ const TL={};
 function tlayer(field){if(TL[field])return TL[field];let el=field==='float'?$('#float'):field==='still'?$('#still'):null;
   if(!el){el=document.createElement('div');el.className='flay';document.querySelectorAll('.flay')[document.querySelectorAll('.flay').length-1].after(el)}
   return TL[field]={field,el,key:'null',T:null,bag:[]}}
-function textFields(){return [['float','float'],['still','still'],...(meta?.tlayers||[]).map(x=>['tx_'+x.id,x.kind==='still'?'still':'float'])]}
+function textFields(){return [['float','float'],['still','still'],...(meta?.tlayers||[]).map(x=>['tx_'+x.id,x.kind==='still'||x.kind==='particle'?x.kind:'float'])]}
 function applyText(i){
   const live=new Set();
   for(const [field,kind] of textFields()){live.add(field);
     const e=effective(i,field,f=>f&&(f.mode==='on'||f.mode==='off'));
-    runLayer(tlayer(field),e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null,kind)}
+    runLayer(tlayer(field),e&&e.v.mode==='on'&&(kind==='particle'?(e.v.images||[]).some(id=>url(id)):(e.v.phrases||[]).length)?e.v:null,kind)}
   for(const k in TL)if(!live.has(k))runLayer(TL[k],null,'float');
 }
 /* Floating and still text are drawn on one canvas per layer, from a cache of pre-rendered letters
@@ -456,6 +456,7 @@ function tlDraw(S){
   if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
   const x=S.ctx,t=tnow();x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);
   S.items=S.items.filter(it=>{
+    if(it.part)return drawPart(x,it,t,dpr,W,H);
     const el=t-it.vis;let a=it.op;
     if(it.dur){if(t-it.t0>=it.dur)return false}
     if(el<0)return true;
@@ -513,6 +514,75 @@ function spawnStill(cfg,startAt,S){
   Object.assign(it,{x:x-20,y:y-20,rot:cfg.angled?(Math.random()*2-1)*30:0,vis:t+tlStagger(startAt),fin:cfg.typed&&!startAt?1:900,hold:startAt?life*Math.random():life});
   S.items.push(it);
 }
+/* ---------- floating images (particles) ----------
+   Same layer system as floating text (carries forward, copy from page, over the page, lifetime...).
+   Each image is drawn once per size, already shrunk to the size it's shown at (sizes rounded to 4px),
+   and reused, so big source images cost nothing extra; transparency is kept. Motion: a heading
+   (direction ± spread) that can slowly turn (curve), side-to-side sway, spin, and flicker. */
+const pImgs={},pSprites=new Map();
+function pImg(id){let o=pImgs[id];if(!o){o=pImgs[id]={ok:false,img:xo(new Image())};o.img.decoding='async';o.img.onload=()=>{o.ok=true};o.img.src=url(id)}return o.ok?o.img:null}
+function pSprite(id,size){
+  const im=pImg(id);if(!im)return null;const dpr=Math.min(2,devicePixelRatio||1),sz=Math.max(4,Math.round(size/4)*4),key=id+'|'+sz+'|'+dpr;
+  let c=pSprites.get(key);if(c)return c;
+  const r=im.naturalWidth/Math.max(1,im.naturalHeight),w=r>=1?sz:sz*r,h=r>=1?sz/r:sz;
+  c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*dpr));c.height=Math.max(1,Math.round(h*dpr));
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);c.w=w;c.h=h;
+  if(pSprites.size>600)pSprites.clear();pSprites.set(key,c);return c}
+const P_DEF={rate:3,speed:60,speedVar:.3,dir:90,spread:15,sway:0,swayRate:.3,curve:0,spin:0,size:24,sizeVar:.4,opacity:.9,flicker:0,life:0,origin:'edges',face:false,shakeRate:8,shakeAmt:3};
+const P_PRESETS={
+  snow:['Snow, falling from the top right',{rate:6,speed:55,speedVar:.35,dir:120,spread:12,sway:22,swayRate:.25,curve:0,spin:20,size:16,sizeVar:.6,opacity:.85,flicker:0,life:0,origin:'edges',face:false}],
+  snowdown:['Snow, falling straight down',{rate:6,speed:45,speedVar:.35,dir:90,spread:6,sway:25,swayRate:.2,curve:0,spin:15,size:16,sizeVar:.6,opacity:.85,flicker:0,life:0,origin:'edges',face:false}],
+  blizzard:['Blizzard, blowing sideways',{rate:25,speed:420,speedVar:.3,dir:160,spread:8,sway:8,swayRate:.6,curve:0,spin:60,size:12,sizeVar:.6,opacity:.8,flicker:0,life:0,origin:'edges',face:false}],
+  embers:['Embers, drifting up in curves',{rate:5,speed:70,speedVar:.4,dir:-90,spread:25,sway:12,swayRate:.5,curve:30,spin:0,size:9,sizeVar:.6,opacity:1,flicker:.6,life:6,origin:'edges',face:false}],
+  petals:['Petals / leaves, floating down',{rate:3,speed:50,speedVar:.35,dir:115,spread:20,sway:45,swayRate:.22,curve:8,spin:90,size:26,sizeVar:.4,opacity:.95,flicker:0,life:0,origin:'edges',face:false}],
+  rain:['Rain, slanted',{rate:35,speed:950,speedVar:.15,dir:100,spread:2,sway:0,swayRate:.3,curve:0,spin:0,size:34,sizeVar:.3,opacity:.5,flicker:0,life:0,origin:'edges',face:true}],
+  fireflies:['Fireflies / dust motes, wandering',{rate:1.5,speed:18,speedVar:.5,dir:0,spread:180,sway:10,swayRate:.3,curve:40,spin:0,size:10,sizeVar:.5,opacity:.9,flicker:.7,life:7,origin:'anywhere',face:false}],
+  sparkles:['Sparkles, twinkling in place',{rate:4,speed:0,speedVar:0,dir:0,spread:0,sway:0,swayRate:.3,curve:0,spin:45,size:18,sizeVar:.6,opacity:1,flicker:.3,life:1.2,origin:'anywhere',face:false}],
+  bubbles:['Bubbles, rising and wobbling',{rate:2.5,speed:45,speedVar:.4,dir:-90,spread:8,sway:18,swayRate:.4,curve:0,spin:0,size:22,sizeVar:.6,opacity:.8,flicker:0,life:0,origin:'edges',face:false}],
+  ash:['Ash / dust, blowing across',{rate:4,speed:35,speedVar:.5,dir:10,spread:20,sway:15,swayRate:.2,curve:10,spin:25,size:10,sizeVar:.6,opacity:.6,flicker:.2,life:0,origin:'edges',face:false}],
+  confetti:['Confetti, tumbling down',{rate:14,speed:150,speedVar:.4,dir:90,spread:20,sway:20,swayRate:.8,curve:0,spin:320,size:14,sizeVar:.4,opacity:1,flicker:0,life:0,origin:'edges',face:false}],
+  stars:['Shooting stars, streaking across',{rate:.4,speed:700,speedVar:.3,dir:155,spread:10,sway:0,swayRate:.3,curve:0,spin:0,size:60,sizeVar:.4,opacity:1,flicker:0,life:0,origin:'edges',face:true}],
+};
+const pc=(cfg,k)=>num(cfg[k],P_DEF[k]);
+function partOnScreen(cfg){const sp=Math.max(0,pc(cfg,'speed')),life=pc(cfg,'life');
+  if(cfg.origin==='anywhere'||sp<1)return Math.max(.5,life>0?life:5);const trip=Math.hypot(innerWidth,innerHeight)*.75/sp;return Math.max(.5,life>0?Math.min(life,trip):trip)}
+function spawnPart(cfg,startAt,S){
+  S.items=S.items||[];if(S.items.length>500)return;
+  const ids=(cfg.images||[]).filter(id=>url(id));if(!ids.length)return;
+  const R=Math.random,W=innerWidth,H=innerHeight,id=nextPhrase(ids,S),size=Math.max(2,pc(cfg,'size')*(1+(R()*2-1)*clamp(pc(cfg,'sizeVar'),0,.95)));
+  const sp=Math.max(0,pc(cfg,'speed')*(1+(R()*2-1)*clamp(pc(cfg,'speedVar'),0,.95))),th=(pc(cfg,'dir')+(R()*2-1)*clamp(pc(cfg,'spread'),0,180))*Math.PI/180;
+  const curve=pc(cfg,'curve')*(R()<.5?-1:1)*(0.5+R())*Math.PI/180,m=size+60;
+  let x0,y0;
+  if(cfg.origin==='anywhere'||sp<1){x0=R()*W;y0=R()*H}
+  else{// start just off the screen, on the side(s) the heading comes from, spread out along them
+    const vx=Math.cos(th),vy=Math.sin(th),wx=Math.abs(vx)*H,wy=Math.abs(vy)*W;
+    if(R()*(wx+wy)<wx){x0=vx>0?-m:W+m;y0=R()*H}else{y0=vy>0?-m:H+m;x0=R()*W}}
+  const life=pc(cfg,'life'),t=tnow(),done=startAt?partOnScreen(cfg)*1000*startAt*.9:0;
+  S.items.push({part:true,id,size,sp,th,curve,x0,y0,t0:t-done,vis:t+(startAt?R()*1800:0),fin:startAt?1500:600,
+    hold:life>0?Math.max(300,(startAt?R():0.8+R()*0.4)*life*1000):Infinity,op:clamp(pc(cfg,'opacity'),0,1)*(0.75+R()*.25),
+    sway:pc(cfg,'sway'),swf:Math.max(.01,pc(cfg,'swayRate'))*(0.7+R()*.6),swp:R()*6.28,spin:pc(cfg,'spin')*(R()<.5?-1:1)*(0.5+R()),rot0:(cfg.face?0:R()*360),
+    fl:clamp(pc(cfg,'flicker'),0,1),flf:1+R()*2.5,flp:R()*6.28,face:!!cfg.face,
+    shake:cfg.shake?clamp(num(cfg.shakeAmt,3),0,40):0,shPer:6/clamp(num(cfg.shakeRate,8),.5,60)*1000,shPh:R(),anywhere:cfg.origin==='anywhere'||sp<1});
+}
+function drawPart(x,it,t,dpr,W,H){
+  const s=(t-it.t0)/1000,el=t-it.vis;if(s>120)return false;
+  // heading turns at a steady rate (a curve); position is the exact arc, plus sway across the path
+  const th=it.th+it.curve*s;let px,py;
+  if(Math.abs(it.curve)<1e-4){px=it.x0+Math.cos(it.th)*it.sp*s;py=it.y0+Math.sin(it.th)*it.sp*s}
+  else{px=it.x0+it.sp/it.curve*(Math.sin(th)-Math.sin(it.th));py=it.y0-it.sp/it.curve*(Math.cos(th)-Math.cos(it.th))}
+  if(it.sway){const w=it.sway*Math.sin(s*it.swf*6.283+it.swp);px+=-Math.sin(th)*w;py+=Math.cos(th)*w}
+  const m=it.size+80;
+  if(!it.anywhere&&(px<-m||px>W+m||py<-m||py>H+m)){const vx=Math.cos(th),vy=Math.sin(th);if((px<-m&&vx<=0)||(px>W+m&&vx>=0)||(py<-m&&vy<=0)||(py>H+m&&vy>=0))return false;return true}
+  if(el<0)return true;
+  let a=it.op;
+  if(el<it.fin)a*=el/it.fin;else if(el>it.fin+it.hold){const k=(el-it.fin-it.hold)/1000;if(k>=1)return false;a*=1-k}
+  if(it.gone!=null){const k=(t-it.gone)/600;if(k>=1)return false;a*=1-k}
+  if(it.fl)a*=1-it.fl*(0.5+0.5*Math.sin(s*it.flf*6.283+it.flp));
+  const c=pSprite(it.id,it.size);if(!c||a<=.003)return true;
+  if(it.shake){const [dx,dy]=shakeAt(SHK,it.shake,it.shPer,it.shPh,t);px+=dx;py+=dy}
+  x.setTransform(dpr,0,0,dpr,0,0);x.globalAlpha=a;x.translate(px,py);
+  const rot=it.face?th:(it.rot0+it.spin*s)*Math.PI/180;if(rot)x.rotate(rot);
+  x.drawImage(c,-c.w/2,-c.h/2,c.w,c.h);return true}
 function runLayer(S,cfg,kind){
   S.el.classList.toggle('over',!!cfg?.over);
   const key=kind+JSON.stringify(cfg);if(key===S.key)return;S.key=key;
@@ -520,10 +590,10 @@ function runLayer(S,cfg,kind){
   const t=tnow();for(const it of S.items||[])if(it.gone==null)it.gone=t;
   clearTimeout(S.T);S.T=null;S.bag=[];S.cfg=cfg;
   if(!cfg)return;
-  const rate=clamp(num(cfg.rate,.6),.05,40),gap=1000/rate,spawn=kind==='still'?spawnStill:spawnFloat;
+  const rate=clamp(num(cfg.rate,.6),.05,40),gap=1000/rate,spawn=kind==='particle'?spawnPart:kind==='still'?spawnStill:spawnFloat;
   // a steady stream: the page opens with about as many phrases as the stream keeps on screen, then new ones
   // keep coming at slightly uneven gaps (never in clumps), going through the whole list before repeating
-  const seed=kind==='still'?Math.min(150,Math.round(rate*Math.max(1,num(cfg.life,4))*.6)):Math.min(150,Math.round(rate*floatOnScreen(cfg)));
+  const seed=kind==='particle'?Math.min(200,Math.round(rate*partOnScreen(cfg))):kind==='still'?Math.min(150,Math.round(rate*Math.max(1,num(cfg.life,4))*.6)):Math.min(150,Math.round(rate*floatOnScreen(cfg)));
   for(let k=0;k<seed;k++)spawn(cfg,Math.random(),S);
   tlRun(S);
   const tick=()=>{if(S.cfg!==cfg)return;if(!document.hidden){spawn(cfg,0,S);tlRun(S)}S.T=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
@@ -699,7 +769,7 @@ function take(kind,id){const k=kind+':'+id,v=pool.get(k);if(!v)return null;pool.
 function preload(i){
   if(!meta)return;const n=order().length;if(!n)return;
   const W={i:new Set(),a:new Set(),v:new Set()},add=(k,id)=>{if(id&&url(id))W[k].add(id)};
-  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);for(const x of p.fx?.sounds||[])add('a',x.id);for(const x of p.amb?.sounds||[])add('a',x.id);for(const x of p.fx?.rand?.on?p.fx.rand.ids||[]:[])add('a',x);
+  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);for(const x of p.fx?.sounds||[])add('a',x.id);for(const x of p.amb?.sounds||[])add('a',x.id);for(const t of meta.tlayers||[])if(t.kind==='particle')for(const im of p['tx_'+t.id]?.images||[])add('i',im);for(const x of p.fx?.rand?.on?p.fx.rand.ids||[]:[])add('a',x);
     for(const it of p.cut?.items||[]){if(it.type==='image')add('i',it.asset);if(it.type==='sfx')add('a',it.asset)}}
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++){const p=pageAt(j),m=p.music;
     if(m?.mode==='play'){add('a',m.song);add('a',m.second?.song)}
@@ -1334,6 +1404,46 @@ function volSlider(label,val,max,onSave,onLive){
 }
 function H(t){const h=document.createElement('h3');h.textContent=t;return h}
 let delArm=false;
+function partUI(P,p,K,b){
+  const f={mode:'keep',images:[],...P_DEF,...(p[K.key]||{})};
+  const setF=(patch,re)=>{Object.assign(f,patch);savePage(p.id,{[K.key]:{...f}});applyText(cur);if(re)renderPanel()};
+  const note=t=>Object.assign(document.createElement('div'),{className:'note',textContent:t});
+  const ms=document.createElement('select');ms.innerHTML=[['keep','Keep previous page\'s'],['on','On, with these settings'],['off','Off']].map(([v,l])=>`<option value="${v}"${f.mode===v?' selected':''}>${l}</option>`).join('');
+  ms.onchange=()=>setF({mode:ms.value},true);P.append(ms);
+  {const srcs=order().map((id,j)=>[j,pages[id]]).filter(([j,q])=>j!==cur&&q[K.key]?.mode==='on');
+   if(srcs.length){const cs=document.createElement('select');cs.innerHTML=`<option value="">Copy ${esc(K.name)} from page…</option>`+srcs.map(([j])=>`<option value="${j}">Page ${j+1}</option>`).join('');
+     cs.onchange=()=>{const q=pageAt(+cs.value);if(!q)return;savePage(p.id,{[K.key]:JSON.parse(JSON.stringify({...q[K.key],mode:'on'}))});applyText(cur);renderPanel();toast(`✓ Copied from page ${+cs.value+1}. Edit it here freely.`,3000,'ok')};
+     cs.style.marginTop='6px';P.append(cs)}}
+  if(f.mode!=='on'){if(f.mode==='keep'){const e=effective(cur,K.key,v=>v&&(v.mode==='on'||v.mode==='off'));P.append(note(e?.v.mode==='on'?`Following page ${e.j+1}.`:'Not showing.'))}return}
+  // images
+  P.append(note('Images (one is picked at random for each particle; transparent PNGs work best):'));
+  const lib=libOf('image');
+  for(const a of lib){const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${f.images.includes(a.id)?' checked':''}> ${esc(a.name)}`;
+    c.querySelector('input').onchange=e=>setF({images:e.target.checked?[...f.images,a.id]:f.images.filter(z=>z!==a.id)});P.append(c)}
+  {const r=document.createElement('div');r.className='row';r.append(b('Upload image',async()=>{const id=await upload('image');if(id)setF({images:[...f.images,id]},true)}));P.append(r)}
+  // presets
+  const ps=document.createElement('select');ps.innerHTML='<option value="">Apply a preset…</option>'+Object.entries(P_PRESETS).map(([k,[l]])=>`<option value="${k}">${esc(l)}</option>`).join('');
+  ps.onchange=()=>{const pr=P_PRESETS[ps.value];if(!pr)return;setF({...pr[1]},true);toast(`✓ ${pr[0]}. Tweak anything below.`,2500,'ok')};ps.style.marginTop='8px';P.append(ps);
+  const rng=(label,k,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=pc(f,k);
+    l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
+    const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
+  const pct=v=>Math.round(v*100)+'%',dirName=v=>{const n=['right','down-right','down','down-left','left','up-left','up','up-right'];return v+'° ('+n[Math.round((((v%360)+360)%360)/45)%8]+')'};
+  const og=document.createElement('select');og.innerHTML=[['edges','Come in from off-screen'],['anywhere','Appear anywhere on screen']].map(([v,l])=>`<option value="${v}"${(f.origin||'edges')===v?' selected':''}>${l}</option>`).join('');
+  og.onchange=()=>setF({origin:og.value},true);og.style.marginTop='6px';P.append(og);
+  P.append(rng('Per second','rate',.1,40,.1,v=>(+v).toFixed(1)+'/s'),rng('Speed','speed',0,1500,5,v=>v+' px/s'),rng('Speed variety','speedVar',0,.95,.05,pct),
+    rng('Direction','dir',-180,180,5,dirName),rng('Direction spread','spread',0,180,1,v=>'± '+v+'°'),
+    rng('Curve (turning)','curve',0,120,1,v=>v+'°/s'),rng('Sway (side to side)','sway',0,150,1,v=>v+' px'),rng('Sway speed','swayRate',.05,2,.05,v=>(+v).toFixed(2)+'/s'),
+    rng('Spin','spin',0,720,5,v=>v+'°/s'),rng('Size','size',2,300,1,v=>v+' px'),rng('Size variety','sizeVar',0,.95,.05,pct),
+    rng('Opacity','opacity',0,1,.05,pct),rng('Flicker / twinkle','flicker',0,1,.05,pct));
+  {const lf=document.createElement('label');lf.className='vol';const lv=clamp(pc(f,'life'),0,60),txt=v=>v>0?v+'s':'Until off-screen';
+   lf.innerHTML=`<span class="note">Lifetime</span><input type="range" min="0" max="60" step="0.5" value="${lv}"><b>${txt(lv)}</b>`;
+   const ri=lf.querySelector('input'),ro=lf.querySelector('b');ri.oninput=()=>ro.textContent=txt(+ri.value);ri.onchange=()=>setF({life:+ri.value});P.append(lf)}
+  const chk=(k,label,re)=>{const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${f[k]?' checked':''}> ${label}`;c.querySelector('input').onchange=e=>setF({[k]:e.target.checked},re);P.append(c)};
+  chk('face','Point along the direction of travel (for rain, streaks)');
+  chk('over','Show over the page (on top of the text)');
+  chk('shake','Shaky (each one shakes around)',true);
+  if(f.shake)P.append(rng('Shake speed','shakeRate',1,40,1,v=>v+'/s'),rng('Shake strength','shakeAmt',.5,20,.5,v=>v+' px'));
+}
 function renderPanel(){
   const P=$('#panel');if(!writing||!meta)return;
   const keep=P.scrollTop;P.innerHTML='';
@@ -1408,10 +1518,11 @@ function renderPanel(){
     if(K.def){const t=K.def,r=document.createElement('div');r.className='row';
       const nm=document.createElement('input');nm.className='inp';nm.value=t.name||'';nm.placeholder='Category name';nm.style.flex='1';
       nm.onchange=()=>{meta.tlayers=meta.tlayers.map(x=>x.id===t.id?{...x,name:nm.value.trim()||x.name}:x);saveMeta();renderPanel()};
-      const ks=document.createElement('select');ks.innerHTML=[['float','Floating'],['still','Still']].map(([v,l])=>`<option value="${v}"${(t.kind||'float')===v?' selected':''}>${l}</option>`).join('');
+      const ks=document.createElement('select');ks.innerHTML=[['float','Floating text'],['still','Still text'],['particle','Floating images']].map(([v,l])=>`<option value="${v}"${(t.kind||'float')===v?' selected':''}>${l}</option>`).join('');
       ks.onchange=()=>{meta.tlayers=meta.tlayers.map(x=>x.id===t.id?{...x,kind:ks.value}:x);saveMeta();applyText(cur);renderPanel()};
       r.append(nm,ks,b('Delete',()=>{meta.tlayers=meta.tlayers.filter(x=>x.id!==t.id);for(const id of order())if(pages[id]?.[K.key]){const q={...pages[id]};delete q[K.key];pages[id]=q}savePage(p.id,{});saveMeta();applyText(cur);renderPanel();toast(`Deleted “${t.name}” from every page. Ctrl+Z brings it back.`,3000)}));
       P.append(r)}
+    if(K.def?.kind==='particle'){partUI(P,p,K,b);continue}
     if(K.still&&!K.def)P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Phrases pop up at random spots, stay still, then fade away. Works alongside floating text.'}));
     const fs=document.createElement('select');fs.innerHTML=[['keep','Keep previous page\'s'],['on','On, with this list'],['off','Off']].map(([v,l])=>`<option value="${v}"${f.mode===v?' selected':''}>${l}</option>`).join('');
     const setF=patch=>{Object.assign(f,patch);savePage(p.id,{[K.key]:{...f}});K.apply(cur);};
@@ -1449,6 +1560,9 @@ function renderPanel(){
     {const r=document.createElement('div');r.className='row';r.append(b('+ Add another text category',()=>{const id=uid(),n=(meta.tlayers||[]).length;
        meta.tlayers=[...(meta.tlayers||[]),{id,name:`Text category ${n+3}`,kind:'float'}];saveMeta();
        savePage(p.id,{['tx_'+id]:{mode:'on',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff'}});renderPanel();toast('Added. Give it phrases and settings; it carries on to later pages until a page turns it off.',3500,'ok')}));
+     r.append(b('+ Add floating images',()=>{const id=uid();
+       meta.tlayers=[...(meta.tlayers||[]),{id,name:'Floating images',kind:'particle'}];saveMeta();
+       savePage(p.id,{['tx_'+id]:{mode:'on',images:[],...P_PRESETS.snow[1]}});renderPanel();toast('Added. Pick a preset and add your image(s) (transparent PNGs work best).',3500,'ok')}));
      P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Extra categories have their own phrases and settings (for example one voice shaky and red, another still and blue).'}),r)}
     // sound effects (this page only)
     {const fx={sounds:[],...(p.fx||{})},rnd={on:false,ids:[],vol:1,min:4,max:12,...(fx.rand||{})};
