@@ -149,7 +149,11 @@
    "bgFade": false,
    "tx_dmrr9bzd8ojf": {
     "mode": "on",
-    "phrases": [],
+    "phrases": [
+     "No...",
+     "Please...",
+     "Stop..."
+    ],
     "rate": 0.6,
     "speed": 70,
     "size": 24,
