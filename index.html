@@ -119,6 +119,7 @@ textarea.inp{min-height:80px;resize:vertical}
 .vol{display:grid;grid-template-columns:auto 1fr minmax(44px,auto);gap:8px;align-items:center;margin:6px 0}
 .vol .note{margin:0}.vol b{font-weight:500;font-size:12.5px;text-align:right;white-space:nowrap}
 .vol input{width:100%;accent-color:var(--acc)}
+.vol.vnum{grid-template-columns:auto 1fr auto}.vol .nb{display:flex;align-items:center;gap:4px}.vol .nb input{width:68px;padding:3px 5px;font-size:12.5px}.vol .nb i{font-style:normal;font-size:12px;opacity:.7;white-space:nowrap}
 .chk{display:flex;gap:6px;align-items:center;flex:0 0 auto !important}
 .chk input{flex:none}
 .note{opacity:.6;font-size:12.5px;margin:4px 0}
@@ -532,7 +533,7 @@ function pSprite(id,size){
   let c=pSprites.get(key);if(c)return c;
   const r=im.naturalWidth/Math.max(1,im.naturalHeight),w=r>=1?sz:sz*r,h=r>=1?sz/r:sz;
   c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*dpr));c.height=Math.max(1,Math.round(h*dpr));
-  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);c.w=w;c.h=h;
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);c.w=w;c.h=h;c.sz=sz;
   if(pSprites.size>600)pSprites.clear();pSprites.set(key,c);return c}
 /* built-in particles: drawn shapes, no images needed. Each shape/colour/size/softness/glow is drawn once and reused. */
 const P_LOOKS=[['glow','Glowing dot'],['dot','Soft dot'],['flake','Snowflake'],['spark','Sparkle (4-point star)'],['streak','Streak (rain, shooting stars)'],['petal','Petal'],['square','Confetti piece'],['ring','Bubble']];
@@ -547,7 +548,7 @@ function shapeSprite(look,color,soft,glow,size){
   const dpr=Math.min(2,devicePixelRatio||1),sz=Math.max(2,Math.round(size/2)*2),key=[look,color,soft,glow,sz,dpr].join('|');
   let c=pSprites.get(key);if(c)return c;
   const pad=Math.ceil(sz*glow*.9)+2,W=look==='streak'?sz+pad*2:sz+pad*2,H=look==='streak'?Math.max(4,sz*.12)+pad*2:sz+pad*2;
-  c=document.createElement('canvas');c.width=Math.ceil(W*dpr);c.height=Math.ceil(H*dpr);c.w=W;c.h=H;
+  c=document.createElement('canvas');c.width=Math.ceil(W*dpr);c.height=Math.ceil(H*dpr);c.w=W;c.h=H;c.sz=sz;
   const x=c.getContext('2d');x.scale(dpr,dpr);x.translate(W/2,H/2);const r=sz/2;
   const rgba=a=>{const n=parseInt(color.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
   if(glow>0&&look!=='glow'){x.shadowColor=rgba(.9);x.shadowBlur=sz*glow*.7}
@@ -588,7 +589,7 @@ const pc=(cfg,k)=>num(cfg[k],P_DEF[k]);
 function partOnScreen(cfg){const sp=Math.max(0,pc(cfg,'speed')),life=pc(cfg,'life');
   if(cfg.origin==='anywhere'||sp<1)return Math.max(.5,life>0?life:5);const trip=Math.hypot(innerWidth,innerHeight)*.75/sp;return Math.max(.5,life>0?Math.min(life,trip):trip)}
 function spawnPart(cfg,startAt,S){
-  S.items=S.items||[];if(S.items.length>500)return;
+  S.items=S.items||[];if(S.items.length>1500)return;
   const look=pLook(cfg),ids=look==='images'?(cfg.images||[]).filter(id=>url(id)):[];if(look==='images'&&!ids.length)return;
   const R=Math.random,W=innerWidth,H=innerHeight,id=look==='images'?nextPhrase(ids,S):null,hv=clamp(pc(cfg,'hueVar'),0,180),
     color=hv?hexHue(cfg.pcolor||'#ffffff',Math.round((R()*2-1)*hv/10)*10):(cfg.pcolor||'#ffffff'),size=Math.max(2,pc(cfg,'size')*(1+(R()*2-1)*clamp(pc(cfg,'sizeVar'),0,.95)));
@@ -624,7 +625,7 @@ function drawPart(x,it,t,dpr,W,H){
   if(it.shake){const [dx,dy]=shakeAt(SHK,it.shake,it.shPer,it.shPh,t);px+=dx;py+=dy}
   x.setTransform(dpr,0,0,dpr,0,0);x.globalAlpha=a;x.translate(px,py);
   const rot=it.face?th:(it.rot0+it.spin*s)*Math.PI/180;if(rot)x.rotate(rot);
-  x.drawImage(c,-c.w/2,-c.h/2,c.w,c.h);return true}
+  const k=it.size/c.sz,w=c.w*k,h=c.h*k;x.drawImage(c,-w/2,-h/2,w,h);return true}
 function runLayer(S,cfg,kind){
   if(cfg)S.over=!!cfg.over;
   const key=kind+JSON.stringify(cfg);if(key===S.key)return;S.key=key;
@@ -632,13 +633,15 @@ function runLayer(S,cfg,kind){
   const t=tnow();for(const it of S.items||[])if(it.gone==null)it.gone=t;
   clearTimeout(S.T);S.T=null;S.bag=[];S.cfg=cfg;
   if(!cfg)return;
-  const rate=clamp(num(cfg.rate,.6),.05,40),gap=1000/rate,spawn=kind==='particle'?spawnPart:kind==='still'?spawnStill:spawnFloat;
+  const rate=clamp(num(cfg.rate,.6),.05,kind==='particle'?200:40),gap=1000/rate,spawn=kind==='particle'?spawnPart:kind==='still'?spawnStill:spawnFloat;
   // a steady stream: the page opens with about as many phrases as the stream keeps on screen, then new ones
   // keep coming at slightly uneven gaps (never in clumps), going through the whole list before repeating
-  const seed=kind==='particle'?Math.min(200,Math.round(rate*partOnScreen(cfg))):kind==='still'?Math.min(150,Math.round(rate*Math.max(1,num(cfg.life,4))*.6)):Math.min(150,Math.round(rate*floatOnScreen(cfg)));
+  const seed=kind==='particle'?Math.min(800,Math.round(rate*partOnScreen(cfg))):kind==='still'?Math.min(150,Math.round(rate*Math.max(1,num(cfg.life,4))*.6)):Math.min(150,Math.round(rate*floatOnScreen(cfg)));
   for(let k=0;k<seed;k++)spawn(cfg,Math.random(),S);
   tlRun(S);
-  const tick=()=>{if(S.cfg!==cfg)return;if(!document.hidden){spawn(cfg,0,S);tlRun(S)}S.T=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
+  // fast streams spawn a few at a time instead of running a timer hundreds of times a second
+  const per=Math.max(1,Math.round(25/gap));
+  const tick=()=>{if(S.cfg!==cfg)return;if(!document.hidden){for(let k=0;k<per;k++)spawn(cfg,0,S);tlRun(S)}S.T=setTimeout(tick,gap*per*(0.6+Math.random()*0.8))};
   S.T=setTimeout(tick,gap*Math.random());
 }
 /* ---------- page sound effects ----------
@@ -1457,9 +1460,15 @@ function partUI(P,p,K,b){
      cs.onchange=()=>{const q=pageAt(+cs.value);if(!q)return;savePage(p.id,{[K.key]:JSON.parse(JSON.stringify({...q[K.key],mode:'on'}))});applyText(cur);renderPanel();toast(`✓ Copied from page ${+cs.value+1}. Edit it here freely.`,3000,'ok')};
      cs.style.marginTop='6px';P.append(cs)}}
   if(f.mode!=='on'){if(f.mode==='keep'){const e=effective(cur,K.key,v=>v&&(v.mode==='on'||v.mode==='off'));P.append(note(e?.v.mode==='on'?`Following page ${e.j+1}.`:'Not showing.'))}return}
-  const rng=(label,k,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=pc(f,k);
-    l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
-    const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
+  // slider plus a box to type an exact number; 'curved' sliders give the small end more room (fine control of small sizes)
+  const rng=(label,k,min,max,step,fmt,curved)=>{const l=document.createElement('label');l.className='vol vnum';const v=pc(f,k);
+    const toS=v=>curved?Math.round(Math.sqrt(clamp((v-min)/(max-min),0,1))*1000):v,fromS=u=>curved?min+Math.pow(u/1000,2)*(max-min):u;
+    const rd=v=>{const q=Math.round(v/step)*step;return +q.toFixed(4)},M=String(fmt(1)).endsWith('%')?100:1,unit=v=>String(fmt(v)).replace(/^[±\s]*-?[\d.]+\s*/,'').trim()||(M>1?'%':'');
+    const show=v=>+(v*M).toFixed(2);
+    l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${curved?0:min}" max="${curved?1000:max}" step="${curved?1:step}" value="${toS(v)}"><span class="nb"><input class="inp" type="number" min="${min*M}" max="${max*M}" step="${step*M}" value="${show(v)}"><i>${esc(unit(v))}</i></span>`;
+    const r=l.querySelector('input[type=range]'),n=l.querySelector('input[type=number]'),u=l.querySelector('i');
+    r.oninput=()=>{const v=rd(fromS(+r.value));n.value=show(v);u.textContent=unit(v)};r.onchange=()=>setF({[k]:rd(fromS(+r.value))});
+    n.onchange=()=>{const v=clamp((+n.value||0)/M,min,max);n.value=show(v);r.value=toS(v);u.textContent=unit(v);setF({[k]:v})};return l};
   const lk=document.createElement('select');lk.innerHTML=[...P_LOOKS,['images','My images…']].map(([v,l])=>`<option value="${v}"${pLook(f)===v?' selected':''}>${esc(l)}</option>`).join('');
   lk.onchange=()=>setF({look:lk.value},true);lk.style.marginTop='6px';P.append(note('Look'),lk);
   if(pLook(f)!=='images'){
@@ -1478,10 +1487,10 @@ function partUI(P,p,K,b){
   const pct=v=>Math.round(v*100)+'%',dirName=v=>{const n=['right','down-right','down','down-left','left','up-left','up','up-right'];return v+'° ('+n[Math.round((((v%360)+360)%360)/45)%8]+')'};
   const og=document.createElement('select');og.innerHTML=[['edges','Come in from off-screen'],['anywhere','Appear anywhere on screen']].map(([v,l])=>`<option value="${v}"${(f.origin||'edges')===v?' selected':''}>${l}</option>`).join('');
   og.onchange=()=>setF({origin:og.value},true);og.style.marginTop='6px';P.append(og);
-  P.append(rng('Per second','rate',.1,40,.1,v=>(+v).toFixed(1)+'/s'),rng('Speed','speed',0,1500,5,v=>v+' px/s'),rng('Speed variety','speedVar',0,.95,.05,pct),
+  P.append(rng('Per second','rate',.1,200,.1,v=>v+'/s',true),rng('Speed','speed',0,1500,1,v=>v+' px/s',true),rng('Speed variety','speedVar',0,.95,.05,pct),
     rng('Direction','dir',-180,180,5,dirName),rng('Direction spread','spread',0,180,1,v=>'± '+v+'°'),
     rng('Curve (turning)','curve',0,120,1,v=>v+'°/s'),rng('Sway (side to side)','sway',0,150,1,v=>v+' px'),rng('Sway speed','swayRate',.05,2,.05,v=>(+v).toFixed(2)+'/s'),
-    rng('Spin','spin',0,720,5,v=>v+'°/s'),rng('Size','size',2,300,1,v=>v+' px'),rng('Size variety','sizeVar',0,.95,.05,pct),
+    rng('Spin','spin',0,720,5,v=>v+'°/s'),rng('Size','size',.5,300,.1,v=>v+' px',true),rng('Size variety','sizeVar',0,.95,.05,pct),
     rng('Opacity','opacity',0,1,.05,pct),rng('Flicker / twinkle','flicker',0,1,.05,pct));
   {const lf=document.createElement('label');lf.className='vol';const lv=clamp(pc(f,'life'),0,60),txt=v=>v>0?v+'s':'Until off-screen';
    lf.innerHTML=`<span class="note">Lifetime</span><input type="range" min="0" max="60" step="0.5" value="${lv}"><b>${txt(lv)}</b>`;
