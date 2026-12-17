@@ -76,7 +76,7 @@
     "images": [],
     "rate": 35.9,
     "speed": 325,
-    "speedVar": 0.35,
+    "speedVar": 0.95,
     "dir": 120,
     "spread": 0,
     "sway": 82,
