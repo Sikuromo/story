@@ -23,9 +23,9 @@ button{cursor:pointer}
 /* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
 #bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);transition:opacity 1.5s ease;will-change:opacity;pointer-events:none}
 .bgl.on{opacity:1}
-#float,#still{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
-body.floatover #float,body.stillover #still{z-index:4}
-body.cutting #float,body.cutting #still{z-index:45}
+.flay{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.flay.over{z-index:4}
+body.cutting .flay{z-index:45}
 .fl{position:absolute;left:0;top:0;white-space:nowrap;text-shadow:0 2px 10px #000a;font-family:serif;will-change:transform}
 #stage{position:fixed;inset:0;z-index:3;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(40px,1fr) var(--pws,920px) minmax(40px,1fr);transition:opacity .9s}
 /* The page is one fixed shape (920 x 1000), laid out once and scaled evenly to fit the screen, like a real book page. */
@@ -164,7 +164,7 @@ textarea.inp{min-height:80px;resize:vertical}
 </head>
 <body>
 <div id="bg"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div><div id="bgdim"></div></div>
-<div id="float"></div><div id="still"></div>
+<div id="float" class="flay"></div><div id="still" class="flay"></div>
 <main id="stage">
   <button class="side" id="prev" aria-label="Previous page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M9 0v12L0 6z" fill="currentColor"/></svg></span></button>
   <div id="pw"><section id="page">
@@ -408,9 +408,36 @@ async function bgReveal(id,quick,link){
 }
 
 /* ---------- floating phrases ---------- */
-let floatCfg=null,floatT=null;
-/* still text: phrases pop up at random spots (kept clear of each other where possible), stay put, then fade */
-let stillCfg=null,stillT=null,stillBag=[],stillHidAt=0;
+/* Text layers: the built-in floating text ('float') and still text ('still'), plus any extra categories the
+   writer adds (meta.tlayers = [{id,name,kind:'float'|'still'}], stored per page as page['tx_'+id]).
+   Each layer has its own settings, its own screen layer, and carries forward to later pages on its own. */
+const TL={};
+function tlayer(field){if(TL[field])return TL[field];let el=field==='float'?$('#float'):field==='still'?$('#still'):null;
+  if(!el){el=document.createElement('div');el.className='flay';document.querySelectorAll('.flay')[document.querySelectorAll('.flay').length-1].after(el)}
+  return TL[field]={field,el,key:'null',T:null,bag:[]}}
+function textFields(){return [['float','float'],['still','still'],...(meta?.tlayers||[]).map(x=>['tx_'+x.id,x.kind==='still'?'still':'float'])]}
+function applyText(i){
+  const live=new Set();
+  for(const [field,kind] of textFields()){live.add(field);
+    const e=effective(i,field,f=>f&&(f.mode==='on'||f.mode==='off'));
+    runLayer(tlayer(field),e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null,kind)}
+  for(const k in TL)if(!live.has(k))runLayer(TL[k],null,'float');
+}
+function runLayer(S,cfg,kind){
+  S.el.classList.toggle('over',!!cfg?.over);
+  const key=kind+JSON.stringify(cfg);if(key===S.key)return;S.key=key;
+  // the text changed: phrases from before fade away quickly instead of finishing their trip
+  for(const el of S.el.querySelectorAll('.fl'))if(!el.dataset.gone){el.dataset.gone=1;el.getAnimations().forEach(a=>{if(kind==='still'||el.classList.contains('st'))a.cancel()});el.animate([{opacity:getComputedStyle(el).opacity},{opacity:0}],{duration:600,fill:'forwards'}).onfinish=()=>el.remove()}
+  clearTimeout(S.T);S.T=null;S.bag=[];S.cfg=cfg;
+  if(!cfg)return;
+  const rate=clamp(num(cfg.rate,.6),.05,40),gap=1000/rate,spawn=kind==='still'?spawnStill:spawnFloat;
+  // a steady stream: the page opens with about as many phrases as the stream keeps on screen, then new ones
+  // keep coming at slightly uneven gaps (never in clumps), going through the whole list before repeating
+  const seed=kind==='still'?Math.min(150,Math.round(rate*Math.max(1,num(cfg.life,4))*.6)):Math.min(150,Math.round(rate*floatOnScreen(cfg)));
+  for(let k=0;k<seed;k++)spawn(cfg,Math.random(),S);
+  const tick=()=>{if(S.cfg!==cfg)return;if(!document.hidden)spawn(cfg,0,S);S.T=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
+  S.T=setTimeout(tick,gap*Math.random());
+}
 // fills a floating/still phrase: optional whole-phrase shake, and per-letter spans for letter-by-letter typing and shaky letters
 function fillPhrase(el,ph,cfg,age){
   let box=el;
@@ -424,23 +451,10 @@ function fillPhrase(el,ph,cfg,age){
       sp.style.animation=an.join(',');box.append(sp)})}
   else box.textContent=ph;
 }
-function applyStill(i){
-  const e=effective(i,'still',f=>f&&(f.mode==='on'||f.mode==='off'));
-  const cfg=e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null;
-  document.body.classList.toggle('stillover',!!cfg?.over);
-  if(JSON.stringify(cfg)===JSON.stringify(stillCfg))return;
-  for(const el of document.querySelectorAll('#still .st'))if(!el.dataset.gone){el.dataset.gone=1;el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:getComputedStyle(el).opacity},{opacity:0}],{duration:600,fill:'forwards'}).onfinish=()=>el.remove()}
-  stillCfg=cfg;clearTimeout(stillT);stillT=null;stillBag=[];
-  if(!cfg)return;
-  const rate=clamp(num(cfg.rate,.6),.05,40),gap=1000/rate,life=Math.max(1,num(cfg.life,4));
-  for(let k=0,n=Math.min(150,Math.round(rate*life*.6));k<n;k++)spawnStill(cfg,Math.random());
-  const tick=()=>{if(stillCfg!==cfg)return;if(!document.hidden)spawnStill(cfg,0);stillT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
-  stillT=setTimeout(tick,gap*Math.random());
-}
-function spawnStill(cfg,startAt){
-  const L=$('#still');if(L.childElementCount>300)return;
-  if(!stillBag.length){stillBag=cfg.phrases.map((_,k)=>k);for(let k=stillBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[stillBag[k],stillBag[j]]=[stillBag[j],stillBag[k]]}}
-  const ph=cfg.phrases[stillBag.pop()];
+/* still text: phrases pop up at random spots (kept clear of each other where possible), stay put, then fade */
+function spawnStill(cfg,startAt,S){
+  const L=S.el;if(L.childElementCount>300)return;
+  const ph=nextPhrase(cfg.phrases,S);
   const el=document.createElement('div');el.className='fl st';
   const life0=Math.max(1,num(cfg.life,4)),age=startAt?Math.random()*life0:0;
   fillPhrase(el,ph,cfg,age);
@@ -528,37 +542,20 @@ function applyFx(i,turned){
   const osKey=pageAt(i)?.id+JSON.stringify(c.shots);
   if(turned||osKey!==FX.osKey){FX.osKey=osKey;fxStop(FX.os,.3);for(const x of c.shots)fxLater(FX.os,num(x.delay,0),()=>fxPlay(FX.os,x.id,num(x.vol,1),false,null,x.pv))}
 }
-function applyFloat(i){
-  const e=effective(i,'float',f=>f&&(f.mode==='on'||f.mode==='off'));
-  const cfg=e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null;
-  document.body.classList.toggle('floatover',!!cfg?.over);
-  if(JSON.stringify(cfg)===JSON.stringify(floatCfg))return;
-  // the floating text changed: phrases from before fade away quickly instead of finishing their trip
-  for(const el of document.querySelectorAll('#float .fl'))if(!el.dataset.gone){el.dataset.gone=1;el.animate([{opacity:getComputedStyle(el).opacity},{opacity:0}],{duration:600,fill:'forwards'}).onfinish=()=>el.remove()}
-  floatCfg=cfg;clearTimeout(floatT);floatT=null;floatBag=[];
-  if(!cfg)return;
-  // a steady stream: phrases start already mid-way across the screen, then new ones keep coming at
-  // slightly uneven gaps (never in clumps), going through the whole list before repeating
-  const gap=1000/clamp(num(cfg.rate,.6),.05,40);
-  const seed=Math.min(150,Math.round(clamp(num(cfg.rate,.6),.05,40)*floatOnScreen(cfg)));
-  for(let k=0;k<seed;k++)spawnFloat(cfg,Math.random());
-  const tick=()=>{if(floatCfg!==cfg)return;if(!document.hidden)spawnFloat(cfg,0);floatT=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
-  floatT=setTimeout(tick,gap*Math.random());
-}
-let floatBag=[],edgeBag=[];
+let edgeBag=[];
 // about how long one phrase stays visible (its trip across the screen, or its lifetime if shorter),
 // so a page opens with as many phrases as the stream itself keeps on screen: no burst that thins out
 function floatOnScreen(cfg){const trip=(innerWidth+innerHeight)/2/clamp(num(cfg.speed,70),5,800)*(cfg.typed?.45:1),life=num(cfg.life,0);return Math.max(.5,life>0?Math.min(life,trip):trip)}
 // tabbing out freezes floating and still text exactly where it is (the browser stops drawing a hidden tab),
 // and tabbing back picks it up from there, so nothing jumps, vanishes or fades back in
 document.addEventListener('visibilitychange',()=>{
-  for(const id of ['#float','#still'])for(const a of $(id).getAnimations({subtree:true}))try{document.hidden?a.pause():a.play()}catch(e){}});
+  for(const L of document.querySelectorAll('.flay'))for(const a of L.getAnimations({subtree:true}))try{document.hidden?a.pause():a.play()}catch(e){}});
 // edges come round in turn (shuffled), so phrases arrive evenly from every side
 function nextEdge(){if(!edgeBag.length){edgeBag=[0,1,2,3,0,1];for(let k=edgeBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[edgeBag[k],edgeBag[j]]=[edgeBag[j],edgeBag[k]]}}return edgeBag.pop()}
-function nextPhrase(list){if(!floatBag.length){floatBag=list.map((_,k)=>k);for(let k=floatBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[floatBag[k],floatBag[j]]=[floatBag[j],floatBag[k]]}}return list[floatBag.pop()]}
-function spawnFloat(cfg,startAt){
-  const L=$('#float');if(L.childElementCount>400)return;
-  const ph=nextPhrase(cfg.phrases);
+function nextPhrase(list,S){const B=S.bag;if(!B.length){B.push(...list.map((_,k)=>k));for(let k=B.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[B[k],B[j]]=[B[j],B[k]]}}return list[B.pop()]}
+function spawnFloat(cfg,startAt,S){
+  const L=S.el;if(L.childElementCount>400)return;
+  const ph=nextPhrase(cfg.phrases,S);
   const el=document.createElement('div');el.className='fl';
   // letter by letter: each character fades in on its turn (phrases already mid-way across the screen arrive fully typed)
   const age=startAt?Math.random()*floatOnScreen(cfg):0;
@@ -764,7 +761,7 @@ async function turn(i,dir){
     setTimeout(()=>preload(i),0);
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
     if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol)}
-    applyMusic(i,true);applyAmb(i);applyFloat(i);applyStill(i);applyFx(i,true);applyBright(i);
+    applyMusic(i,true);applyAmb(i);applyText(i);applyFx(i,true);applyBright(i);
     const play=!writing&&p.cut?.items?.length&&!seen.has(p.id);
     const bg=effBg(i),quickBg=writing||!dir&&!started;
     const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&!play&&cardDue(p)?bgPrep(bg):null;
@@ -828,7 +825,7 @@ async function begin(i){
   busy=true;   // page turns wait until the opening reveal is done, so it can't show a page over the one you moved to
   try{
     try{await Promise.race([document.fonts.ready,sleep(1500)])}catch(e){}
-    applyMusic(i,true);applyAmb(i);applyFloat(i);applyStill(i);applyFx(i,true);applyBright(i);
+    applyMusic(i,true);applyAmb(i);applyText(i);applyFx(i,true);applyBright(i);
     const bg=effBg(i),play=p.cut?.items?.length&&!seen.has(p.id)&&!writing;
     // starting or resuming always re-introduces where you are: the current section/chapter card, then the image reveal
     const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
@@ -1167,7 +1164,7 @@ function histApply(st,back){
     let i=order().indexOf(pid);
     if(i<0){const ch=Object.keys(pg).map(id=>order().indexOf(id)).filter(x=>x>=0);i=ch.length?Math.min(...ch):cur}
     cur=clamp(i,0,Math.max(0,order().length-1));try{localStorage.setItem('story-last',String(cur))}catch(e){}
-    ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyAmb(cur);applyFloat(cur);applyStill(cur);applyFx(cur,false);
+    ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyAmb(cur);applyText(cur);applyFx(cur,false);
     if(writing){renderPanel();if(caret!=null){ed.focus();const c=Math.min(caret,ed.value.length);ed.setSelectionRange(c,c)}}
   }finally{hBusy=false}
   hBase=hSnap();
@@ -1388,9 +1385,19 @@ function renderPanel(){
       } else P.append(b('+ Add secondary song',()=>setM({second:{song:null,loop:true}})));
     }
     // floating text, and still text (same settings, but phrases appear in place and fade instead of drifting)
-    for(const K of [{key:'float',title:'FLOATING TEXT',name:'floating text',apply:applyFloat},{key:'still',title:'STILL TEXT',name:'still text',apply:applyStill,still:true}]){
+    for(const K of [{key:'float',title:'FLOATING TEXT',name:'floating text'},{key:'still',title:'STILL TEXT',name:'still text',still:true},
+                    ...(meta.tlayers||[]).map(t=>({key:'tx_'+t.id,title:(t.name||'Text category').toUpperCase(),name:t.name||'this category',still:t.kind==='still',def:t}))]){
+    K.apply=applyText;
     const f={mode:'keep',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff',...(p[K.key]||{})};
-    P.append(H(K.title));if(K.still)P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Phrases pop up at random spots, stay still, then fade away. Works alongside floating text.'}));
+    P.append(H(K.title));
+    if(K.def){const t=K.def,r=document.createElement('div');r.className='row';
+      const nm=document.createElement('input');nm.className='inp';nm.value=t.name||'';nm.placeholder='Category name';nm.style.flex='1';
+      nm.onchange=()=>{meta.tlayers=meta.tlayers.map(x=>x.id===t.id?{...x,name:nm.value.trim()||x.name}:x);saveMeta();renderPanel()};
+      const ks=document.createElement('select');ks.innerHTML=[['float','Floating'],['still','Still']].map(([v,l])=>`<option value="${v}"${(t.kind||'float')===v?' selected':''}>${l}</option>`).join('');
+      ks.onchange=()=>{meta.tlayers=meta.tlayers.map(x=>x.id===t.id?{...x,kind:ks.value}:x);saveMeta();applyText(cur);renderPanel()};
+      r.append(nm,ks,b('Delete',()=>{meta.tlayers=meta.tlayers.filter(x=>x.id!==t.id);for(const id of order())if(pages[id]?.[K.key]){const q={...pages[id]};delete q[K.key];pages[id]=q}savePage(p.id,{});saveMeta();applyText(cur);renderPanel();toast(`Deleted “${t.name}” from every page. Ctrl+Z brings it back.`,3000)}));
+      P.append(r)}
+    if(K.still&&!K.def)P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Phrases pop up at random spots, stay still, then fade away. Works alongside floating text.'}));
     const fs=document.createElement('select');fs.innerHTML=[['keep','Keep previous page\'s'],['on','On, with this list'],['off','Off']].map(([v,l])=>`<option value="${v}"${f.mode===v?' selected':''}>${l}</option>`).join('');
     const setF=patch=>{Object.assign(f,patch);savePage(p.id,{[K.key]:{...f}});K.apply(cur);};
     fs.onchange=()=>{setF({mode:fs.value});renderPanel()};P.append(fs);
@@ -1424,6 +1431,10 @@ function renderPanel(){
       const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> ${K.still?'Tilted (each phrase at a random slant)':'Angled paths (drift in diagonally from the corners, tilted to match)'}`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
     }
     }
+    {const r=document.createElement('div');r.className='row';r.append(b('+ Add another text category',()=>{const id=uid(),n=(meta.tlayers||[]).length;
+       meta.tlayers=[...(meta.tlayers||[]),{id,name:`Text category ${n+3}`,kind:'float'}];saveMeta();
+       savePage(p.id,{['tx_'+id]:{mode:'on',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff'}});renderPanel();toast('Added. Give it phrases and settings; it carries on to later pages until a page turns it off.',3500,'ok')}));
+     P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Extra categories have their own phrases and settings (for example one voice shaky and red, another still and blue).'}),r)}
     // sound effects (this page only)
     {const fx={sounds:[],...(p.fx||{})},rnd={on:false,ids:[],vol:1,min:4,max:12,...(fx.rand||{})};
      const setX=(patch,re)=>{savePage(p.id,{fx:{...fx,...patch}});applyFx(cur,false);if(re)renderPanel()};
