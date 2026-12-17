@@ -84,7 +84,7 @@
     "curve": 0,
     "spin": 20,
     "size": 15,
-    "sizeVar": 0.6,
+    "sizeVar": 0.25,
     "opacity": 0.85,
     "flicker": 0,
     "life": 0,
