@@ -21,6 +21,11 @@
     "id": "assets/n0dwk6zh3aax-page-flip.mp3",
     "name": "page flip",
     "kind": "audio"
+   },
+   {
+    "id": "assets/qxy51jcq0k7k-female-giggle.mp3",
+    "name": "female-giggle",
+    "kind": "audio"
    }
   ],
   "fonts": [],
@@ -283,7 +288,7 @@
    "fx": {
     "sounds": [
      {
-      "id": null,
+      "id": "assets/qxy51jcq0k7k-female-giggle.mp3",
       "vol": 1,
       "delay": 0,
       "pv": {
