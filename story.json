@@ -357,7 +357,8 @@
     "angle": 172,
     "alpha": 0,
     "ink": "auto"
-   }
+   },
+   "pgFade": false
   },
   "081r3ekmwvjz": {
    "id": "081r3ekmwvjz",
