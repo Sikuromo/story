@@ -292,7 +292,7 @@
       "vol": 1,
       "delay": 0,
       "pv": {
-       "on": false,
+       "on": true,
        "lo": -2,
        "hi": 2,
        "speed": false
