@@ -1511,18 +1511,17 @@ function renderPanel(){
     }
     // floating text, and still text (same settings, but phrases appear in place and fade instead of drifting)
     for(const K of [{key:'float',title:'FLOATING TEXT',name:'floating text'},{key:'still',title:'STILL TEXT',name:'still text',still:true},
-                    ...(meta.tlayers||[]).map(t=>({key:'tx_'+t.id,title:(t.name||'Text category').toUpperCase(),name:t.name||'this category',still:t.kind==='still',def:t}))]){
+                    ...(meta.tlayers||[]).filter(t=>t.kind!=='particle').map(t=>({key:'tx_'+t.id,title:(t.name||'Text category').toUpperCase(),name:t.name||'this category',still:t.kind==='still',def:t}))]){
     K.apply=applyText;
     const f={mode:'keep',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff',...(p[K.key]||{})};
     P.append(H(K.title));
     if(K.def){const t=K.def,r=document.createElement('div');r.className='row';
       const nm=document.createElement('input');nm.className='inp';nm.value=t.name||'';nm.placeholder='Category name';nm.style.flex='1';
       nm.onchange=()=>{meta.tlayers=meta.tlayers.map(x=>x.id===t.id?{...x,name:nm.value.trim()||x.name}:x);saveMeta();renderPanel()};
-      const ks=document.createElement('select');ks.innerHTML=[['float','Floating text'],['still','Still text'],['particle','Floating images']].map(([v,l])=>`<option value="${v}"${(t.kind||'float')===v?' selected':''}>${l}</option>`).join('');
+      const ks=document.createElement('select');ks.innerHTML=[['float','Floating text'],['still','Still text']].map(([v,l])=>`<option value="${v}"${(t.kind||'float')===v?' selected':''}>${l}</option>`).join('');
       ks.onchange=()=>{meta.tlayers=meta.tlayers.map(x=>x.id===t.id?{...x,kind:ks.value}:x);saveMeta();applyText(cur);renderPanel()};
       r.append(nm,ks,b('Delete',()=>{meta.tlayers=meta.tlayers.filter(x=>x.id!==t.id);for(const id of order())if(pages[id]?.[K.key]){const q={...pages[id]};delete q[K.key];pages[id]=q}savePage(p.id,{});saveMeta();applyText(cur);renderPanel();toast(`Deleted “${t.name}” from every page. Ctrl+Z brings it back.`,3000)}));
       P.append(r)}
-    if(K.def?.kind==='particle'){partUI(P,p,K,b);continue}
     if(K.still&&!K.def)P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Phrases pop up at random spots, stay still, then fade away. Works alongside floating text.'}));
     const fs=document.createElement('select');fs.innerHTML=[['keep','Keep previous page\'s'],['on','On, with this list'],['off','Off']].map(([v,l])=>`<option value="${v}"${f.mode===v?' selected':''}>${l}</option>`).join('');
     const setF=patch=>{Object.assign(f,patch);savePage(p.id,{[K.key]:{...f}});K.apply(cur);};
@@ -1560,10 +1559,21 @@ function renderPanel(){
     {const r=document.createElement('div');r.className='row';r.append(b('+ Add another text category',()=>{const id=uid(),n=(meta.tlayers||[]).length;
        meta.tlayers=[...(meta.tlayers||[]),{id,name:`Text category ${n+3}`,kind:'float'}];saveMeta();
        savePage(p.id,{['tx_'+id]:{mode:'on',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff'}});renderPanel();toast('Added. Give it phrases and settings; it carries on to later pages until a page turns it off.',3500,'ok')}));
+     P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Extra categories have their own phrases and settings (for example one voice shaky and red, another still and blue).'}),r)}
+    // floating images: their own section, apart from the text
+    {P.append(H('FLOATING IMAGES'),Object.assign(document.createElement('div'),{className:'note',textContent:'Particles made from your images (snow, embers, petals…). Each layer has its own images and settings and carries on to later pages until turned off.'}));
+     for(const t of (meta.tlayers||[]).filter(t=>t.kind==='particle')){const K={key:'tx_'+t.id,name:t.name||'these images',def:t};
+       const box=document.createElement('div');box.style.cssText='border:1px solid #ffffff22;border-radius:8px;padding:8px;margin:8px 0';P.append(box);
+       const r=document.createElement('div');r.className='row';
+       const nm=document.createElement('input');nm.className='inp';nm.value=t.name||'';nm.placeholder='Layer name';nm.style.flex='1';
+       nm.onchange=()=>{meta.tlayers=meta.tlayers.map(x=>x.id===t.id?{...x,name:nm.value.trim()||x.name}:x);saveMeta();renderPanel()};
+       r.append(nm,b('Delete',()=>{meta.tlayers=meta.tlayers.filter(x=>x.id!==t.id);for(const id of order())if(pages[id]?.[K.key]){const q={...pages[id]};delete q[K.key];pages[id]=q}savePage(p.id,{});saveMeta();applyText(cur);renderPanel();toast(`Deleted “${t.name}” from every page. Ctrl+Z brings it back.`,3000)}));
+       box.append(r);partUI(box,p,K,b)}
+     const r=document.createElement('div');r.className='row';
      r.append(b('+ Add floating images',()=>{const id=uid();
        meta.tlayers=[...(meta.tlayers||[]),{id,name:'Floating images',kind:'particle'}];saveMeta();
        savePage(p.id,{['tx_'+id]:{mode:'on',images:[],...P_PRESETS.snow[1]}});renderPanel();toast('Added. Pick a preset and add your image(s) (transparent PNGs work best).',3500,'ok')}));
-     P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Extra categories have their own phrases and settings (for example one voice shaky and red, another still and blue).'}),r)}
+     P.append(r)}
     // sound effects (this page only)
     {const fx={sounds:[],...(p.fx||{})},rnd={on:false,ids:[],vol:1,min:4,max:12,...(fx.rand||{})};
      const setX=(patch,re)=>{savePage(p.id,{fx:{...fx,...patch}});applyFx(cur,false);if(re)renderPanel()};
