@@ -393,7 +393,17 @@
     "alpha": 0,
     "ink": "auto"
    },
-   "pgFade": false
+   "pgFade": false,
+   "amb": {
+    "mode": "play",
+    "sounds": [
+     {
+      "id": null,
+      "vol": 0.6,
+      "loop": true
+     }
+    ]
+   }
   },
   "081r3ekmwvjz": {
    "id": "081r3ekmwvjz",
