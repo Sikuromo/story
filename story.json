@@ -50,7 +50,8 @@
    "q0w4p1k54qdh",
    "w4rew4kz58ld",
    "ekauvmxylmq0",
-   "081r3ekmwvjz"
+   "081r3ekmwvjz",
+   "52s5ohkvrb2u"
   ],
   "title": "The Book of Clément Hermón",
   "flip": null,
@@ -419,6 +420,62 @@
   },
   "081r3ekmwvjz": {
    "id": "081r3ekmwvjz",
+   "text": "IMMERSION NOTE:\nWhat you're about to read was not written by me, I was told to include this by fish.",
+   "float": {
+    "mode": "on",
+    "phrases": [
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*",
+     "*Giggle*"
+    ],
+    "rate": 0.6,
+    "speed": 70,
+    "size": 14,
+    "color": "#982525",
+    "over": true
+   },
+   "sfx": null,
+   "amb": {
+    "mode": "stop",
+    "sounds": [
+     {
+      "id": null,
+      "vol": 0.6,
+      "loop": true
+     }
+    ]
+   },
+   "fx": {
+    "sounds": [],
+    "rand": {
+     "on": true,
+     "ids": [
+      "assets/vytzmmg727vg-female-giggle-2.mp3",
+      "assets/qxy51jcq0k7k-female-giggle.mp3",
+      "assets/mmtif0nq482t-combobreak-online-audio-converter-06fgwj.mp3"
+     ],
+     "vol": 0.4,
+     "min": 3,
+     "max": 10,
+     "pv": {
+      "on": true,
+      "lo": -2,
+      "hi": 2,
+      "speed": true
+     }
+    }
+   }
+  },
+  "52s5ohkvrb2u": {
+   "id": "52s5ohkvrb2u",
    "text": "IMMERSION NOTE:\nWhat you're about to read was not written by me, I was told to include this by fish.",
    "float": {
     "mode": "on",
