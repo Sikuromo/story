@@ -50,7 +50,7 @@ body.bgrev #flcard{z-index:61}
 .side[disabled]{cursor:default}
 .side[disabled] .sq{visibility:hidden}
 #page{position:absolute;left:0;top:var(--pgtop,0px);width:920px;height:1000px;transform-origin:0 0;transform:scale(var(--pgs,1));padding:64px 48px 0;background:none;box-shadow:var(--pgsh,0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080);isolation:isolate;display:flex;flex-direction:column;overflow:hidden}
-#page::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--pgbg,linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3)));opacity:var(--pga,1);transition:opacity 1s}
+#page::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--pgbg,linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3)));opacity:var(--pga,1);transition:opacity var(--pgat,1s)}
 #pnum{position:absolute;bottom:22px;left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.85}
 #sect{position:absolute;top:0;left:0;right:0;height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 16px;font:600 12.5px/1.15 Inter,sans-serif;letter-spacing:.06em;background:#00000026;border-bottom:1px solid #ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sect[hidden]{display:none}
@@ -400,7 +400,7 @@ let pInk=null;
 function applyPageStyle(i){
   const r=document.documentElement.style,v=effective(i,'pstyle',x=>!!x)?.v||{},a=clamp(num(v.alpha,1),0,1);
   if(v.mode==='solid')r.setProperty('--pgbg',v.c1||'#222');else if(v.mode==='gradient')r.setProperty('--pgbg',`linear-gradient(${num(v.angle,172)}deg,${v.c1||'#2a2530'},${v.c2||'#1a1820'})`);else r.removeProperty('--pgbg');
-  r.setProperty('--pga',String(a));
+  r.setProperty('--pgat',pageAt(i)?.pgFade===false?'0s':'1s');r.setProperty('--pga',String(a));   // snap or fade, set by the page being turned to
   if(a<1)r.setProperty('--pgsh',`0 0 0 1px rgba(255,255,255,${(.12*a).toFixed(3)}),0 24px 70px rgba(0,0,0,${(.9*a).toFixed(3)}),0 0 140px rgba(0,0,0,${(.5*a).toFixed(3)})`);else r.removeProperty('--pgsh');
   const ink=v.ink&&v.ink!=='auto'?v.ink:null;if(ink!==pInk){pInk=ink;if(pInk)r.setProperty('--ink',pInk);else setPageColors(curBg)}
   const bf=effective(i,'bgfill',x=>!!x)?.v;
@@ -1809,6 +1809,7 @@ function renderPanel(){
      if(o.mode!=='auto'){const g=document.createElement('div');g.className='grid2';g.append(colIn(o.mode==='gradient'?'From':'Colour',o.c1,v=>set({c1:v})));if(o.mode==='gradient')g.append(colIn('To',o.c2,v=>set({c2:v})));P.append(g);
        if(o.mode==='gradient')P.append(nrow('Gradient angle',o.angle,0,360,1,'°',v=>set({angle:v})))}
      P.append(nrow('Page opacity',o.alpha,0,100,1,'%',v=>set({alpha:v}),100),note('Lower it to see the background through the page. The text stays fully visible.'));
+     {const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.pgFade!==false?' checked':''}> Fade page opacity when turning to this page (off: snaps instantly)`;fc.querySelector('input').onchange=e=>savePage(p.id,{pgFade:e.target.checked?null:false});P.append(fc)}
      P.append(selRow('Text colour',[['auto','Automatic'],['custom','Custom']],o.ink&&o.ink!=='auto'?'custom':'auto',v=>set({ink:v==='custom'?(o.ink&&o.ink!=='auto'?o.ink:'#f2ede4'):'auto'},true)));
      if(o.ink&&o.ink!=='auto')P.append(colIn('Text colour',o.ink,v=>set({ink:v})))}
     {const lk=document.createElement('label');lk.className='chk';lk.innerHTML=`<input type="checkbox"${p.fxLock?' checked':''}> 🔒 Lock settings from this page on`;
