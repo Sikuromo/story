@@ -317,7 +317,7 @@
     "delayOn": true,
     "delay": 2
    },
-   "bgFade": false,
+   "bgFade": null,
    "tx_zaeqiaj79oaw": {
     "mode": "on",
     "images": [],
