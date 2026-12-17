@@ -83,7 +83,7 @@ body.writing #text{display:none}
 @keyframes flt{from{opacity:0}to{opacity:1}}
 @keyframes shk{0%,100%{transform:translate(0,0)}17%{transform:translate(calc(var(--si)*-.8),calc(var(--si)*.5))}33%{transform:translate(calc(var(--si)*.6),calc(var(--si)*-.9))}50%{transform:translate(calc(var(--si)*-.4),calc(var(--si)*-.3))}67%{transform:translate(calc(var(--si)*.9),calc(var(--si)*.4))}83%{transform:translate(calc(var(--si)*-.2),calc(var(--si)*.8))}}
 @keyframes shl{0%,100%{transform:translate(0,0)}17%{transform:translate(calc(var(--li)*.7),calc(var(--li)*-.6))}33%{transform:translate(calc(var(--li)*-.9),calc(var(--li)*.3))}50%{transform:translate(calc(var(--li)*.3),calc(var(--li)*.9))}67%{transform:translate(calc(var(--li)*-.5),calc(var(--li)*-.8))}83%{transform:translate(calc(var(--li)*.8),calc(var(--li)*.2))}}
-.fl .shk{display:inline-block;animation:shk 1s linear infinite}
+.fl .shk{display:inline-block}
 .fl .shl{display:inline-block;white-space:pre}
 #toc{margin:30px auto 0;max-width:460px;text-align:left}
 #toc summary{cursor:pointer;opacity:.75;text-align:center;list-style:none;font-size:14px}
@@ -423,11 +423,101 @@ function applyText(i){
     runLayer(tlayer(field),e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null,kind)}
   for(const k in TL)if(!live.has(k))runLayer(TL[k],null,'float');
 }
+/* Floating and still text are drawn on one canvas per layer, from a cache of pre-rendered letters
+   (each letter, font, size and colour drawn once with its shadow, then reused by every phrase), so
+   hundreds of shaking, typing phrases cost about as much as a few. */
+// a clock that stops while the tab is hidden: tabbing back carries on exactly where it was
+let tlHidAt=0,tlOff=0;const tnow=()=>(tlHidAt||performance.now())-tlOff;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!tlHidAt)tlHidAt=performance.now()}else if(tlHidAt){tlOff+=performance.now()-tlHidAt;tlHidAt=0;for(const k in TL)tlRun(TL[k])}});
+const SHK=[[0,0],[-.8,.5],[.6,-.9],[-.4,-.3],[.9,.4],[-.2,.8]],SHL=[[0,0],[.7,-.6],[-.9,.3],[.3,.9],[-.5,-.8],[.8,.2]];
+function shakeAt(pts,amt,period,phase,t){const u=((t/period+phase)%1+1)%1*pts.length,i=u|0,f=u-i,a=pts[i],b=pts[(i+1)%pts.length];return [(a[0]+(b[0]-a[0])*f)*amt,(a[1]+(b[1]-a[1])*f)*amt]}
+const glyphs=new Map();let tlMeas=null;
+function tlFont(cfg,size){return `${size}px ${cfg.font?`'${safeName(cfg.font)}',serif`:'serif'}`}
+function glyph(ch,font,size,color){
+  const dpr=Math.min(2,devicePixelRatio||1),key=ch+'|'+font+'|'+color+'|'+dpr;let g=glyphs.get(key);if(g)return g;
+  const pad=Math.ceil(14),c=document.createElement('canvas'),x=c.getContext('2d');x.font=font;const w=Math.max(1,x.measureText(ch).width);
+  c.width=Math.ceil((w+pad*2)*dpr);c.height=Math.ceil((size*1.5+pad*2)*dpr);const y=c.getContext('2d');y.scale(dpr,dpr);y.font=font;y.textBaseline='top';
+  y.shadowColor='rgba(0,0,0,.67)';y.shadowBlur=10;y.shadowOffsetY=2;y.fillStyle=color;y.fillText(ch,pad,pad+size*.15);
+  g={c,pad,w:c.width/dpr,h:c.height/dpr};
+  if(glyphs.size>3000)glyphs.clear();
+  if(!document.fonts||document.fonts.check(font))glyphs.set(key,g);return g}
+function tlItem(cfg,ph,size){
+  const font=tlFont(cfg,size);tlMeas=tlMeas||document.createElement('canvas').getContext('2d');tlMeas.font=font;
+  const xs=[...ph].map((ch,k,a)=>({ch,x:tlMeas.measureText(a.slice(0,k).join('')).width,ph:Math.random()}));
+  const lr=6/clamp(num(cfg.lRate,10),.5,60)*1000;
+  return {font,size,color:cfg.color||'#ffffff',chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6)})),w:tlMeas.measureText(ph).width,h:size*1.3,
+    typed:!!cfg.typed,cps:clamp(num(cfg.typeSpeed,12),1,60),shakeL:cfg.shakeL?clamp(num(cfg.lAmt,1.5),0,20):0,
+    shake:cfg.shake?clamp(num(cfg.shakeAmt,3),0,40):0,shPer:6/clamp(num(cfg.shakeRate,8),.5,60)*1000,shPh:Math.random()}}
+function tlRun(S){if(S.raf||!S.items?.length)return;S.raf=requestAnimationFrame(()=>tlDraw(S))}
+function tlDraw(S){
+  S.raf=0;if(document.hidden)return;
+  let cv=S.cv;if(!cv){cv=S.cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';S.el.append(cv);S.ctx=cv.getContext('2d')}
+  const dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight,cw=Math.round(W*dpr),ch=Math.round(H*dpr);
+  if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
+  const x=S.ctx,t=tnow();x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);
+  S.items=S.items.filter(it=>{
+    const el=t-it.vis;let a=it.op;
+    if(it.dur){if(t-it.t0>=it.dur)return false}
+    if(el<0)return true;
+    if(el<it.fin)a*=it.fin>1?1-Math.pow(1-el/it.fin,2):1;
+    else if(el>it.fin+it.hold){const k=(el-it.fin-it.hold)/1200;if(k>=1)return false;a*=1-k}
+    if(it.gone!=null){const k=(t-it.gone)/600;if(k>=1)return false;a*=1-k}
+    if(a<=0.003)return true;
+    let px,py;if(it.dur){const p=(t-it.t0)/it.dur;px=it.from[0]+(it.to[0]-it.from[0])*p;py=it.from[1]+(it.to[1]-it.from[1])*p}else{px=it.x;py=it.y}
+    x.setTransform(dpr,0,0,dpr,0,0);x.globalAlpha=a;x.translate(px+it.w/2+20,py+it.h/2+20);if(it.rot)x.rotate(it.rot*Math.PI/180);
+    if(it.shake){const [dx,dy]=shakeAt(SHK,it.shake,it.shPer,it.shPh,t);x.translate(dx,dy)}
+    const shown=it.typed?Math.floor(el/1000*it.cps)+1:Infinity;
+    for(let k=0;k<it.chars.length&&k<shown;k++){const c=it.chars[k];if(c.ch===' ')continue;const g=glyph(c.ch,it.font,it.size,it.color);
+      let dx=0,dy=0;if(it.shakeL)[dx,dy]=shakeAt(SHL,it.shakeL,c.per,c.ph,t);
+      x.drawImage(g.c,-it.w/2+c.x-g.pad+dx,-it.h/2-g.pad+dy,g.w,g.h)}
+    return true});
+  x.globalAlpha=1;
+  if(S.items.length)S.raf=requestAnimationFrame(()=>tlDraw(S));else x.clearRect(0,0,cw,ch);
+}
+// phrases already there when a page opens don't all appear at once: they fade (or start typing) in one by one
+const tlStagger=startAt=>startAt?Math.random()*1800:0;
+function spawnFloat(cfg,startAt,S){
+  S.items=S.items||[];if(S.items.length>400)return;
+  const size=Math.round(num(cfg.size,24)*(0.6+Math.random()*0.9)),it=tlItem(cfg,nextPhrase(cfg.phrases,S),size);
+  it.op=clamp(clamp(num(cfg.opacity,0.5),0,1)*(0.5+Math.random()),0,1);
+  const W=innerWidth,H=innerHeight,w=it.w+40,h=it.h+40,r=Math.random,edge=nextEdge();let from,to,rot=0;
+  // a point just off a given edge (0 left, 1 right, 2 top, 3 bottom), anywhere along it
+  const onEdge=(e,t)=>[[-w,t*H],[W+40,t*H],[t*W,-h],[t*W,H+40]][e];
+  if(cfg.angled){
+    // from anywhere along any edge to anywhere on another edge, tilted to follow the path, never upside down;
+    // letter by letter keeps to slants of up to 55°, so the words clearly read (and type) left to right
+    for(let k=0;k<20;k++){let e2=Math.floor(r()*3);if(e2>=edge)e2++;
+      from=onEdge(edge,r());to=onEdge(e2,r());
+      rot=Math.atan2(to[1]-from[1],to[0]-from[0])*180/Math.PI;while(rot>90)rot-=180;while(rot<=-90)rot+=180;
+      if(!cfg.typed||Math.abs(rot)<=55)break}
+  } else {from=onEdge(edge,r());to=onEdge([1,0,3,2][edge],r())}
+  const dur=Math.hypot(to[0]-from[0],to[1]-from[1])/clamp(num(cfg.speed,70),5,800)*1000,t=tnow();
+  let done=0;
+  if(startAt)done=dur*startAt*0.85;
+  // letter by letter: new phrases appear already on screen (somewhere along their path), so the typing can be seen
+  else if(cfg.typed){for(let k=0;k<12;k++){const p=.1+r()*.55,x=from[0]+(to[0]-from[0])*p,y=from[1]+(to[1]-from[1])*p;if(x>20&&x+w-40<W-20&&y>20&&y+h-40<H-20||k===11){done=dur*p;break}}}
+  const life=num(cfg.life,0);
+  Object.assign(it,{from,to,rot,dur,t0:t-done,vis:t+tlStagger(startAt),fin:startAt?1500:cfg.typed?1:900,
+    hold:life>0?Math.max(300,startAt?life*1000*Math.random():life*1000*(0.8+r()*0.4)):Infinity});
+  S.items.push(it);
+}
+/* still text: phrases pop up at random spots (kept clear of each other where possible), stay put, then fade */
+function spawnStill(cfg,startAt,S){
+  S.items=S.items||[];if(S.items.length>300)return;
+  const size=Math.round(num(cfg.size,24)*(0.6+Math.random()*0.9)),it=tlItem(cfg,nextPhrase(cfg.phrases,S),size);
+  it.op=clamp(clamp(num(cfg.opacity,0.5),0,1)*(0.5+Math.random()),0,1);
+  const W=innerWidth,H=innerHeight,w=it.w,h=it.h;
+  const boxes=S.items.filter(o=>o.gone==null&&!o.dur).map(o=>[o.x+20,o.y+20,o.w,o.h]);
+  let x=0,y=0;for(let k=0;k<10;k++){x=10+Math.random()*Math.max(1,W-w-20);y=10+Math.random()*Math.max(1,H-h-20);if(!boxes.some(([bx,by,bw,bh])=>x<bx+bw&&bx<x+w&&y<by+bh&&by<y+h))break}
+  const life=Math.max(1,num(cfg.life,4))*1000*(0.8+Math.random()*0.4),t=tnow();
+  Object.assign(it,{x:x-20,y:y-20,rot:cfg.angled?(Math.random()*2-1)*30:0,vis:t+tlStagger(startAt),fin:cfg.typed&&!startAt?1:900,hold:startAt?life*Math.random():life});
+  S.items.push(it);
+}
 function runLayer(S,cfg,kind){
   S.el.classList.toggle('over',!!cfg?.over);
   const key=kind+JSON.stringify(cfg);if(key===S.key)return;S.key=key;
   // the text changed: phrases from before fade away quickly instead of finishing their trip
-  for(const el of S.el.querySelectorAll('.fl'))if(!el.dataset.gone){el.dataset.gone=1;el.getAnimations().forEach(a=>{if(kind==='still'||el.classList.contains('st'))a.cancel()});el.animate([{opacity:getComputedStyle(el).opacity},{opacity:0}],{duration:600,fill:'forwards'}).onfinish=()=>el.remove()}
+  const t=tnow();for(const it of S.items||[])if(it.gone==null)it.gone=t;
   clearTimeout(S.T);S.T=null;S.bag=[];S.cfg=cfg;
   if(!cfg)return;
   const rate=clamp(num(cfg.rate,.6),.05,40),gap=1000/rate,spawn=kind==='still'?spawnStill:spawnFloat;
@@ -435,44 +525,9 @@ function runLayer(S,cfg,kind){
   // keep coming at slightly uneven gaps (never in clumps), going through the whole list before repeating
   const seed=kind==='still'?Math.min(150,Math.round(rate*Math.max(1,num(cfg.life,4))*.6)):Math.min(150,Math.round(rate*floatOnScreen(cfg)));
   for(let k=0;k<seed;k++)spawn(cfg,Math.random(),S);
-  const tick=()=>{if(S.cfg!==cfg)return;if(!document.hidden)spawn(cfg,0,S);S.T=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
+  tlRun(S);
+  const tick=()=>{if(S.cfg!==cfg)return;if(!document.hidden){spawn(cfg,0,S);tlRun(S)}S.T=setTimeout(tick,gap*(0.6+Math.random()*0.8))};
   S.T=setTimeout(tick,gap*Math.random());
-}
-// fills a floating/still phrase: optional whole-phrase shake, and per-letter spans for letter-by-letter typing and shaky letters
-function fillPhrase(el,ph,cfg,age){
-  let box=el;
-  if(cfg.shake){const s=document.createElement('span');s.className='shk';s.style.setProperty('--si',clamp(num(cfg.shakeAmt,3),0,40)+'px');
-    const d=6/clamp(num(cfg.shakeRate,8),.5,60);s.style.animationDuration=d.toFixed(3)+'s';s.style.animationDelay=(-Math.random()*d).toFixed(3)+'s';el.append(s);box=s}
-  if(cfg.typed||cfg.shakeL){const cps=clamp(num(cfg.typeSpeed,12),1,60),ld=6/clamp(num(cfg.lRate,10),.5,60);
-    if(cfg.shakeL)el.style.setProperty('--li',clamp(num(cfg.lAmt,1.5),0,20)+'px');
-    [...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;const an=[];
-      if(cfg.typed)an.push(`flt 1ms steps(1,start) ${(k/cps-age).toFixed(3)}s both`);
-      if(cfg.shakeL){sp.className='shl';const d=ld*(0.7+Math.random()*.6);an.push(`shl ${d.toFixed(3)}s linear ${(-Math.random()*d).toFixed(3)}s infinite`)}
-      sp.style.animation=an.join(',');box.append(sp)})}
-  else box.textContent=ph;
-}
-/* still text: phrases pop up at random spots (kept clear of each other where possible), stay put, then fade */
-function spawnStill(cfg,startAt,S){
-  const L=S.el;if(L.childElementCount>300)return;
-  const ph=nextPhrase(cfg.phrases,S);
-  const el=document.createElement('div');el.className='fl st';
-  const life0=Math.max(1,num(cfg.life,4)),age=startAt?Math.random()*life0:0;
-  fillPhrase(el,ph,cfg,age);
-  el.style.fontSize=num(cfg.size,24)*(0.6+Math.random()*0.9)+'px';el.style.color=cfg.color||'#ffffff';
-  const o=clamp(clamp(num(cfg.opacity,0.5),0,1)*(0.5+Math.random()),0,1);el.style.opacity='0';
-  if(cfg.font)el.style.fontFamily=`'${safeName(cfg.font)}',serif`;
-  L.appendChild(el);
-  const W=innerWidth,H=innerHeight,w=el.offsetWidth,h=el.offsetHeight,rot=cfg.angled?(Math.random()*2-1)*30:0;
-  // a few tries for a spot that doesn't sit on top of another phrase
-  const boxes=[...L.querySelectorAll('.st')].filter(x=>x!==el&&!x.dataset.gone).map(x=>[+x.dataset.x,+x.dataset.y,x.offsetWidth,x.offsetHeight]);
-  let x=0,y=0;for(let k=0;k<10;k++){x=10+Math.random()*Math.max(1,W-w-20);y=10+Math.random()*Math.max(1,H-h-20);if(!boxes.some(([bx,by,bw,bh])=>x<bx+bw&&bx<x+w&&y<by+bh&&by<y+h))break}
-  el.dataset.x=x;el.dataset.y=y;el.style.transform=`translate(${x}px,${y}px) rotate(${rot}deg)`;
-  const life=Math.max(1,num(cfg.life,4))*1000*(0.8+Math.random()*0.4),fin=cfg.typed&&!startAt?1:900,fout=1200;
-  // fade in, hold, fade out; phrases seeded when the page opens start part-way through their life
-  const total=fin+life+fout,an=el.animate([{opacity:0},{opacity:o,offset:fin/total},{opacity:o,offset:(fin+life)/total},{opacity:0}],{duration:total,fill:'forwards'});
-  if(startAt)an.currentTime=Math.min(total*startAt*.8,total-fout-200);
-  el.dataset.end=performance.now()+total-(an.currentTime||0);
-  an.onfinish=()=>el.remove();
 }
 /* ---------- page sound effects ----------
    Per page only (never carried to later pages). page.fx = {sounds:[{id,vol,delay,loop,gap,plays}], rand:{on,ids,vol,min,max}}.
@@ -546,55 +601,9 @@ let edgeBag=[];
 // about how long one phrase stays visible (its trip across the screen, or its lifetime if shorter),
 // so a page opens with as many phrases as the stream itself keeps on screen: no burst that thins out
 function floatOnScreen(cfg){const trip=(innerWidth+innerHeight)/2/clamp(num(cfg.speed,70),5,800)*(cfg.typed?.45:1),life=num(cfg.life,0);return Math.max(.5,life>0?Math.min(life,trip):trip)}
-// tabbing out freezes floating and still text exactly where it is (the browser stops drawing a hidden tab),
-// and tabbing back picks it up from there, so nothing jumps, vanishes or fades back in
-// only what was running is paused and resumed: calling play() on a finished animation would restart it
-// (that made every typed phrase type itself out again)
-let tlPaused=[];
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){tlPaused=[];for(const L of document.querySelectorAll('.flay'))for(const a of L.getAnimations({subtree:true}))if(a.playState==='running'){try{a.pause();tlPaused.push(a)}catch(e){}}}
-  else{for(const a of tlPaused)try{a.play()}catch(e){}tlPaused=[]}});
 // edges come round in turn (shuffled), so phrases arrive evenly from every side
 function nextEdge(){if(!edgeBag.length){edgeBag=[0,1,2,3,0,1];for(let k=edgeBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[edgeBag[k],edgeBag[j]]=[edgeBag[j],edgeBag[k]]}}return edgeBag.pop()}
 function nextPhrase(list,S){const B=S.bag;if(!B.length){B.push(...list.map((_,k)=>k));for(let k=B.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[B[k],B[j]]=[B[j],B[k]]}}return list[B.pop()]}
-function spawnFloat(cfg,startAt,S){
-  const L=S.el;if(L.childElementCount>400)return;
-  const ph=nextPhrase(cfg.phrases,S);
-  const el=document.createElement('div');el.className='fl';
-  // letter by letter: each character fades in on its turn (phrases already mid-way across the screen arrive fully typed)
-  const age=startAt?Math.random()*floatOnScreen(cfg):0;
-  fillPhrase(el,ph,cfg,age);
-  const sz=num(cfg.size,24)*(0.6+Math.random()*0.9);
-  el.style.fontSize=sz+'px';el.style.color=cfg.color||'#ffffff';const op=clamp(num(cfg.opacity,0.5),0,1);el.style.opacity=clamp(op*(0.5+Math.random()),0,1).toFixed(2);
-  if(cfg.font)el.style.fontFamily=`'${safeName(cfg.font)}',serif`;
-  L.appendChild(el);
-  const W=innerWidth,H=innerHeight,w=el.offsetWidth+40,h=el.offsetHeight+40;
-  const r=Math.random,edge=nextEdge();let from,to,rot=0;
-  // a point just off a given edge (0 left, 1 right, 2 top, 3 bottom), anywhere along it
-  const onEdge=(e,t)=>[[-w,t*H],[W+40,t*H],[t*W,-h],[t*W,H+40]][e];
-  if(cfg.angled){
-    // from anywhere along any edge to anywhere on another edge; the text tilts to follow its path,
-    // never past sideways, so it's never upside down
-    // letter by letter keeps to slants of up to 55°, so the words clearly read (and type) left to right
-    for(let k=0;k<20;k++){let e2=Math.floor(r()*3);if(e2>=edge)e2++;
-      from=onEdge(edge,r());to=onEdge(e2,r());
-      rot=Math.atan2(to[1]-from[1],to[0]-from[0])*180/Math.PI;while(rot>90)rot-=180;while(rot<=-90)rot+=180;
-      if(!cfg.typed||Math.abs(rot)<=55)break}
-  } else {from=onEdge(edge,r());to=onEdge([1,0,3,2][edge],r())}
-  const dist=Math.hypot(to[0]-from[0],to[1]-from[1]);const dur=dist/clamp(num(cfg.speed,70),5,800)*1000;
-  const an=el.animate([{transform:`translate(${from[0]}px,${from[1]}px) rotate(${rot}deg)`},{transform:`translate(${to[0]}px,${to[1]}px) rotate(${rot}deg)`}],{duration:dur,easing:'linear'});an.onfinish=()=>el.remove();
-  if(startAt)an.currentTime=dur*startAt*0.85;
-  // letter by letter: new phrases appear already on screen (somewhere along their path), so the typing can be seen
-  else if(cfg.typed){const W2=innerWidth,H2=innerHeight;for(let k=0;k<12;k++){const t=.1+r()*.55,x=from[0]+(to[0]-from[0])*t,y=from[1]+(to[1]-from[1])*t;if(x>20&&x+w-40<W2-20&&y>20&&y+h-40<H2-20||k===11){an.currentTime=dur*t;break}}}
-  // every phrase fades in (so nothing pops up when a page opens), and fades out after its lifetime if one is set
-  // the lifetime is part of the fade animation (not a timer), so it pauses with everything else when the tab is hidden;
-  // phrases already there when a page opens are at random ages, so they leave one by one, not all together
-  const o=+el.style.opacity,fin=startAt?1500:cfg.typed?1:900,life=num(cfg.life,0);el.style.opacity='0';
-  if(life>0){const hold=Math.max(300,startAt?life*1000*Math.random():life*1000*(0.8+r()*0.4)),tot=fin+hold+1200;
-    el.animate([{opacity:0},{opacity:o,offset:fin/tot},{opacity:o,offset:(fin+hold)/tot},{opacity:0}],{duration:tot,fill:'forwards'}).onfinish=()=>el.remove()}
-  else el.animate([{opacity:0},{opacity:o}],{duration:fin,easing:'ease-out',fill:'forwards'});
-}
-
 /* ---------- cutscenes ---------- */
 const TYPES={sfx:'Sound effect',image:'Image',video:'Video',camera:'Camera',text:'Game text',boss:'Boss text'};
 function bossLines(it){return String(it.text||'').split(/\n|\|/).map(s=>s.trim()).filter(Boolean)}
