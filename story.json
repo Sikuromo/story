@@ -131,7 +131,7 @@
     "opacity": 1,
     "over": true,
     "typed": true,
-    "typeSpeed": 10,
+    "typeSpeed": 9,
     "life": 5,
     "shakeL": true,
     "shake": false,
