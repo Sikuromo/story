@@ -184,7 +184,7 @@
     "rate": 5,
     "speed": 70,
     "speedVar": 0.4,
-    "dir": 105,
+    "dir": -90,
     "spread": 25,
     "sway": 12,
     "swayRate": 0.5,
