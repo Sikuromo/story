@@ -307,8 +307,9 @@
      },
      {
       "id": "assets/vytzmmg727vg-female-giggle-2.mp3",
-      "vol": 1,
-      "delay": 0
+      "vol": 0.4,
+      "delay": 0,
+      "loop": true
      }
     ]
    }
