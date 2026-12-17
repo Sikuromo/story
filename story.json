@@ -127,7 +127,7 @@
     "speed": 215,
     "size": 40,
     "color": "#ff0000",
-    "angled": true,
+    "angled": false,
     "opacity": 1,
     "over": true,
     "typed": true,
