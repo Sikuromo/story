@@ -299,6 +299,11 @@
       },
       "loop": true,
       "gap": 12
+     },
+     {
+      "id": null,
+      "vol": 1,
+      "delay": 0
      }
     ]
    }
