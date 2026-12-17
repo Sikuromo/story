@@ -206,7 +206,8 @@
     "soft": 0.5,
     "glow": 0.8,
     "look": "glow",
-    "over": true
+    "over": true,
+    "shake": true
    }
   },
   "081r3ekmwvjz": {
