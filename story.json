@@ -405,7 +405,13 @@
      {
       "id": "assets/pgzn83ni9oft-yandere-laugh.mp3",
       "vol": 0.25,
-      "loop": true
+      "loop": true,
+      "pv": {
+       "on": true,
+       "lo": -2,
+       "hi": 2,
+       "speed": false
+      }
      }
     ]
    }
