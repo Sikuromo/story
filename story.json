@@ -296,7 +296,8 @@
        "lo": -2,
        "hi": 2,
        "speed": false
-      }
+      },
+      "loop": true
      }
     ]
    }
