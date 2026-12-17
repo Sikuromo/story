@@ -279,6 +279,15 @@
     "look": "flake",
     "sink": true,
     "shake": false
+   },
+   "fx": {
+    "sounds": [
+     {
+      "id": null,
+      "vol": 1,
+      "delay": 0
+     }
+    ]
    }
   },
   "ekauvmxylmq0": {
