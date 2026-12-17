@@ -133,7 +133,8 @@
     "typed": true,
     "typeSpeed": 10,
     "life": 5,
-    "shakeL": true
+    "shakeL": true,
+    "shake": true
    },
    "bgFade": false
   },
