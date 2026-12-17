@@ -349,14 +349,6 @@
     "look": "flake",
     "sink": true,
     "shake": false
-   },
-   "pstyle": {
-    "mode": "auto",
-    "c1": "#2a2530",
-    "c2": "#141218",
-    "angle": 172,
-    "alpha": 0,
-    "ink": "auto"
    }
   },
   "081r3ekmwvjz": {
