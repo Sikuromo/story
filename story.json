@@ -81,7 +81,7 @@
     "spread": 12,
     "sway": 22,
     "swayRate": 0.25,
-    "curve": 3,
+    "curve": 22,
     "spin": 20,
     "size": 15,
     "sizeVar": 0.25,
