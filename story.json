@@ -83,7 +83,7 @@
     "swayRate": 0.25,
     "curve": 0,
     "spin": 15,
-    "size": 9,
+    "size": 15,
     "sizeVar": 0.25,
     "opacity": 1,
     "flicker": 0.15,
