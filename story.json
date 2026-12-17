@@ -38,13 +38,7 @@
   "blur": 6,
   "fs": 20,
   "layout": 4,
-  "tlayers": [
-   {
-    "id": "dmrr9bzd8ojf",
-    "name": "Text category 3",
-    "kind": "still"
-   }
-  ]
+  "tlayers": []
  },
  "pages": {
   "95t0uins151k": {
@@ -146,22 +140,7 @@
     "lRate": 8,
     "lAmt": 2.5
    },
-   "bgFade": false,
-   "tx_dmrr9bzd8ojf": {
-    "mode": "on",
-    "phrases": [
-     "No...",
-     "Please...",
-     "Stop..."
-    ],
-    "rate": 9.5,
-    "speed": 155,
-    "size": 49,
-    "color": "#0011ff",
-    "over": true,
-    "shakeL": true,
-    "typed": true
-   }
+   "bgFade": false
   },
   "081r3ekmwvjz": {
    "id": "081r3ekmwvjz",
