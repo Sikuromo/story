@@ -412,15 +412,13 @@ async function bgReveal(id,quick,link){
    writer adds (meta.tlayers = [{id,name,kind:'float'|'still'}], stored per page as page['tx_'+id]).
    Each layer has its own settings, its own screen layer, and carries forward to later pages on its own. */
 const TL={};
-function tlayer(field){if(TL[field])return TL[field];let el=field==='float'?$('#float'):field==='still'?$('#still'):null;
-  if(!el){el=document.createElement('div');el.className='flay';document.querySelectorAll('.flay')[document.querySelectorAll('.flay').length-1].after(el)}
-  return TL[field]={field,el,key:'null',T:null,bag:[]}}
+function tlayer(field){return TL[field]||(TL[field]={field,key:'null',T:null,bag:[],items:[]})}
 function textFields(){return [['float','float'],['still','still'],...(meta?.tlayers||[]).map(x=>['tx_'+x.id,x.kind==='still'||x.kind==='particle'?x.kind:'float'])]}
 function applyText(i){
   const live=new Set();
   for(const [field,kind] of textFields()){live.add(field);
     const e=effective(i,field,f=>f&&(f.mode==='on'||f.mode==='off'));
-    runLayer(tlayer(field),e&&e.v.mode==='on'&&(kind==='particle'?(e.v.images||[]).some(id=>url(id)):(e.v.phrases||[]).length)?e.v:null,kind)}
+    runLayer(tlayer(field),e&&e.v.mode==='on'&&(kind==='particle'?(pLook(e.v)!=='images'||(e.v.images||[]).some(id=>url(id))):(e.v.phrases||[]).length)?e.v:null,kind)}
   for(const k in TL)if(!live.has(k))runLayer(TL[k],null,'float');
 }
 /* Floating and still text are drawn on one canvas per layer, from a cache of pre-rendered letters
@@ -448,13 +446,23 @@ function tlItem(cfg,ph,size){
   return {font,size,color:cfg.color||'#ffffff',chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6)})),w:tlMeas.measureText(ph).width,h:size*1.3,
     typed:!!cfg.typed,cps:clamp(num(cfg.typeSpeed,12),1,60),shakeL:cfg.shakeL?clamp(num(cfg.lAmt,1.5),0,20):0,
     shake:cfg.shake?clamp(num(cfg.shakeAmt,3),0,40):0,shPer:6/clamp(num(cfg.shakeRate,8),.5,60)*1000,shPh:Math.random()}}
-function tlRun(S){if(S.raf||!S.items?.length)return;S.raf=requestAnimationFrame(()=>tlDraw(S))}
-function tlDraw(S){
-  S.raf=0;if(document.hidden)return;
-  let cv=S.cv;if(!cv){cv=S.cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';S.el.append(cv);S.ctx=cv.getContext('2d')}
+// every text/particle layer draws into one of two shared canvases (behind the page, or over it) in one loop,
+// so adding layers doesn't add more full-screen surfaces for the browser to stack every frame
+let tlRaf=0;const tlCv={};
+function tlRun(){if(!tlRaf)tlRaf=requestAnimationFrame(tlFrame)}
+function tlCanvas(over){let c=tlCv[over];if(!c){const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';
+  let host=over?$('#flover'):$('#float');if(!host){host=document.createElement('div');host.id='flover';host.className='flay over';document.body.append(host)}host.append(cv);c=tlCv[over]={cv,x:cv.getContext('2d'),used:false}}return c}
+function tlFrame(){
+  tlRaf=0;if(document.hidden)return;
   const dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight,cw=Math.round(W*dpr),ch=Math.round(H*dpr);
-  if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
-  const x=S.ctx,t=tnow();x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);
+  for(const o of [false,true]){const c=tlCanvas(o);if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}if(c.used){c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}c.used=false}
+  let any=false;
+  for(const k in TL){const S=TL[k];if(!S.items?.length)continue;const c=tlCanvas(!!S.over);c.used=true;tlDraw(S,c.x,dpr,W,H);c.x.globalAlpha=1;if(S.items.length)any=true}
+  if(any)tlRaf=requestAnimationFrame(tlFrame);
+  else for(const o of [false,true]){const c=tlCanvas(o);c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}
+}
+function tlDraw(S,x,dpr,W,H){
+  const t=tnow();
   S.items=S.items.filter(it=>{
     if(it.part)return drawPart(x,it,t,dpr,W,H);
     const el=t-it.vis;let a=it.op;
@@ -472,8 +480,6 @@ function tlDraw(S){
       let dx=0,dy=0;if(it.shakeL)[dx,dy]=shakeAt(SHL,it.shakeL,c.per,c.ph,t);
       x.drawImage(g.c,-it.w/2+c.x-g.pad+dx,-it.h/2-g.pad+dy,g.w,g.h)}
     return true});
-  x.globalAlpha=1;
-  if(S.items.length)S.raf=requestAnimationFrame(()=>tlDraw(S));else x.clearRect(0,0,cw,ch);
 }
 // phrases already there when a page opens don't all appear at once: they fade (or start typing) in one by one
 const tlStagger=startAt=>startAt?Math.random()*1800:0;
@@ -528,28 +534,64 @@ function pSprite(id,size){
   c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*dpr));c.height=Math.max(1,Math.round(h*dpr));
   const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);c.w=w;c.h=h;
   if(pSprites.size>600)pSprites.clear();pSprites.set(key,c);return c}
-const P_DEF={rate:3,speed:60,speedVar:.3,dir:90,spread:15,sway:0,swayRate:.3,curve:0,spin:0,size:24,sizeVar:.4,opacity:.9,flicker:0,life:0,origin:'edges',face:false,shakeRate:8,shakeAmt:3};
+/* built-in particles: drawn shapes, no images needed. Each shape/colour/size/softness/glow is drawn once and reused. */
+const P_LOOKS=[['glow','Glowing dot'],['dot','Soft dot'],['flake','Snowflake'],['spark','Sparkle (4-point star)'],['streak','Streak (rain, shooting stars)'],['petal','Petal'],['square','Confetti piece'],['ring','Bubble']];
+const pLook=cfg=>cfg.look||((cfg.images||[]).length?'images':'glow');
+function hexHue(hex,deg){const n=parseInt((hex||'#ffffff').slice(1),16);let r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;let h=0,s2=0;
+  if(d){s2=d/(1-Math.abs(2*l-1));h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}
+  h=(h+deg+360)%360;const c=(1-Math.abs(2*l-1))*s2,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+  const [a,bb,cc]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return '#'+[a,bb,cc].map(v=>Math.round((v+m)*255).toString(16).padStart(2,'0')).join('')}
+function shapeSprite(look,color,soft,glow,size){
+  const dpr=Math.min(2,devicePixelRatio||1),sz=Math.max(2,Math.round(size/2)*2),key=[look,color,soft,glow,sz,dpr].join('|');
+  let c=pSprites.get(key);if(c)return c;
+  const pad=Math.ceil(sz*glow*.9)+2,W=look==='streak'?sz+pad*2:sz+pad*2,H=look==='streak'?Math.max(4,sz*.12)+pad*2:sz+pad*2;
+  c=document.createElement('canvas');c.width=Math.ceil(W*dpr);c.height=Math.ceil(H*dpr);c.w=W;c.h=H;
+  const x=c.getContext('2d');x.scale(dpr,dpr);x.translate(W/2,H/2);const r=sz/2;
+  const rgba=a=>{const n=parseInt(color.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
+  if(glow>0&&look!=='glow'){x.shadowColor=rgba(.9);x.shadowBlur=sz*glow*.7}
+  if(look==='glow'||look==='dot'){
+    if(glow>0){const R=r+sz*glow*.9,g=x.createRadialGradient(0,0,0,0,0,R);g.addColorStop(0,rgba(.35*glow+.1));g.addColorStop(1,rgba(0));x.fillStyle=g;x.beginPath();x.arc(0,0,R,0,7);x.fill()}
+    const core=Math.max(.02,1-soft*.95),g=x.createRadialGradient(0,0,0,0,0,r);
+    if(look==='glow')g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(look==='glow'?Math.min(.99,core*.35+.05):0,rgba(1));g.addColorStop(Math.min(.995,core),rgba(look==='glow'?.9:1));g.addColorStop(1,rgba(0));
+    x.fillStyle=g;x.beginPath();x.arc(0,0,r,0,7);x.fill()}
+  else if(look==='flake'){x.strokeStyle=rgba(1);x.lineCap='round';x.lineWidth=Math.max(1,sz*.07*(1-soft*.4));
+    for(let k=0;k<6;k++){x.save();x.rotate(k*Math.PI/3);x.beginPath();x.moveTo(0,0);x.lineTo(r,0);
+      for(const t of [.45,.7]){x.moveTo(r*t,0);x.lineTo(r*t+r*.2,-r*.18);x.moveTo(r*t,0);x.lineTo(r*t+r*.2,r*.18)}x.stroke();x.restore()}}
+  else if(look==='spark'){x.fillStyle=rgba(1);const k2=r*(.12+.25*soft);x.beginPath();
+    for(let k=0;k<4;k++){const a=k*Math.PI/2;x.lineTo(Math.cos(a)*r,Math.sin(a)*r);x.lineTo(Math.cos(a+Math.PI/4)*k2,Math.sin(a+Math.PI/4)*k2)}x.closePath();x.fill()}
+  else if(look==='streak'){const h=Math.max(1.5,sz*.06),g=x.createLinearGradient(-r,0,r,0);g.addColorStop(0,rgba(0));g.addColorStop(.8,rgba(.9));g.addColorStop(1,rgba(1));
+    x.fillStyle=g;x.beginPath();x.ellipse(0,0,r,h,0,0,7);x.fill()}
+  else if(look==='petal'){const g=x.createLinearGradient(-r,0,r,0);g.addColorStop(0,rgba(1));g.addColorStop(1,'rgba(255,255,255,.85)');x.fillStyle=g;
+    x.beginPath();x.moveTo(-r,0);x.bezierCurveTo(-r*.4,-r*.75,r*.55,-r*.6,r,-r*.12);x.lineTo(r*.78,0);x.lineTo(r,r*.12);x.bezierCurveTo(r*.55,r*.6,-r*.4,r*.75,-r,0);x.fill()}
+  else if(look==='square'){x.fillStyle=rgba(1);x.fillRect(-r*.6,-r*.32,r*1.2,r*.64)}
+  else if(look==='ring'){x.strokeStyle=rgba(.85);x.lineWidth=Math.max(1,sz*.06);x.beginPath();x.arc(0,0,r*.92,0,7);x.stroke();
+    x.shadowBlur=0;x.fillStyle=rgba(.12);x.fill();x.fillStyle='rgba(255,255,255,.7)';x.beginPath();x.ellipse(-r*.35,-r*.4,r*.18,r*.1,-.7,0,7);x.fill()}
+  if(pSprites.size>600)pSprites.clear();pSprites.set(key,c);return c}
+const P_DEF={rate:3,speed:60,speedVar:.3,dir:90,spread:15,sway:0,swayRate:.3,curve:0,spin:0,size:24,sizeVar:.4,opacity:.9,flicker:0,life:0,origin:'edges',face:false,shakeRate:8,shakeAmt:3,pcolor:'#ffffff',hueVar:0,soft:.5,glow:.3};
 const P_PRESETS={
-  snow:['Snow, falling from the top right',{rate:6,speed:55,speedVar:.35,dir:120,spread:12,sway:22,swayRate:.25,curve:0,spin:20,size:16,sizeVar:.6,opacity:.85,flicker:0,life:0,origin:'edges',face:false}],
-  snowdown:['Snow, falling straight down',{rate:6,speed:45,speedVar:.35,dir:90,spread:6,sway:25,swayRate:.2,curve:0,spin:15,size:16,sizeVar:.6,opacity:.85,flicker:0,life:0,origin:'edges',face:false}],
-  blizzard:['Blizzard, blowing sideways',{rate:25,speed:420,speedVar:.3,dir:160,spread:8,sway:8,swayRate:.6,curve:0,spin:60,size:12,sizeVar:.6,opacity:.8,flicker:0,life:0,origin:'edges',face:false}],
-  embers:['Embers, drifting up in curves',{rate:5,speed:70,speedVar:.4,dir:-90,spread:25,sway:12,swayRate:.5,curve:30,spin:0,size:9,sizeVar:.6,opacity:1,flicker:.6,life:6,origin:'edges',face:false}],
-  petals:['Petals / leaves, floating down',{rate:3,speed:50,speedVar:.35,dir:115,spread:20,sway:45,swayRate:.22,curve:8,spin:90,size:26,sizeVar:.4,opacity:.95,flicker:0,life:0,origin:'edges',face:false}],
-  rain:['Rain, slanted',{rate:35,speed:950,speedVar:.15,dir:100,spread:2,sway:0,swayRate:.3,curve:0,spin:0,size:34,sizeVar:.3,opacity:.5,flicker:0,life:0,origin:'edges',face:true}],
-  fireflies:['Fireflies / dust motes, wandering',{rate:1.5,speed:18,speedVar:.5,dir:0,spread:180,sway:10,swayRate:.3,curve:40,spin:0,size:10,sizeVar:.5,opacity:.9,flicker:.7,life:7,origin:'anywhere',face:false}],
-  sparkles:['Sparkles, twinkling in place',{rate:4,speed:0,speedVar:0,dir:0,spread:0,sway:0,swayRate:.3,curve:0,spin:45,size:18,sizeVar:.6,opacity:1,flicker:.3,life:1.2,origin:'anywhere',face:false}],
-  bubbles:['Bubbles, rising and wobbling',{rate:2.5,speed:45,speedVar:.4,dir:-90,spread:8,sway:18,swayRate:.4,curve:0,spin:0,size:22,sizeVar:.6,opacity:.8,flicker:0,life:0,origin:'edges',face:false}],
-  ash:['Ash / dust, blowing across',{rate:4,speed:35,speedVar:.5,dir:10,spread:20,sway:15,swayRate:.2,curve:10,spin:25,size:10,sizeVar:.6,opacity:.6,flicker:.2,life:0,origin:'edges',face:false}],
-  confetti:['Confetti, tumbling down',{rate:14,speed:150,speedVar:.4,dir:90,spread:20,sway:20,swayRate:.8,curve:0,spin:320,size:14,sizeVar:.4,opacity:1,flicker:0,life:0,origin:'edges',face:false}],
-  stars:['Shooting stars, streaking across',{rate:.4,speed:700,speedVar:.3,dir:155,spread:10,sway:0,swayRate:.3,curve:0,spin:0,size:60,sizeVar:.4,opacity:1,flicker:0,life:0,origin:'edges',face:true}],
+  snow:['Snow, falling from the top right',{rate:6,speed:55,speedVar:.35,dir:120,spread:12,sway:22,swayRate:.25,curve:0,spin:20,size:16,sizeVar:.6,opacity:.85,flicker:0,life:0,origin:'edges',face:false,look:'dot',pcolor:'#ffffff',hueVar:0,soft:0.6,glow:0.2}],
+  snowdown:['Snow, falling straight down',{rate:6,speed:45,speedVar:.35,dir:90,spread:6,sway:25,swayRate:.2,curve:0,spin:15,size:16,sizeVar:.6,opacity:.85,flicker:0,life:0,origin:'edges',face:false,look:'flake',pcolor:'#eaf4ff',hueVar:0,soft:0.3,glow:0.25}],
+  blizzard:['Blizzard, blowing sideways',{rate:25,speed:420,speedVar:.3,dir:160,spread:8,sway:8,swayRate:.6,curve:0,spin:60,size:12,sizeVar:.6,opacity:.8,flicker:0,life:0,origin:'edges',face:false,look:'dot',pcolor:'#ffffff',hueVar:0,soft:0.7,glow:0.1}],
+  embers:['Embers, drifting up in curves',{rate:5,speed:70,speedVar:.4,dir:-90,spread:25,sway:12,swayRate:.5,curve:30,spin:0,size:9,sizeVar:.6,opacity:1,flicker:.6,life:6,origin:'edges',face:false,look:'glow',pcolor:'#ff8a2a',hueVar:12,soft:0.5,glow:0.8}],
+  petals:['Petals / leaves, floating down',{rate:3,speed:50,speedVar:.35,dir:115,spread:20,sway:45,swayRate:.22,curve:8,spin:90,size:26,sizeVar:.4,opacity:.95,flicker:0,life:0,origin:'edges',face:false,look:'petal',pcolor:'#ffb7c9',hueVar:8,soft:0.3,glow:0}],
+  rain:['Rain, slanted',{rate:35,speed:950,speedVar:.15,dir:100,spread:2,sway:0,swayRate:.3,curve:0,spin:0,size:34,sizeVar:.3,opacity:.5,flicker:0,life:0,origin:'edges',face:true,look:'streak',pcolor:'#bcd4ff',hueVar:0,soft:0.5,glow:0}],
+  fireflies:['Fireflies / dust motes, wandering',{rate:1.5,speed:18,speedVar:.5,dir:0,spread:180,sway:10,swayRate:.3,curve:40,spin:0,size:10,sizeVar:.5,opacity:.9,flicker:.7,life:7,origin:'anywhere',face:false,look:'glow',pcolor:'#d8ff6a',hueVar:10,soft:0.6,glow:1}],
+  sparkles:['Sparkles, twinkling in place',{rate:4,speed:0,speedVar:0,dir:0,spread:0,sway:0,swayRate:.3,curve:0,spin:45,size:18,sizeVar:.6,opacity:1,flicker:.3,life:1.2,origin:'anywhere',face:false,look:'spark',pcolor:'#fff3c4',hueVar:15,soft:0.2,glow:0.6}],
+  bubbles:['Bubbles, rising and wobbling',{rate:2.5,speed:45,speedVar:.4,dir:-90,spread:8,sway:18,swayRate:.4,curve:0,spin:0,size:22,sizeVar:.6,opacity:.8,flicker:0,life:0,origin:'edges',face:false,look:'ring',pcolor:'#bfe6ff',hueVar:0,soft:0.5,glow:0}],
+  ash:['Ash / dust, blowing across',{rate:4,speed:35,speedVar:.5,dir:10,spread:20,sway:15,swayRate:.2,curve:10,spin:25,size:10,sizeVar:.6,opacity:.6,flicker:.2,life:0,origin:'edges',face:false,look:'dot',pcolor:'#9a9a9a',hueVar:0,soft:0.8,glow:0}],
+  confetti:['Confetti, tumbling down',{rate:14,speed:150,speedVar:.4,dir:90,spread:20,sway:20,swayRate:.8,curve:0,spin:320,size:14,sizeVar:.4,opacity:1,flicker:0,life:0,origin:'edges',face:false,look:'square',pcolor:'#ff4d6d',hueVar:180,soft:0,glow:0}],
+  stars:['Shooting stars, streaking across',{rate:.4,speed:700,speedVar:.3,dir:155,spread:10,sway:0,swayRate:.3,curve:0,spin:0,size:60,sizeVar:.4,opacity:1,flicker:0,life:0,origin:'edges',face:true,look:'streak',pcolor:'#ffffff',hueVar:0,soft:0.3,glow:0.6}],
 };
 const pc=(cfg,k)=>num(cfg[k],P_DEF[k]);
 function partOnScreen(cfg){const sp=Math.max(0,pc(cfg,'speed')),life=pc(cfg,'life');
   if(cfg.origin==='anywhere'||sp<1)return Math.max(.5,life>0?life:5);const trip=Math.hypot(innerWidth,innerHeight)*.75/sp;return Math.max(.5,life>0?Math.min(life,trip):trip)}
 function spawnPart(cfg,startAt,S){
   S.items=S.items||[];if(S.items.length>500)return;
-  const ids=(cfg.images||[]).filter(id=>url(id));if(!ids.length)return;
-  const R=Math.random,W=innerWidth,H=innerHeight,id=nextPhrase(ids,S),size=Math.max(2,pc(cfg,'size')*(1+(R()*2-1)*clamp(pc(cfg,'sizeVar'),0,.95)));
+  const look=pLook(cfg),ids=look==='images'?(cfg.images||[]).filter(id=>url(id)):[];if(look==='images'&&!ids.length)return;
+  const R=Math.random,W=innerWidth,H=innerHeight,id=look==='images'?nextPhrase(ids,S):null,hv=clamp(pc(cfg,'hueVar'),0,180),
+    color=hv?hexHue(cfg.pcolor||'#ffffff',Math.round((R()*2-1)*hv/10)*10):(cfg.pcolor||'#ffffff'),size=Math.max(2,pc(cfg,'size')*(1+(R()*2-1)*clamp(pc(cfg,'sizeVar'),0,.95)));
   const sp=Math.max(0,pc(cfg,'speed')*(1+(R()*2-1)*clamp(pc(cfg,'speedVar'),0,.95))),th=(pc(cfg,'dir')+(R()*2-1)*clamp(pc(cfg,'spread'),0,180))*Math.PI/180;
   const curve=pc(cfg,'curve')*(R()<.5?-1:1)*(0.5+R())*Math.PI/180,m=size+60;
   let x0,y0;
@@ -558,7 +600,7 @@ function spawnPart(cfg,startAt,S){
     const vx=Math.cos(th),vy=Math.sin(th),wx=Math.abs(vx)*H,wy=Math.abs(vy)*W;
     if(R()*(wx+wy)<wx){x0=vx>0?-m:W+m;y0=R()*H}else{y0=vy>0?-m:H+m;x0=R()*W}}
   const life=pc(cfg,'life'),t=tnow(),done=startAt?partOnScreen(cfg)*1000*startAt*.9:0;
-  S.items.push({part:true,id,size,sp,th,curve,x0,y0,t0:t-done,vis:t+(startAt?R()*1800:0),fin:startAt?1500:600,
+  S.items.push({part:true,id,look,color,soft:Math.round(clamp(pc(cfg,'soft'),0,1)*10)/10,glow:Math.round(clamp(pc(cfg,'glow'),0,1)*10)/10,size,sp,th,curve,x0,y0,t0:t-done,vis:t+(startAt?R()*1800:0),fin:startAt?1500:600,
     hold:life>0?Math.max(300,(startAt?R():0.8+R()*0.4)*life*1000):Infinity,op:clamp(pc(cfg,'opacity'),0,1)*(0.75+R()*.25),
     sway:pc(cfg,'sway'),swf:Math.max(.01,pc(cfg,'swayRate'))*(0.7+R()*.6),swp:R()*6.28,spin:pc(cfg,'spin')*(R()<.5?-1:1)*(0.5+R()),rot0:(cfg.face?0:R()*360),
     fl:clamp(pc(cfg,'flicker'),0,1),flf:1+R()*2.5,flp:R()*6.28,face:!!cfg.face,
@@ -578,13 +620,13 @@ function drawPart(x,it,t,dpr,W,H){
   if(el<it.fin)a*=el/it.fin;else if(el>it.fin+it.hold){const k=(el-it.fin-it.hold)/1000;if(k>=1)return false;a*=1-k}
   if(it.gone!=null){const k=(t-it.gone)/600;if(k>=1)return false;a*=1-k}
   if(it.fl)a*=1-it.fl*(0.5+0.5*Math.sin(s*it.flf*6.283+it.flp));
-  const c=pSprite(it.id,it.size);if(!c||a<=.003)return true;
+  const c=it.look==='images'?pSprite(it.id,it.size):shapeSprite(it.look,it.color,it.soft,it.glow,it.size);if(!c||a<=.003)return true;
   if(it.shake){const [dx,dy]=shakeAt(SHK,it.shake,it.shPer,it.shPh,t);px+=dx;py+=dy}
   x.setTransform(dpr,0,0,dpr,0,0);x.globalAlpha=a;x.translate(px,py);
   const rot=it.face?th:(it.rot0+it.spin*s)*Math.PI/180;if(rot)x.rotate(rot);
   x.drawImage(c,-c.w/2,-c.h/2,c.w,c.h);return true}
 function runLayer(S,cfg,kind){
-  S.el.classList.toggle('over',!!cfg?.over);
+  if(cfg)S.over=!!cfg.over;
   const key=kind+JSON.stringify(cfg);if(key===S.key)return;S.key=key;
   // the text changed: phrases from before fade away quickly instead of finishing their trip
   const t=tnow();for(const it of S.items||[])if(it.gone==null)it.gone=t;
@@ -1415,18 +1457,24 @@ function partUI(P,p,K,b){
      cs.onchange=()=>{const q=pageAt(+cs.value);if(!q)return;savePage(p.id,{[K.key]:JSON.parse(JSON.stringify({...q[K.key],mode:'on'}))});applyText(cur);renderPanel();toast(`✓ Copied from page ${+cs.value+1}. Edit it here freely.`,3000,'ok')};
      cs.style.marginTop='6px';P.append(cs)}}
   if(f.mode!=='on'){if(f.mode==='keep'){const e=effective(cur,K.key,v=>v&&(v.mode==='on'||v.mode==='off'));P.append(note(e?.v.mode==='on'?`Following page ${e.j+1}.`:'Not showing.'))}return}
+  const rng=(label,k,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=pc(f,k);
+    l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
+    const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
+  const lk=document.createElement('select');lk.innerHTML=[...P_LOOKS,['images','My images…']].map(([v,l])=>`<option value="${v}"${pLook(f)===v?' selected':''}>${esc(l)}</option>`).join('');
+  lk.onchange=()=>setF({look:lk.value},true);lk.style.marginTop='6px';P.append(note('Look'),lk);
+  if(pLook(f)!=='images'){
+    const c=field('Colour',`<input class="inp" type="color" value="${esc(f.pcolor||'#ffffff')}" style="height:36px;padding:2px">`);c.querySelector('input').onchange=e=>setF({pcolor:e.target.value});P.append(c);
+    P.append(rng('Colour variety','hueVar',0,180,5,v=>v?'± '+v+'° hue':'none'),rng('Softness','soft',0,1,.05,v=>Math.round(v*100)+'%'),rng('Glow','glow',0,1,.05,v=>Math.round(v*100)+'%'))}
   // images
+  if(pLook(f)==='images'){
   P.append(note('Images (one is picked at random for each particle; transparent PNGs work best):'));
   const lib=libOf('image');
   for(const a of lib){const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${f.images.includes(a.id)?' checked':''}> ${esc(a.name)}`;
     c.querySelector('input').onchange=e=>setF({images:e.target.checked?[...f.images,a.id]:f.images.filter(z=>z!==a.id)});P.append(c)}
-  {const r=document.createElement('div');r.className='row';r.append(b('Upload image',async()=>{const id=await upload('image');if(id)setF({images:[...f.images,id]},true)}));P.append(r)}
+  {const r=document.createElement('div');r.className='row';r.append(b('Upload image',async()=>{const id=await upload('image');if(id)setF({images:[...f.images,id]},true)}));P.append(r)}}
   // presets
   const ps=document.createElement('select');ps.innerHTML='<option value="">Apply a preset…</option>'+Object.entries(P_PRESETS).map(([k,[l]])=>`<option value="${k}">${esc(l)}</option>`).join('');
-  ps.onchange=()=>{const pr=P_PRESETS[ps.value];if(!pr)return;setF({...pr[1]},true);toast(`✓ ${pr[0]}. Tweak anything below.`,2500,'ok')};ps.style.marginTop='8px';P.append(ps);
-  const rng=(label,k,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=pc(f,k);
-    l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
-    const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
+  ps.onchange=()=>{const pr=P_PRESETS[ps.value];if(!pr)return;const v={...pr[1]};if(pLook(f)==='images'){delete v.look;delete v.pcolor;delete v.hueVar;delete v.soft;delete v.glow}setF(v,true);toast(`✓ ${pr[0]}. Tweak anything below.`,2500,'ok')};ps.style.marginTop='8px';P.append(ps);
   const pct=v=>Math.round(v*100)+'%',dirName=v=>{const n=['right','down-right','down','down-left','left','up-left','up','up-right'];return v+'° ('+n[Math.round((((v%360)+360)%360)/45)%8]+')'};
   const og=document.createElement('select');og.innerHTML=[['edges','Come in from off-screen'],['anywhere','Appear anywhere on screen']].map(([v,l])=>`<option value="${v}"${(f.origin||'edges')===v?' selected':''}>${l}</option>`).join('');
   og.onchange=()=>setF({origin:og.value},true);og.style.marginTop='6px';P.append(og);
@@ -1572,7 +1620,7 @@ function renderPanel(){
      const r=document.createElement('div');r.className='row';
      r.append(b('+ Add floating images',()=>{const id=uid();
        meta.tlayers=[...(meta.tlayers||[]),{id,name:'Floating images',kind:'particle'}];saveMeta();
-       savePage(p.id,{['tx_'+id]:{mode:'on',images:[],...P_PRESETS.snow[1]}});renderPanel();toast('Added. Pick a preset and add your image(s) (transparent PNGs work best).',3500,'ok')}));
+       savePage(p.id,{['tx_'+id]:{mode:'on',images:[],...P_PRESETS.snow[1]}});renderPanel();toast('Added, as gentle snow. Pick a preset, a look, or your own images.',3500,'ok')}));
      P.append(r)}
     // sound effects (this page only)
     {const fx={sounds:[],...(p.fx||{})},rnd={on:false,ids:[],vol:1,min:4,max:12,...(fx.rand||{})};
