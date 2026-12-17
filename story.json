@@ -306,12 +306,12 @@
      ],
      "vol": 1,
      "min": 8,
-     "max": 12,
+     "max": 20,
      "pv": {
       "on": true,
       "lo": -2,
       "hi": 2,
-      "speed": false
+      "speed": true
      }
     }
    }
