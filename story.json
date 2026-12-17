@@ -296,47 +296,7 @@
     "shake": false
    },
    "fx": {
-    "sounds": [
-     {
-      "id": "assets/qxy51jcq0k7k-female-giggle.mp3",
-      "vol": 0.4,
-      "delay": 0,
-      "pv": {
-       "on": true,
-       "lo": -2,
-       "hi": 2,
-       "speed": true
-      },
-      "loop": true,
-      "gap": 12
-     },
-     {
-      "id": "assets/vytzmmg727vg-female-giggle-2.mp3",
-      "vol": 0.3,
-      "delay": 0,
-      "loop": true,
-      "gap": 20,
-      "pv": {
-       "on": true,
-       "lo": -2,
-       "hi": 2,
-       "speed": true
-      }
-     },
-     {
-      "id": "assets/mmtif0nq482t-combobreak-online-audio-converter-06fgwj.mp3",
-      "vol": 0.05,
-      "delay": 0,
-      "loop": true,
-      "pv": {
-       "on": true,
-       "lo": -2,
-       "hi": 2,
-       "speed": true
-      },
-      "gap": 25
-     }
-    ],
+    "sounds": [],
     "rand": {
      "on": true,
      "ids": [
