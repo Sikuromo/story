@@ -21,6 +21,13 @@ button{cursor:pointer}
 #bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0b0a0e}
 .bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter 1.5s ease,transform 1.5s ease}
 /* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
+#bgw{position:absolute;inset:0;transform-origin:50% 50%}
+.bgl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bgx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1s ease}
+#bgov{background:center/cover no-repeat}#bgov video{width:100%;height:100%;object-fit:cover}
+#bgvig{background:radial-gradient(ellipse at center,transparent var(--vigs,45%),#000 100%)}
+#bggrain{inset:-50%;background-size:180px 180px;mix-blend-mode:overlay}
+#bgfog{inset:0;background-size:900px 600px;mix-blend-mode:screen}
 #bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);transition:opacity 1.5s ease;will-change:opacity;pointer-events:none}
 .bgl.on{opacity:1}
 .flay{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
@@ -40,7 +47,8 @@ body.bgrev #flcard{z-index:61}
 .side:active .sq{transform:scale(.94)}
 .side[disabled]{cursor:default}
 .side[disabled] .sq{visibility:hidden}
-#page{position:absolute;left:0;top:var(--pgtop,0px);width:920px;height:1000px;transform-origin:0 0;transform:scale(var(--pgs,1));padding:64px 48px 0;background:linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3));box-shadow:0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080;transition:background 1s;display:flex;flex-direction:column;overflow:hidden}
+#page{position:absolute;left:0;top:var(--pgtop,0px);width:920px;height:1000px;transform-origin:0 0;transform:scale(var(--pgs,1));padding:64px 48px 0;background:none;box-shadow:var(--pgsh,0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080);isolation:isolate;display:flex;flex-direction:column;overflow:hidden}
+#page::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--pgbg,linear-gradient(172deg,var(--pg1),var(--pg2) 55%,var(--pg3)));opacity:var(--pga,1);transition:opacity 1s}
 #pnum{position:absolute;bottom:22px;left:0;right:0;text-align:center;font:13px/1 Inter,sans-serif;letter-spacing:.06em;opacity:.85}
 #sect{position:absolute;top:0;left:0;right:0;height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 16px;font:600 12.5px/1.15 Inter,sans-serif;letter-spacing:.06em;background:#00000026;border-bottom:1px solid #ffffff1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sect[hidden]{display:none}
@@ -104,6 +112,11 @@ body.writing #text{display:none}
 .ghost{background:#ffffff14;border:1px solid var(--uiline);border-radius:8px;padding:8px 12px}
 #hud{position:fixed;left:12px;bottom:12px;z-index:30;display:flex;gap:8px}
 #hud #fxb.off{opacity:.55}
+#volw{position:relative}#volpop{position:absolute;left:0;bottom:50px;background:#000d;border:1px solid #fff3;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:10px;width:240px;color:#fff}
+#volpop.on{display:flex}#volpop input{flex:1;accent-color:#fff}#volpop b{font:600 12.5px Inter,sans-serif;min-width:38px;text-align:right}
+#volwarn{position:fixed;inset:0;z-index:95;display:none;place-items:center;background:#0008}#volwarn.on{display:grid}
+#volwarn>div{max-width:380px;margin:20px;background:#15131a;border:1px solid #fff3;border-radius:14px;padding:22px 24px;text-align:center;color:#fff;font:15px/1.5 Inter,sans-serif;box-shadow:0 20px 60px #000c}
+#volwarn button{margin-top:16px}
 #hud button{background:#0008;border:1px solid #fff3;border-radius:999px;width:40px;height:40px;display:grid;place-items:center;color:#fff}
 #tools{position:fixed;top:10px;right:12px;z-index:33;display:none;gap:8px}
 body.editor #tools{display:flex}
@@ -125,12 +138,20 @@ textarea.inp{min-height:80px;resize:vertical}
 .vol.vnum{grid-template-columns:auto 1fr auto}.vol .nb{display:flex;align-items:center;gap:4px}.vol .nb input{width:68px;padding:3px 5px;font-size:12.5px}.vol .nb i{font-style:normal;font-size:12px;opacity:.7;white-space:nowrap}
 .chk{display:flex;gap:6px;align-items:center;flex:0 0 auto !important}
 .chk input{flex:none}
+details.psec{border-bottom:1px solid var(--uiline);margin:0 -4px}details.psec>summary{cursor:pointer;list-style:none;padding:11px 4px;font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;opacity:.85;display:flex;align-items:center;gap:8px;user-select:none}
+details.psec>summary::-webkit-details-marker{display:none}details.psec>summary::before{content:'▸';transition:transform .15s;opacity:.7}details.psec[open]>summary::before{transform:rotate(90deg)}
+details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uiline);border-radius:8px;margin:6px 0;padding:0 8px}details.psec.sub>summary{font-size:11.5px;padding:9px 0}details.psec.sub>.psb{padding:0 0 10px}
 .note{opacity:.6;font-size:12.5px;margin:4px 0}
 .sec{border-top:1px solid var(--uiline);padding-top:4px}
 #menu{position:fixed;z-index:100;display:none;background:#1b1a22;border:1px solid #fff3;border-radius:8px;padding:6px;min-width:200px;max-height:80vh;overflow:auto;box-shadow:0 10px 30px #000c}
 #menu .h{font-size:11px;opacity:.55;padding:6px 8px 2px;letter-spacing:.05em}
 #menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;border-radius:5px;font-size:14px}
 #menu button:hover{background:#ffffff17}
+#menu .cwheel{padding:8px;border-top:1px solid #fff2;margin-top:4px;display:grid;gap:6px;justify-items:center}
+#menu .cwheel canvas{cursor:crosshair;touch-action:none}
+.cwr{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:6px;width:100%;font-size:12px;opacity:.85}
+.cwsw{width:100%;text-align:center;font:12px monospace;padding:4px;border-radius:5px;border:1px solid #fff3;text-shadow:0 0 3px #000}
+.hl{padding:0 .12em;border-radius:.15em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #cse{position:fixed;inset:0;z-index:70;background:#0d0c12f2;display:none;overflow:auto;padding:16px}
 #cse.on{display:block}
 #cse header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:-16px;background:#0d0c12;padding:10px 0;z-index:2}
@@ -167,7 +188,7 @@ textarea.inp{min-height:80px;resize:vertical}
 </style>
 </head>
 <body>
-<div id="bg"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div><div id="bgdim"></div></div>
+<div id="bg"><div id="bgw"><div class="bgl" id="bgA"></div><div class="bgl" id="bgB"></div></div><div class="bgx" id="bgov"></div><div class="bgx" id="bgtint"></div><div class="bgx" id="bgfog"></div><div class="bgx" id="bgvig"></div><div class="bgx" id="bggrain"></div><div class="bgx" id="bgflk" style="background:#000"></div><div id="bgdim"></div></div><svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="warpf" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence id="warpt" type="fractalNoise" baseFrequency="0.008" numOctaves="2" seed="3"/><feDisplacementMap id="warpd" in="SourceGraphic" scale="20" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div id="float" class="flay"></div><div id="still" class="flay"></div>
 <main id="stage">
   <button class="side" id="prev" aria-label="Previous page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M9 0v12L0 6z" fill="currentColor"/></svg></span></button>
@@ -179,7 +200,8 @@ textarea.inp{min-height:80px;resize:vertical}
 </main>
 <div id="flashB"></div><div id="flash"></div>
 <div id="cut"><div id="cam"><div id="cstage"></div></div><div id="ctext"></div><button id="skip">Skip ›</button></div>
-<div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="fsb" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24"><path id="fsp" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fxb" aria-label="Effects over the page" title="Effects over the page"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#fff"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="#fff"/><path id="fxx" d="M4 20L20 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="fsb" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24"><path id="fsp" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fxb" aria-label="Effects over the page" title="Effects over the page"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#fff"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="#fff"/><path id="fxx" d="M4 20L20 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><span id="volw"><button id="volb" aria-label="Volume" title="Volume"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path id="volw1" d="M16 9a4 4 0 010 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path id="volw2" d="M18.5 6.5a7.5 7.5 0 010 11" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><span id="volpop"><input type="range" min="0" max="100" step="1" aria-label="Volume"><b></b></span></span></div>
+<div id="volwarn" role="dialog"><div>🔊 Sound is really important in this story, so please make sure it's audible.<br><button class="big">OK</button></div></div>
 <div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button></div>
 <aside id="panel"></aside>
 <div id="menu"></div>
@@ -227,7 +249,7 @@ function inline(h){
           .replace(/\*(?!\s)(.+?)\*/g,'<em>$1</em>')
           .replace(/#{2,}/g,m=>`<span class="redact" role="img" aria-label="redacted" style="width:${(m.length*.55).toFixed(2)}em"></span>`);
 }
-function openTag(t){return t.k==='f'?`<span style="font-family:'${safeName(t.v)}',serif">`:`<span style="font-size:${clamp(num(t.v,1),.3,8)}em;line-height:1.35">`}
+function openTag(t){return t.k==='f'?`<span style="font-family:'${safeName(t.v)}',serif">`:t.k==='c'?`<span style="color:${t.v}">`:t.k==='h'?`<span class="hl" style="background:${t.v}">`:`<span style="font-size:${clamp(num(t.v,1),.3,8)}em;line-height:1.35">`}
 function render(src){
   const stack=[];let out='';
   const parts=String(src||'').replace(/\r/g,'').split(/(\n{2,})/);
@@ -237,9 +259,9 @@ function render(src){
     if(/^\s*(-{3,}|_{3,})\s*$/.test(p)){out+='<hr class="brk">';continue}   // a line of --- or ___ on its own is a divider line
     let o=stack.map(openTag).join('');
     const h=inline(esc(p)).replace(/\n/g,'<br>');
-    for(const part of h.split(/(\[f:[^\]<\n]{1,60}\]|\[\/f\]|\[s:[\d.]{1,5}\]|\[\/s\])/)){
-      if(/^\[[fs]:/.test(part)){const t={k:part[1],v:part.slice(3,-1)};stack.push(t);o+=openTag(t)}
-      else if(part==='[/f]'||part==='[/s]'){
+    for(const part of h.split(/(\[f:[^\]<\n]{1,60}\]|\[s:[\d.]{1,5}\]|\[c:#[0-9a-fA-F]{6}\]|\[h:#[0-9a-fA-F]{8}\]|\[\/[fsch]\])/)){
+      if(/^\[[fsch]:/.test(part)){const t={k:part[1],v:part.slice(3,-1)};stack.push(t);o+=openTag(t)}
+      else if(/^\[\/[fsch]\]$/.test(part)){
         const i=stack.map(t=>t.k).lastIndexOf(part[2]);
         if(i>=0){const above=stack.splice(i);above.shift();o+='</span>'.repeat(above.length+1)+above.map(openTag).join('');stack.push(...above)}
       } else o+=part;
@@ -259,9 +281,11 @@ function loadFonts(){
 
 /* ---------- audio ---------- */
 let AC=null,master,musicBus,sfxBus,muted=false;
+// reader's volume (whole story), kept on this device
+let rVol=(()=>{try{const v=parseFloat(localStorage.getItem('story-vol'));return isNaN(v)?1:Math.min(1,Math.max(0,v))}catch(e){return 1}})();
 function audioInit(){
   if(AC){AC.resume();return}
-  try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination);
+  try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=rVol;master.connect(AC.destination);
   musicBus=AC.createGain();musicBus.connect(master);sfxBus=AC.createGain();sfxBus.connect(master);AC.resume()}catch(e){AC=null}
 }
 function ramp(g,v,s){if(!AC)return;const t=AC.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);if(s>0)g.gain.linearRampToValueAtTime(v,t+s);else g.gain.setValueAtTime(v,t)}
@@ -292,15 +316,20 @@ const M={cur:null,pos:{},gen:0};
 function effFlip(i){const e=effective(i,'sfx',v=>!!v);return e&&e.v!=='none'?{id:e.v,vol:clamp(num(e.p.sfxVol,1),0,1.5),j:e.j}:null}
 // effects lock: a locked page is a wall for effect settings (floating text, still text, extra text and image
 // layers, background sounds): nothing set on earlier pages reaches it or the pages after it
-const isFxField=k=>k==='float'||k==='still'||k==='amb'||String(k).startsWith('tx_');
+const LOCKF=['bg','bgBright','bgScale','bgSx','bgSy','pstyle','bgfill','bgfx','music','sfx','amb','float','still'];
+const isFxField=k=>LOCKF.includes(k)||String(k).startsWith('tx_');
 function effective(i,field,isSet){const fx=isFxField(field);for(let j=i;j>=0;j--){const p=pageAt(j);if(p&&isSet(p[field]))return {v:p[field],j,p};if(fx&&p?.fxLock)return null}return null}
-function fxFields(){return ['float','still','amb',...(meta.tlayers||[]).map(t=>'tx_'+t.id)]}
-const fxSet={float:f=>f&&(f.mode==='on'||f.mode==='off'),still:f=>f&&(f.mode==='on'||f.mode==='off'),amb:m=>m&&(m.mode==='play'||m.mode==='stop')};
+function fxFields(){return [...LOCKF,...(meta.tlayers||[]).map(t=>'tx_'+t.id)]}
+const fxSet={bg:v=>!!v,sfx:v=>!!v,bgBright:v=>typeof v==='number',bgScale:v=>typeof v==='number',bgSx:v=>typeof v==='number',bgSy:v=>typeof v==='number',pstyle:v=>!!v,bgfill:v=>!!v,bgfx:v=>!!v,music:m=>m&&(m.mode==='play'||m.mode==='stop'),float:f=>f&&(f.mode==='on'||f.mode==='off'),still:f=>f&&(f.mode==='on'||f.mode==='off'),amb:m=>m&&(m.mode==='play'||m.mode==='stop')};
 function setFxLock(p,on){
   if(on){// keep the page looking exactly as it does now: what it was inheriting is copied onto it
     const i=order().indexOf(p.id),snap={},patch={fxLock:true};
     for(const k of fxFields()){const is=fxSet[k]||fxSet.float;if(is(p[k]))continue;const e=effective(i,k,is);
-      const v=e?JSON.parse(JSON.stringify(e.v)):(k==='amb'?{mode:'stop',sounds:[]}:{mode:'off'});patch[k]=v;snap[k]=JSON.stringify(v)}
+      const none={amb:{mode:'stop',sounds:[]},music:{mode:'stop'},bg:'-',sfx:'none'};
+      if(!e&&!(k in none)&&!k.startsWith('tx_')&&k!=='float'&&k!=='still')continue;   // numeric/style settings with nothing set stay at their defaults
+      const v=e?JSON.parse(JSON.stringify(e.v)):(none[k]||{mode:'off'});if(k==='music'&&e&&v.mode==='play')v.from=e.v.from||e.p.id;   // same song keeps playing
+      patch[k]=v;snap[k]=JSON.stringify(v);
+      if(k==='sfx'&&e&&e.p.sfxVol!=null&&p.sfxVol==null){patch.sfxVol=e.p.sfxVol;snap.sfxVol=JSON.stringify(e.p.sfxVol)}}
     patch.lockSnap=snap;savePage(p.id,patch)}
   else{const q={...pages[p.id]};for(const [k,v] of Object.entries(q.lockSnap||{}))if(JSON.stringify(q[k])===v)delete q[k];delete q.fxLock;delete q.lockSnap;pages[p.id]=q;savePage(p.id,{})}
 }
@@ -328,7 +357,7 @@ function applyMusic(i,turned){
   if(!AC)return;
   const e=effective(i,'music',m=>m&&(m.mode==='play'||m.mode==='stop'));
   const cfg=e&&e.v.mode==='play'&&e.v.song?e.v:null;
-  const key=cfg?e.p.id+'|'+cfg.song+'|'+(cfg.second?.song||'')+'|'+(cfg.loop!==false)+(cfg.second?.loop!==false):'none';
+  const key=cfg?(cfg.from||e.p.id)+'|'+cfg.song+'|'+(cfg.second?.song||'')+'|'+(cfg.loop!==false)+(cfg.second?.loop!==false):'none';
   if((M.cur?.key||'none')===key){const c=M.cur;if(c&&!c.pending){c.sec?ramp(c.sec.g,vol2(cfg),.4):c.tr&&ramp(c.tr.g,vol1(cfg),.4)}return}
   const gen=++M.gen,old=M.cur,xf=num(meta?.xf,3);
   const useX=cfg?cfg.xfade!==false:true;
@@ -365,7 +394,53 @@ function applyMusic(i,turned){
 let curBg=null,bgFlip=false;const palCache={};
 const effNum=(i,k,lo,hi)=>{const e=effective(i,k,v=>typeof v==='number');return e?clamp(e.v,lo,hi):1};
 const effBright=i=>effNum(i,'bgBright',0,2),effScale=i=>effNum(i,'bgScale',.5,3),effSx=i=>effNum(i,'bgSx',.5,3),effSy=i=>effNum(i,'bgSy',.5,3);
+let pInk=null;
+function applyPageStyle(i){
+  const r=document.documentElement.style,v=effective(i,'pstyle',x=>!!x)?.v||{},a=clamp(num(v.alpha,1),0,1);
+  if(v.mode==='solid')r.setProperty('--pgbg',v.c1||'#222');else if(v.mode==='gradient')r.setProperty('--pgbg',`linear-gradient(${num(v.angle,172)}deg,${v.c1||'#2a2530'},${v.c2||'#1a1820'})`);else r.removeProperty('--pgbg');
+  r.setProperty('--pga',String(a));
+  if(a<1)r.setProperty('--pgsh',`0 0 0 1px rgba(255,255,255,${(.12*a).toFixed(3)}),0 24px 70px rgba(0,0,0,${(.9*a).toFixed(3)}),0 0 140px rgba(0,0,0,${(.5*a).toFixed(3)})`);else r.removeProperty('--pgsh');
+  const ink=v.ink&&v.ink!=='auto'?v.ink:null;if(ink!==pInk){pInk=ink;if(pInk)r.setProperty('--ink',pInk);else setPageColors(curBg)}
+  const bf=effective(i,'bgfill',x=>!!x)?.v;
+  $('#bg').style.background=!bf||bf.mode==='none'?'':bf.mode==='solid'?(bf.c1||'#000'):`linear-gradient(${num(bf.angle,160)}deg,${bf.c1||'#1b1030'},${bf.c2||'#000'})`;
+  applyBgFx(i);
+}
+let grainUrl=null,fogUrl=null,warpRaf=0,bgfxKey='';
+function noiseTile(){if(grainUrl)return grainUrl;const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d'),d=x.createImageData(180,180);for(let k=0;k<d.data.length;k+=4){const v=Math.random()*255;d.data[k]=d.data[k+1]=d.data[k+2]=v;d.data[k+3]=255}x.putImageData(d,0,0);return grainUrl=c.toDataURL()}
+function fogTile(){if(fogUrl)return fogUrl;const c=document.createElement('canvas');c.width=900;c.height=600;const x=c.getContext('2d');
+  for(let k=0;k<70;k++){const px=Math.random()*900,py=Math.random()*600,r=60+Math.random()*160;
+    for(const [dx,dy] of [[0,0],[900,0],[-900,0],[0,600],[0,-600]]){const g=x.createRadialGradient(px+dx,py+dy,0,px+dx,py+dy,r);g.addColorStop(0,`rgba(255,255,255,${(.1+Math.random()*.15).toFixed(2)})`);g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(px+dx,py+dy,r,0,7);x.fill()}}return fogUrl=c.toDataURL()}
+const BGFX_DEF={sat:1,contrast:1,hue:0,sepia:0,tint:'#ff7a00',tintAmt:0,tintBlend:'color',vig:0,vigSize:45,grain:0,fog:0,fogSpeed:20,warp:0,warpSpeed:.3,warpSize:.008,zoom:0,zoomSpeed:20,drift:0,shake:0,shakeSpeed:8,flicker:0,flickerSpeed:6,pulse:0,pulseSpeed:4,ov:null,ovAmt:.6,ovBlend:'screen'};
+function applyBgFx(i){
+  const v={...BGFX_DEF,...(effective(i,'bgfx',x=>!!x)?.v||{})},key=JSON.stringify(v);if(key===bgfxKey)return;bgfxKey=key;
+  const W=$('#bgw'),B=$('#bg'),set=(id,op,css)=>{const el=$('#'+id);el.style.opacity=String(op);if(css)Object.assign(el.style,css);return el};
+  const fl=[];if(v.sat!==1)fl.push(`saturate(${v.sat})`);if(v.contrast!==1)fl.push(`contrast(${v.contrast})`);if(v.hue)fl.push(`hue-rotate(${v.hue}deg)`);if(v.sepia)fl.push(`sepia(${v.sepia})`);if(v.warp>0)fl.push('url(#warpf)');
+  W.style.filter=fl.join(' ');
+  set('bgtint',v.tintAmt,{background:v.tint,mixBlendMode:v.tintBlend});
+  set('bgvig',v.vig);document.documentElement.style.setProperty('--vigs',(100-clamp(v.vigSize,5,95))+'%');
+  const gr=set('bggrain',v.grain*.6,v.grain?{backgroundImage:`url(${noiseTile()})`}:null);gr.getAnimations().forEach(a=>a.cancel());
+  if(v.grain)gr.animate([0,1,2,3,4,5,6].map(()=>({transform:`translate(${(Math.random()*30-15).toFixed(1)}%,${(Math.random()*30-15).toFixed(1)}%)`})),{duration:600,iterations:Infinity,easing:'steps(7)'});
+  const fg=set('bgfog',v.fog,v.fog?{backgroundImage:`url(${fogTile()})`}:null);fg.getAnimations().forEach(a=>a.cancel());
+  if(v.fog)fg.animate([{backgroundPosition:'0 0'},{backgroundPosition:'900px 60px'}],{duration:Math.max(2,900/Math.max(.5,v.fogSpeed))*1000,iterations:Infinity});
+  // overlay file (image, GIF or looping video) on top of the background
+  const ov=$('#bgov');ov.querySelector('video')?.remove();ov.style.backgroundImage='none';ov.style.mixBlendMode=v.ovBlend;ov.style.opacity=v.ov&&url(v.ov)?String(v.ovAmt):'0';
+  if(v.ov&&url(v.ov)){if(isVid(v.ov))bgVideo(ov,v.ov);else ov.style.backgroundImage=`url("${url(v.ov)}")`}
+  // camera moves: slow zoom and drift on the image; shake on the whole background
+  W.getAnimations().forEach(a=>a.cancel());
+  if(v.zoom||v.drift){const z=1+v.zoom*.25,d=v.drift*4;W.animate([{transform:'scale(1) translate(0,0)'},{transform:`scale(${z}) translate(${d}%,${-d*.6}%)`}],{duration:Math.max(2,120/Math.max(1,v.zoomSpeed))*1000,iterations:Infinity,direction:'alternate',easing:'ease-in-out'})}
+  B.getAnimations().forEach(a=>a.cancel());
+  if(v.shake){const a=v.shake,pts=[];for(let k=0;k<8;k++)pts.push({transform:`translate(${((Math.random()*2-1)*a).toFixed(1)}px,${((Math.random()*2-1)*a).toFixed(1)}px)`});pts.push(pts[0]);
+    B.animate(pts,{duration:8000/Math.max(1,v.shakeSpeed),iterations:Infinity})}
+  // flicker (irregular, like a failing light) and pulse (slow breathing light), both as a darkening layer
+  const fk=$('#bgflk');fk.getAnimations().forEach(a=>a.cancel());fk.style.opacity='0';
+  if(v.flicker){const k=[];for(let n=0;n<12;n++)k.push({opacity:+(Math.random()<.35?v.flicker*(.5+Math.random()*.5):v.flicker*Math.random()*.15).toFixed(2)});k.push(k[0]);fk.animate(k,{duration:12000/Math.max(1,v.flickerSpeed),iterations:Infinity,easing:'steps(1)'})}
+  else if(v.pulse)fk.animate([{opacity:0},{opacity:v.pulse},{opacity:0}],{duration:12000/Math.max(1,v.pulseSpeed),iterations:Infinity,easing:'ease-in-out'});
+  cancelAnimationFrame(warpRaf);
+  if(v.warp>0){const T=$('#warpt'),Dm=$('#warpd'),f0=v.warpSize;Dm.setAttribute('scale',String(v.warp*60));let last=0;
+    const tick=t=>{warpRaf=requestAnimationFrame(tick);if(t-last<33)return;last=t;const s=t/1000*v.warpSpeed;T.setAttribute('baseFrequency',`${(f0*(1+.25*Math.sin(s))).toFixed(5)} ${(f0*(1+.25*Math.cos(s*.8))).toFixed(5)}`)};warpRaf=requestAnimationFrame(tick)}
+}
 function applyBright(i){
+  applyPageStyle(i);
   // a page can snap straight to its brightness (e.g. a sudden dark scene) instead of fading
   const snap=pageAt(i)?.bgFade===false,els=snap?[$('#bgdim'),...document.querySelectorAll('.bgl')]:[];
   if(snap){for(const el of els)el.style.transition='none';requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const el of els)el.style.transition=''}))}
@@ -374,6 +449,7 @@ function applyBright(i){
 function setBgVars(i){const r=document.documentElement.style,bb=effBright(i);r.setProperty('--bgb',String(bb));r.setProperty('--bgbh',String(Math.max(1,bb)));r.setProperty('--bgdim',String(Math.max(0,1-bb)));r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
 function effBg(i){const e=effective(i,'bg',v=>!!v);return e&&e.v!=='-'?e.v:null}
 async function palette(id){
+  if(isVid(id))return null;
   if(palCache[id])return palCache[id];
   try{
     const img=xo(new Image());img.src=url(id);await img.decode();
@@ -389,11 +465,15 @@ async function palette(id){
 }
 async function setPageColors(id){
   const r=document.documentElement.style;const p=id?await palette(id):null;
-  r.setProperty('--pg1',p?.a||'#1f1c24');r.setProperty('--pg2',p?.b||'#2a2530');r.setProperty('--pg3',p?.c||'#1a1820');r.setProperty('--ink',p?.ink||'#efe9df');
+  r.setProperty('--pg1',p?.a||'#1f1c24');r.setProperty('--pg2',p?.b||'#2a2530');r.setProperty('--pg3',p?.c||'#1a1820');r.setProperty('--ink',pInk||p?.ink||'#efe9df');
 }
+const isVid=id=>!!id&&((meta?.lib||[]).find(a=>a.id===id)?.kind==='video'||/\.(mp4|webm|mov|m4v)$/i.test(id));
+function bgVideo(el,id){el.querySelector('video')?.remove();if(!isVid(id))return;const v=xo(document.createElement('video'));v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('playsinline','');v.src=url(id);el.append(v);v.play().catch(()=>{})}
 function setBgLayer(id){
   const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
-  on.style.backgroundImage=id?`url("${url(id)}")`:'none';on.classList.add('on');off.classList.remove('on');curBg=id;
+  // looping videos play in the layer itself (muted); GIFs animate as images
+  on.style.backgroundImage=id&&!isVid(id)?`url("${url(id)}")`:'none';bgVideo(on,id);on.classList.add('on');off.classList.remove('on');curBg=id;
+  setTimeout(()=>{if(!off.classList.contains('on'))off.querySelector('video')?.remove()},1400);
 }
 /* A new background shows over everything: it fades in blurred, comes into focus, then softens back into the
    blurred backdrop while the page blurs in. Only opacity is animated (a sharp copy crossfades over a pre-blurred
@@ -403,12 +483,13 @@ async function bgLoad(id){try{const im=new Image();im.src=url(id);await Promise.
 function flashSet(id){for(const el of [$('#flash'),$('#flashB')]){el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0';el.style.backgroundImage=`url("${url(id)}")`}}
 // used while a title card is up: the blurred image fades in with the card, and comes into focus as the card fades out
 function bgPrep(id){
-  const link={};document.body.classList.add('undercard');flashSet(id);$('#stage').style.opacity='0';
+  const link={};document.body.classList.add('undercard');flashSet(id);{const s=$('#stage');s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition=''}
   bgLoad(id);$('#flashB').animate([{opacity:0},{opacity:1}],{duration:850,delay:200,fill:'forwards',easing:'ease-out'});
   link.onEnd=()=>{link.sharp=fadeEl($('#flash'),0,1,550,'ease-in-out')};
   return link;
 }
 async function bgReveal(id,quick,link){
+  if(isVid(id))quick=true;
   setPageColors(id);
   const F=$('#flash'),B=$('#flashB'),st=$('#stage'),pg=$('#page');
   if(quick||!id){if(link){flashSet(id);document.body.classList.remove('undercard');st.style.opacity='1'}setBgLayer(id);return}
@@ -420,8 +501,7 @@ async function bgReveal(id,quick,link){
   await sleep(clamp(num(meta?.bgHold,0.4),0,10)*1000);
   $('#box').scrollTop=0;showText();
   st.style.transition='opacity .7s ease';st.style.opacity='1';
-  pg.style.willChange='filter,opacity';tlLiteUntil=performance.now()+950;
-  pg.animate([{filter:'blur(9px)'},{filter:'blur(0px)'}],{duration:700,easing:'ease-out'}).onfinish=()=>{pg.style.willChange=''};
+  tlLiteUntil=performance.now()+950;   // the page fades in with opacity only: blurring the whole page every frame was the slow part
   await fadeEl(F,1,0,900,'ease-in-out');
   F.getAnimations().forEach(a=>a.cancel());F.style.opacity='0';document.body.classList.remove('undercard','bgrev');st.style.transition='';tlTurnAt=tnow();
 }
@@ -478,6 +558,20 @@ function tlCanvas(w){let c=tlCv[w];if(!c){const cv=document.createElement('canva
   const id={u:'float',o:'flover',c:'flcard'}[w];let host=$('#'+id);if(!host){host=document.createElement('div');host.id=id;host.className='flay'+(w==='u'?'':' over');document.body.append(host)}host.append(cv);c=tlCv[w]={cv,x:cv.getContext('2d'),used:false}}return c}
 let readerNoOver=false;try{readerNoOver=localStorage.getItem('story-noover')==='1'}catch(e){}
 // reader button (bottom left): keep floating text and particles behind the page, never over the words
+// volume: a slider that pops up from the speaker button; at 20% or lower the reader is asked to keep it audible
+function volSync(){const p=$('#volpop'),r=p.querySelector('input');r.value=Math.round(rVol*100);p.querySelector('b').textContent=Math.round(rVol*100)+'%';
+  $('#volw1').style.display=rVol>0?'':'none';$('#volw2').style.display=rVol>.5?'':'none'}
+let volWarned=false;
+function volWarn(){if(rVol>.2){volWarned=false;return}if(volWarned)return;volWarned=true;$('#volwarn').classList.add('on');$('#volwarn button').focus()}
+$('#volwarn button').onclick=()=>$('#volwarn').classList.remove('on');
+$('#volb').onclick=e=>{e.stopPropagation();$('#volpop').classList.toggle('on')};
+$('#volpop').addEventListener('click',e=>e.stopPropagation());
+document.addEventListener('click',()=>$('#volpop').classList.remove('on'));
+{const r=$('#volpop input');
+ r.oninput=()=>{rVol=+r.value/100;if(master&&AC)master.gain.setTargetAtTime(rVol,AC.currentTime,.03);document.querySelectorAll('video.cvid').forEach(v=>v.volume=num(+v.dataset.vol,1)*rVol);volSync()};
+ r.onchange=()=>{try{localStorage.setItem('story-vol',String(rVol))}catch(e){}volWarn()};
+ r.addEventListener('keydown',e=>e.stopPropagation())}
+volSync();
 function fxbSync(){const b=$('#fxb');if(!b)return;b.classList.toggle('off',readerNoOver);$('#fxx').style.display=readerNoOver?'':'none';b.title=readerNoOver?'Effects kept behind the page (click to allow over the page)':'Effects can show over the page (click to keep them behind)'}
 $('#fxb').onclick=()=>{readerNoOver=!readerNoOver;try{localStorage.setItem('story-noover',readerNoOver?'1':'0')}catch(e){}fxbSync();tlRun();toast(readerNoOver?'Effects stay behind the page.':'Effects can show over the page again.',1800)};
 fxbSync();
@@ -798,7 +892,7 @@ function playCut(c){
         at(t,()=>im.animate([{opacity:0,transform:tr(s0),offset:0},{opacity:1,offset:clamp(fi/d,0,.49)},{opacity:1,offset:clamp(1-fo/d,.5,1)},{opacity:fo>0?0:1,transform:tr(s1),offset:1}],{duration:d*1000,fill:'forwards',easing:'linear'}));
       }
       if(it.type==='video'&&it.asset){
-        const v=take('v',it.asset)||xo(document.createElement('video'));v.className='cvid';if(!v.getAttribute('src'))v.src=url(it.asset);v.playsInline=true;v.preload='auto';v.muted=muted;v.volume=clamp(num(it.vol,1),0,1);
+        const v=take('v',it.asset)||xo(document.createElement('video'));v.className='cvid';if(!v.getAttribute('src'))v.src=url(it.asset);v.playsInline=true;v.preload='auto';v.muted=muted;v.dataset.vol=clamp(num(it.vol,1),0,1);v.volume=v.dataset.vol*rVol;
         v.style.objectFit=it.fit||'cover';stage.appendChild(v);media.push(v);
         const full=!num(it.d,0);
         at(t,()=>{v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});v.animate([{opacity:0},{opacity:1}],{duration:fi*1000||1,fill:'forwards'});
@@ -987,8 +1081,9 @@ function closeMenu(){$('#start').style.display='none';menuGo=null}
 function jump(i){if(!started)return begin(i);closeMenu();if(i!==cur)turn(i,i>cur?1:-1)}
 $('#menub').onclick=()=>{if(started&&!busy)showReady(true)};
 async function begin(i){
-  audioInit();closeMenu();started=true;cur=i;setTimeout(()=>preload(i),0);
-  const s=$('#stage');s.style.opacity='0';
+  audioInit();if(!writing)setTimeout(volWarn,400);closeMenu();started=true;cur=i;setTimeout(()=>preload(i),0);
+  // hide the page at once (no fade-out), so it can't flash up before the title card
+  const s=$('#stage');s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition='';
   const p=pageAt(i);
   if(!p){busy=false;showText();s.style.opacity='1';return}
   busy=true;   // page turns wait until the opening reveal is done, so it can't show a page over the one you moved to
@@ -1035,7 +1130,7 @@ let dirty=false,saveT=null,failed=false;
 const knownKey=()=>'story-known:'+GH.owner+'/'+GH.repo;
 function keepKnown(json){try{localStorage.setItem(knownKey(),json)}catch(e){}}
 const draftKey=()=>'story-draft:'+GH.owner+'/'+GH.repo;
-function keepDraft(){try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.now(),meta,pages}))}catch(e){}}
+function keepDraft(){try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.now(),meta,pages}));return true}catch(e){return false}}
 function dropDraft(){try{localStorage.removeItem(draftKey())}catch(e){}}
 function setStatus(t){const e=$('#sstat');if(e)e.textContent=t}
 function scheduleSave(ms=2500){if(!editor)return;dirty=true;keepDraft();setStatus(failed?'Offline. Changes kept on this device.':'Unsaved changes…');clearTimeout(saveT);saveT=setTimeout(flush,ms)}
@@ -1072,7 +1167,8 @@ async function flush(){
 }
 addEventListener('online',async()=>{if(editor&&!dirty&&(await qAll()).length)dirty=true;if(dirty&&editor){setStatus('Back online, saving…');flush()}if(editor&&meta&&offAll())setTimeout(()=>saveAllMedia(true),5000)});
 addEventListener('offline',()=>{if(editor){failed=true;setStatus('Offline. Changes kept on this device.');toast('You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.',8000)}});
-addEventListener('beforeunload',e=>{if(dirty){keepDraft();flush();e.preventDefault();e.returnValue=''}});
+// unsaved work is kept on this device (and saved on the next visit), so only warn if that copy couldn't be made
+addEventListener('beforeunload',e=>{if(dirty){const kept=keepDraft();if(navigator.onLine)flush();if(!kept){e.preventDefault();e.returnValue=''}}});
 function offerRestore(){
   // A draft only exists while changes have not reached GitHub (it is deleted after every successful save),
   // so it always holds the newest work: put it back and save it before anything else.
@@ -1095,7 +1191,7 @@ const WEB_IMG={png:'png',jpg:'jpg',jpeg:'jpg',jfif:'jpg',pjpeg:'jpg',gif:'gif',w
 const KEEP_AUD=['mp3','wav','m4a','aac','flac'];   // play in every modern browser as-is
 const scripts={};
 function loadScript(src){return scripts[src]||(scripts[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete scripts[src];no(new Error('Could not load the converter. Check your connection.'))};document.head.append(s)}))}
-function pickFile(kind){return new Promise(r=>{const i=document.createElement('input');i.type='file';i.accept=(kind==='image'?'image/*,':kind==='audio'?'audio/*,':'')+EXT[kind].map(x=>'.'+x).join(',');i.onchange=()=>r(i.files[0]||null);i.click()})}
+function pickFile(kind){return new Promise(r=>{const i=document.createElement('input');i.type='file';i.accept=(kind==='image'?'image/*,':kind==='audio'?'audio/*,':kind==='video'?'video/*,':'')+EXT[kind].map(x=>'.'+x).join(',');i.onchange=()=>r(i.files[0]||null);i.click()})}
 // Images browsers can't all show (HEIC, TIFF, BMP, ICO) become WebP (or PNG) before upload.
 async function prepImage(file,ext){
   if(WEB_IMG[ext])return {blob:file,ext:WEB_IMG[ext]};
@@ -1190,7 +1286,7 @@ function findCut(t){
 }
 function balance(head,tail){
   // keep font/size tags and bold/italic intact across the cut
-  const st=[];for(const m of head.matchAll(/\[(\/?)([fs])(?::([^\]\n]*))?\]/g)){if(m[1]){const i=st.map(x=>x.k).lastIndexOf(m[2]);if(i>=0)st.splice(i,1)}else st.push({k:m[2],tag:m[0]})}
+  const st=[];for(const m of head.matchAll(/\[(\/?)([fsch])(?::([^\]\n]*))?\]/g)){if(m[1]){const i=st.map(x=>x.k).lastIndexOf(m[2]);if(i>=0)st.splice(i,1)}else st.push({k:m[2],tag:m[0]})}
   if(st.length){head+=st.slice().reverse().map(x=>`[/${x.k}]`).join('');tail=st.map(x=>x.tag).join('')+tail}
   const bold=(head.match(/\*\*/g)||[]).length%2,ital=(head.replace(/\*\*/g,'').match(/\*/g)||[]).length%2;
   if(bold){head+='**';tail='**'+tail}if(ital){head+='*';tail='*'+tail}
@@ -1272,6 +1368,28 @@ function wrapSel(before,after,replace){
   if(!document.execCommand||!document.execCommand('insertText',false,v))ed.setRangeText(v,s,e,'end');
   ed.dispatchEvent(new Event('input'));
 }
+/* colour wheel used by the right-click menu: hue/saturation wheel, brightness, and (for highlights) transparency */
+const hex2=n=>Math.round(clamp(n,0,255)).toString(16).padStart(2,'0');
+function hsv2rgb(h,s,v){const f=n=>{const k=(n+h/60)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return [f(5)*255,f(3)*255,f(1)*255]}
+function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+  if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return [h,mx?d/mx:0,mx]}
+function colorWheel(init,withAlpha,onChange){
+  const w=document.createElement('div');w.className='cwheel';
+  const n=parseInt(init.slice(1,7),16);let [H,S,V]=rgb2hsv(n>>16&255,n>>8&255,n&255),A=withAlpha?parseInt(init.slice(7,9)||'ff',16)/255:1;
+  const R=70,cv=document.createElement('canvas');cv.width=cv.height=R*2;const x=cv.getContext('2d');
+  const sw=document.createElement('div');sw.className='cwsw';
+  const out=()=>{const [r,g,b]=hsv2rgb(H,S,V);return '#'+hex2(r)+hex2(g)+hex2(b)+(withAlpha?hex2(A*255):'')};
+  const draw=()=>{const d=x.createImageData(R*2,R*2);for(let py=0;py<R*2;py++)for(let px=0;px<R*2;px++){const dx=px-R,dy=py-R,r=Math.hypot(dx,dy),k=(py*R*2+px)*4;
+      if(r>R){d.data[k+3]=0;continue}const [cr,cg,cb]=hsv2rgb((Math.atan2(dy,dx)*180/Math.PI+360)%360,r/R,V);d.data[k]=cr;d.data[k+1]=cg;d.data[k+2]=cb;d.data[k+3]=255}
+    x.putImageData(d,0,0);const a=H*Math.PI/180;x.strokeStyle=V>.5?'#000':'#fff';x.lineWidth=2;x.beginPath();x.arc(R+Math.cos(a)*S*R,R+Math.sin(a)*S*R,5,0,7);x.stroke();
+    sw.style.background=out();sw.textContent=out()};
+  const pick=e=>{const b=cv.getBoundingClientRect(),dx=e.clientX-b.left-R,dy=e.clientY-b.top-R;H=(Math.atan2(dy,dx)*180/Math.PI+360)%360;S=Math.min(1,Math.hypot(dx,dy)/R);if(V<.05)V=1;sl.value=Math.round(V*100);draw();onChange(out())};
+  let down=false;cv.onpointerdown=e=>{down=true;cv.setPointerCapture(e.pointerId);pick(e)};cv.onpointermove=e=>{if(down)pick(e)};cv.onpointerup=()=>down=false;
+  const mk=(label,val)=>{const l=document.createElement('label');l.className='cwr';l.innerHTML=`<span>${label}</span><input type="range" min="0" max="100" value="${val}">`;w.append(l);return l.querySelector('input')};
+  w.append(cv);const sl=mk('Brightness',Math.round(V*100));sl.oninput=()=>{V=sl.value/100;draw();onChange(out())};
+  if(withAlpha){const al=mk('Transparency',Math.round((1-A)*100));al.oninput=()=>{A=1-al.value/100;draw();onChange(out())}}
+  w.append(sw);draw();return w;
+}
 function menuAt(x,y){
   const m=$('#menu');const fonts=meta?.fonts||[];
   const btn=(label,fn,style)=>{const b=document.createElement('button');b.textContent=label;if(style)b.style.cssText=style;b.onclick=()=>{hideMenu();fn()};return b};
@@ -1286,9 +1404,22 @@ function menuAt(x,y){
   ci.innerHTML='<input class="inp" type="number" step="0.05" min="0.3" max="8" placeholder="Custom ×" style="width:110px"><button class="ghost">Apply</button>';
   ci.querySelector('button').onclick=()=>{const v=clamp(num(ci.querySelector('input').value,1),.3,8);hideMenu();wrapSel(`[s:${v}]`,'[/s]')};
   m.append(ci);
+  // colour and highlight: the tag goes in at once, then the wheel below changes it in place as you pick
+  const live=(k,init,alpha)=>{const s=ed.selectionStart,e=ed.selectionEnd,v=ed.value,L=k==='h'?13:11;
+    const re=new RegExp('\\['+k+':#[0-9a-fA-F]{'+(alpha?8:6)+'}\\]$');
+    const before=v.slice(Math.max(0,s-L),s),sel=v.slice(s,e);
+    if(re.test(before)&&v.slice(e,e+4)===`[/${k}]`){hideMenu();ed.setSelectionRange(s-L,e+4);wrapSel('','',sel);return}   // already done: take it off
+    if(new RegExp('^\\['+k+':').test(sel)&&sel.endsWith(`[/${k}]`)){hideMenu();wrapSel('','',sel.slice(L,-4));return}
+    wrapSel(`[${k}:${init}]`,`[/${k}]`);const at=s;
+    m.querySelectorAll('.cwheel').forEach(x=>x.remove());
+    const wh=colorWheel(init,alpha,c=>{const keep=[ed.selectionStart,ed.selectionEnd];ed.setRangeText(`[${k}:${c}]`,at,at+L,'preserve');ed.setSelectionRange(...keep);ed.dispatchEvent(new Event('input'))});
+    const ok=document.createElement('button');ok.textContent='Done';ok.onclick=hideMenu;wh.append(ok);
+    m.append(wh);const r=m.getBoundingClientRect();if(r.bottom>innerHeight-4)m.style.top=Math.max(4,innerHeight-r.height-4)+'px';wh.scrollIntoView({block:'nearest'})};
+  const keepBtn=(label,fn)=>{const x=document.createElement('button');x.textContent=label;x.onclick=fn;return x};
+  m.append(h('Colour'),keepBtn('Text colour…',()=>live('c','#e8c37a',false)),keepBtn('Text highlighter (on / off)',()=>live('h','#000000cc',true)));
   m.append(h('Style'),btn('Bold',()=>wrapSel('**','**')),btn('Italic',()=>wrapSel('*','*')),btn('Divider line here',()=>{ed.setSelectionRange(ed.selectionEnd,ed.selectionEnd);insertDivider()}),
     btn('Redact',()=>wrapSel('','',ed.value.slice(ed.selectionStart,ed.selectionEnd).replace(/\S/g,'#').replace(/#\s+#/g,m=>'#'.repeat(m.length)))),
-    btn('Clear formatting',()=>wrapSel('','',ed.value.slice(ed.selectionStart,ed.selectionEnd).replace(/\[\/?[fs](:[^\]]*)?\]|\*+/g,''))));
+    btn('Clear formatting',()=>wrapSel('','',ed.value.slice(ed.selectionStart,ed.selectionEnd).replace(/\[\/?[fsch](:[^\]]*)?\]|\*+/g,''))));
   m.style.display='block';
   const r=m.getBoundingClientRect();m.style.left=clamp(x,4,innerWidth-r.width-4)+'px';m.style.top=clamp(y,4,innerHeight-r.height-4)+'px';
 }
@@ -1487,7 +1618,7 @@ function volSlider(label,val,max,onSave,onLive){
   r.oninput=()=>{o.textContent=r.value+'%';onLive&&onLive(r.value/100)};r.onchange=()=>onSave(r.value/100);return l;
 }
 function H(t){const h=document.createElement('h3');h.textContent=t;return h}
-let delArm=false;
+let delArm=false;const panelOpen={};
 // "sink behind the page" + "over the title card (this page only)" controls, shared by text and image layers
 function layerExtras(P,p,K,f,setF,rng2){
   if(f.over){const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${f.sink?' checked':''}> Sink behind the page after a while`;
@@ -1550,12 +1681,34 @@ function partUI(P,p,K,b){
   if(f.shake)P.append(rng('Shake speed','shakeRate',1,40,1,v=>v+'/s'),rng('Shake strength','shakeAmt',.5,20,.5,v=>v+' px'));
 }
 function renderPanel(){
-  const P=$('#panel');if(!writing||!meta)return;
-  const keep=P.scrollTop;P.innerHTML='';
+  const ROOT=$('#panel');if(!writing||!meta)return;
+  const keep=ROOT.scrollTop;ROOT.innerHTML='';let P=ROOT;
+  // the panel is in fold-out sections; which ones are open is remembered while you work
+  const secs={};
+  const sec=(key,title,parent,dflt)=>{if(!secs[key]){const d=document.createElement('details');d.className='psec'+(parent?' sub':'');
+      d.open=key in panelOpen?panelOpen[key]:!!dflt;d.ontoggle=()=>{panelOpen[key]=d.open};
+      const sm=document.createElement('summary');sm.textContent=title;const body=document.createElement('div');body.className='psb';d.append(sm,body);(parent?secs[parent]:ROOT).append(d);secs[key]=body}
+    return P=secs[key]};
   const p=pageAt(cur),n=order().length;
-  P.append(H(p?`PAGE ${cur+1} OF ${n}`:'NO PAGES'));
+  sec('page',p?`Page ${cur+1} of ${n}`:'No pages',null,true);
   const r1=document.createElement('div');r1.className='row';
   const b=(t,fn)=>{const x=document.createElement('button');x.className='ghost';x.textContent=t;x.onclick=fn;return x};
+  const note=t=>Object.assign(document.createElement('div'),{className:'note',textContent:t});
+  // slider + exact number box; M scales the stored value for display (e.g. 0..1 shown as 0..100%)
+  const nrow=(label,val,min,max,step,unit,onSave,M=1)=>{const l=document.createElement('label');l.className='vol vnum';const sv=+(num(val,0)*M).toFixed(3);
+    l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${sv}"><span class="nb"><input class="inp" type="number" min="${min}" max="${max}" step="${step}" value="${sv}"><i>${esc(unit)}</i></span>`;
+    const r=l.querySelector('input[type=range]'),n=l.querySelector('input[type=number]');
+    r.oninput=()=>{n.value=r.value};r.onchange=()=>onSave(+r.value/M);n.onchange=()=>{const v=clamp(+n.value||0,min,max);n.value=v;r.value=v;onSave(v/M)};return l};
+  const selRow=(label,list,val,onSave)=>{const l=field(label,`<select>${list.map(([v,t])=>`<option value="${esc(v)}"${v===val?' selected':''}>${esc(t)}</option>`).join('')}</select>`);
+    const s=l.querySelector('select');s.style.width='100%';s.onchange=()=>onSave(s.value);return l};
+  const colIn=(label,val,onSave)=>{const l=field(label,`<input class="inp" type="color" value="${esc(val||'#000000')}" style="height:36px;padding:2px;width:100%">`);l.querySelector('input').onchange=e=>onSave(e.target.value);return l};
+  // settings stored as one object per page that carry forward (page style, background fill, background effects)
+  const objEd=(key,def,apply)=>{const own=!!(p[key]&&typeof p[key]==='object'),eb=effective(cur,key,x=>!!x),o={...def,...(eb?.v||{})};
+    const set=(patch,re)=>{Object.assign(o,patch);savePage(p.id,{[key]:{...o}});apply(cur);if(re)renderPanel()};
+    const st=document.createElement('div');st.className='row';
+    st.append(Object.assign(document.createElement('span'),{className:'note',style:'flex:1',textContent:own?'Set on this page. Later pages follow it until one sets its own.':eb?`Following page ${eb.j+1}. Any change applies from this page on.`:'Default. Any change applies from this page on.'}));
+    if(own)st.append(b('Follow earlier pages',()=>{savePage(p.id,{[key]:null});apply(cur);renderPanel()}));
+    return {o,set,st}};
   r1.append(b('+ New page after',addPage),b('Re-pack this chapter',repackChapter));
   if(p){r1.append(b('Move ◀',()=>movePage(-1)),b('Move ▶',()=>movePage(1)),b(delArm?'Tap again to delete':'Delete page',delPage))}
   P.append(r1);
@@ -1572,7 +1725,25 @@ function renderPanel(){
         P.append(b('▶ Preview title card',()=>titleCard(hasT(p.section)?p.section:null,hasT(p.chapter)?p.chapter:null)));
       } else P.append(Object.assign(document.createElement('div'),{className:'note',textContent:eff?`Part of "${eff.v.title}" (from page ${eff.j+1}).`:`Not in a ${nm} yet.`}));
     }
-    P.append(H('BACKGROUND'),assetPicker('image',p.bg||'',[['','Keep previous page\'s'],['-','No background']],v=>{savePage(p.id,{bg:v});refreshBg()}));
+    // ---- page colour & transparency ----
+    sec('page.style','Page colour & see-through','page');
+    {const {o,set,st}=objEd('pstyle',{mode:'auto',c1:'#2a2530',c2:'#141218',angle:172,alpha:1,ink:'auto'},applyPageStyle);
+     P.append(st,selRow('Page colour',[['auto','Automatic (matches the background)'],['solid','Solid colour'],['gradient','Gradient']],o.mode,v=>set({mode:v},true)));
+     if(o.mode!=='auto'){const g=document.createElement('div');g.className='grid2';g.append(colIn(o.mode==='gradient'?'From':'Colour',o.c1,v=>set({c1:v})));if(o.mode==='gradient')g.append(colIn('To',o.c2,v=>set({c2:v})));P.append(g);
+       if(o.mode==='gradient')P.append(nrow('Gradient angle',o.angle,0,360,1,'°',v=>set({angle:v})))}
+     P.append(nrow('Page opacity',o.alpha,0,100,1,'%',v=>set({alpha:v}),100),note('Lower it to see the background through the page. The text stays fully visible.'));
+     P.append(selRow('Text colour',[['auto','Automatic'],['custom','Custom']],o.ink&&o.ink!=='auto'?'custom':'auto',v=>set({ink:v==='custom'?(o.ink&&o.ink!=='auto'?o.ink:'#f2ede4'):'auto'},true)));
+     if(o.ink&&o.ink!=='auto')P.append(colIn('Text colour',o.ink,v=>set({ink:v})))}
+    {const lk=document.createElement('label');lk.className='chk';lk.innerHTML=`<input type="checkbox"${p.fxLock?' checked':''}> 🔒 Lock settings from this page on`;
+     lk.querySelector('input').onchange=e=>{setFxLock(p,e.target.checked);applyAmb(cur);applyText(cur);applyMusic(cur,false);refreshBg();applyPageStyle(cur);renderPanel()};
+     P=ROOT;P.append(lk,Object.assign(document.createElement('div'),{className:'note',textContent:p.fxLock?'Locked: this page and the ones after it ignore changes made on earlier pages (background and its settings, page style, music, page-turn sound, background sounds, floating/still text, floating images). What it had when locked was copied here, so it looks and sounds the same.':'Turn on so that changes made on earlier pages (background, page style, sounds, effects) never reach this page or the ones after it.'}))}
+    sec('bg','Background');
+    {const w=document.createElement('div');w.className='row';const s=document.createElement('select');s.style.flex='1';
+     s.innerHTML=opts([...libOf('image'),...libOf('video').map(a=>({...a,name:'🎞 '+a.name}))],p.bg||'',[['','Keep previous page\'s'],['-','No picture (colour only)']]);
+     s.onchange=()=>{savePage(p.id,{bg:s.value||null});refreshBg()};w.append(s);
+     const w2=document.createElement('div');w2.className='row';
+     for(const [k,t] of [['image','Upload image / GIF'],['video','Upload looping video']])w2.append(b(t,async()=>{const id=await upload(k);if(id){savePage(p.id,{bg:id});refreshBg();renderPanel()}}));
+     P.append(w,w2,note('GIFs animate. Videos loop with no sound; short MP4 or WebM clips work best.'))}
     for(const [k,label,max,cssv,eff] of [['bgBright','Brightness',2,'--bgb',effBright],['bgScale','Size',3,'--bgs',effScale],['bgSx','Stretch sideways',3,'--bgx',effSx],['bgSy','Stretch up/down',3,'--bgy',effSy]]){
      const minHalf=k!=='bgBright';
      const own=typeof p[k]==='number',eb=effective(cur,k,v=>typeof v==='number');
@@ -1584,14 +1755,44 @@ function renderPanel(){
      if(own)nr.append(b('Follow earlier pages',()=>{savePage(p.id,{[k]:null});applyBright(cur);renderPanel()}));
      P.append(nr);
      if(k==='bgBright'){const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.bgFade!==false?' checked':''}> Fade brightness when turning to this page`;fc.querySelector('input').onchange=e=>savePage(p.id,{bgFade:e.target.checked?null:false});P.append(fc)}}
+    // ---- solid colour / gradient behind the picture ----
+    sec('bg.fill','Colour / gradient','bg');
+    {const {o,set,st}=objEd('bgfill',{mode:'none',c1:'#1b1030',c2:'#000000',angle:160},applyPageStyle);
+     P.append(note('Shows when this page has "No picture", and through see-through images.'),st,selRow('Fill',[['none','Default (near black)'],['solid','Solid colour'],['gradient','Gradient']],o.mode,v=>set({mode:v},true)));
+     if(o.mode!=='none'){const g=document.createElement('div');g.className='grid2';g.append(colIn(o.mode==='gradient'?'From':'Colour',o.c1,v=>set({c1:v})));if(o.mode==='gradient')g.append(colIn('To',o.c2,v=>set({c2:v})));P.append(g);
+       if(o.mode==='gradient')P.append(nrow('Gradient angle',o.angle,0,360,1,'°',v=>set({angle:v})))}}
+    // ---- overlays & filters ----
+    sec('bg.fx','Overlays & filters','bg');
+    {const {o,set,st}=objEd('bgfx',{...BGFX_DEF},applyPageStyle);
+     const blends=[['normal','Normal'],['screen','Screen (lighten)'],['multiply','Multiply (darken)'],['overlay','Overlay'],['soft-light','Soft light'],['color','Colour'],['hue','Hue'],['color-dodge','Glow (dodge)'],['difference','Difference']];
+     P.append(note('Video-editor style effects on the background. Like everything else, they carry on to later pages until a page changes them.'),st);
+     const grp=(t,...els)=>{P.append(H(t),...els)};
+     grp('COLOUR',nrow('Saturation',o.sat,0,300,5,'%',v=>set({sat:v}),100),nrow('Contrast',o.contrast,0,300,5,'%',v=>set({contrast:v}),100),nrow('Hue shift',o.hue,-180,180,1,'°',v=>set({hue:v})),nrow('Old photo (sepia)',o.sepia,0,100,5,'%',v=>set({sepia:v}),100));
+     {const g=document.createElement('div');g.className='grid2';g.append(colIn('Tint colour',o.tint,v=>set({tint:v})),selRow('Tint blend',blends,o.tintBlend,v=>set({tintBlend:v})));
+      grp('TINT',g,nrow('Tint strength',o.tintAmt,0,100,5,'%',v=>set({tintAmt:v}),100))}
+     grp('VIGNETTE (dark edges)',nrow('Strength',o.vig,0,100,5,'%',v=>set({vig:v}),100),nrow('Clear centre size',o.vigSize,5,95,1,'%',v=>set({vigSize:v})));
+     grp('FILM GRAIN',nrow('Strength',o.grain,0,100,5,'%',v=>set({grain:v}),100));
+     grp('FOG / MIST',nrow('Strength',o.fog,0,100,5,'%',v=>set({fog:v}),100),nrow('Drift speed',o.fogSpeed,1,200,1,'px/s',v=>set({fogSpeed:v})));
+     grp('WARP (wavy, heat haze, underwater)',nrow('Intensity',o.warp,0,100,1,'%',v=>set({warp:v}),100),nrow('Speed',o.warpSpeed,0,3,.05,'×',v=>set({warpSpeed:v})),nrow('Ripple detail',o.warpSize,.5,30,.5,'',v=>set({warpSize:v}),1000));
+     grp('CAMERA',nrow('Slow zoom',o.zoom,0,100,5,'%',v=>set({zoom:v}),100),nrow('Drift',o.drift,0,100,5,'%',v=>set({drift:v}),100),nrow('Zoom / drift speed',o.zoomSpeed,1,60,1,'',v=>set({zoomSpeed:v})),
+       nrow('Shake',o.shake,0,30,.5,'px',v=>set({shake:v})),nrow('Shake speed',o.shakeSpeed,1,40,1,'',v=>set({shakeSpeed:v})));
+     grp('LIGHT',nrow('Flicker (failing light)',o.flicker,0,100,5,'%',v=>set({flicker:v}),100),nrow('Flicker speed',o.flickerSpeed,1,30,1,'',v=>set({flickerSpeed:v})),
+       nrow('Pulse (slow breathing light)',o.pulse,0,100,5,'%',v=>set({pulse:v}),100),nrow('Pulse speed',o.pulseSpeed,1,20,.5,'',v=>set({pulseSpeed:v})),note('Flicker wins if both are on.'));
+     {const w=document.createElement('div');w.className='row';const s=document.createElement('select');s.style.flex='1';
+      s.innerHTML=opts([...libOf('image'),...libOf('video').map(a=>({...a,name:'🎞 '+a.name}))],o.ov||'',[['','No overlay']]);s.onchange=()=>set({ov:s.value||null},true);w.append(s);
+      const w2=document.createElement('div');w2.className='row';for(const [k,t] of [['image','Upload image / GIF'],['video','Upload video']])w2.append(b(t,async()=>{const id=await upload(k);if(id)set({ov:id},true)}));
+      grp('OVERLAY FILE (rain on glass, dust, light leaks, film burn…)',w,w2);
+      if(o.ov)P.append(nrow('Overlay opacity',o.ovAmt,0,100,5,'%',v=>set({ovAmt:v}),100),selRow('Overlay blend',blends,o.ovBlend,v=>set({ovBlend:v})),note('Overlays on black (light leaks, sparks) look best with Screen. Overlays on white work with Multiply.'))}
+     P.append(b('Reset all effects on this page',()=>{savePage(p.id,{bgfx:{...BGFX_DEF}});applyPageStyle(cur);renderPanel()}))}
     {const own=!!p.sfx,src=own?null:effective(cur,'sfx',v=>!!v),fx=effFlip(cur),nm=id=>(meta.lib||[]).find(x=>x.id===id)?.name||'a sound';
-     P.append(H('PAGE-TURN SOUND'),Object.assign(document.createElement('div'),{className:'note',textContent:own?(p.sfx==='none'?'Silent from this page on, until a later page picks a sound.':'Set on this page. It plays on this page and every later one until a page picks a different sound.'):src?(src.v==='none'?`Silent, following page ${src.j+1}. Pick a sound to change it from this page on.`:`Following page ${src.j+1} (${nm(src.v)}). Pick a sound to change it from this page on.`):'No sound yet. Pick one to use it from this page on.'}),
+     sec('snd','Sounds');sec('snd.flip','Page-turn sound','snd');
+     P.append(Object.assign(document.createElement('div'),{className:'note',textContent:own?(p.sfx==='none'?'Silent from this page on, until a later page picks a sound.':'Set on this page. It plays on this page and every later one until a page picks a different sound.'):src?(src.v==='none'?`Silent, following page ${src.j+1}. Pick a sound to change it from this page on.`:`Following page ${src.j+1} (${nm(src.v)}). Pick a sound to change it from this page on.`):'No sound yet. Pick one to use it from this page on.'}),
        assetPicker('audio',p.sfx||'',[['',own?'Follow earlier pages':'Same as before'],['none','No sound']],v=>{savePage(p.id,{sfx:v,sfxVol:v&&v!=='none'&&v!==p.sfx?null:p.sfxVol});renderPanel()}));
      if(fx){const lab=fx.j===cur?'Volume':`Volume (set on page ${fx.j+1})`;
        P.append(volSlider(lab,fx.vol,1.5,v=>{savePage(pageAt(fx.j).id,{sfxVol:v});audioInit();playSfx(fx.id,v)}))}}
     // music
     const m={mode:'keep',loop:true,resume:true,xfade:true,delay:0,...(p.music||{})};
-    P.append(H('MUSIC'));
+    sec('snd','Sounds');sec('snd.music','Music','snd');
     const ms=document.createElement('select');ms.innerHTML=[['keep','Keep whatever is playing'],['play','Play a song'],['stop','Stop the music']].map(([v,l])=>`<option value="${v}"${m.mode===v?' selected':''}>${l}</option>`).join('');
     const setM=patch=>{savePage(p.id,{music:{...m,...patch}});applyMusic(cur,false);renderPanel()};
     ms.onchange=()=>setM({mode:ms.value});P.append(ms);
@@ -1614,15 +1815,12 @@ function renderPanel(){
         g3.append(c,b('Remove secondary',()=>setM({second:null})));P.append(g3);
       } else P.append(b('+ Add secondary song',()=>setM({second:{song:null,loop:true}})));
     }
-    {const lk=document.createElement('label');lk.className='chk';lk.innerHTML=`<input type="checkbox"${p.fxLock?' checked':''}> 🔒 Lock effects from this page on`;
-     lk.querySelector('input').onchange=e=>{setFxLock(p,e.target.checked);applyAmb(cur);applyText(cur);renderPanel()};
-     P.append(H('EFFECTS LOCK'),lk,Object.assign(document.createElement('div'),{className:'note',textContent:p.fxLock?'Locked: this page and the ones after it ignore effect changes made on earlier pages (floating/still text, floating images, background sounds). What it had when locked was copied here, so it looks the same.':'Turn on to stop effect changes on earlier pages (floating/still text, floating images, background sounds) from reaching this page and the ones after it.'}))}
     // floating text, and still text (same settings, but phrases appear in place and fade instead of drifting)
     for(const K of [{key:'float',title:'FLOATING TEXT',name:'floating text'},{key:'still',title:'STILL TEXT',name:'still text',still:true},
                     ...(meta.tlayers||[]).filter(t=>t.kind!=='particle').map(t=>({key:'tx_'+t.id,title:(t.name||'Text category').toUpperCase(),name:t.name||'this category',still:t.kind==='still',def:t}))]){
     K.apply=applyText;
     const f={mode:'keep',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff',...(p[K.key]||{})};
-    P.append(H(K.title));
+    sec('fx','Effects');sec('fx.'+K.key,K.def?(K.def.name||'Text category'):K.title.charAt(0)+K.title.slice(1).toLowerCase(),'fx');
     if(K.def){const t=K.def,r=document.createElement('div');r.className='row';
       const nm=document.createElement('input');nm.className='inp';nm.value=t.name||'';nm.placeholder='Category name';nm.style.flex='1';
       nm.onchange=()=>{meta.tlayers=meta.tlayers.map(x=>x.id===t.id?{...x,name:nm.value.trim()||x.name}:x);saveMeta();renderPanel()};
@@ -1664,12 +1862,13 @@ function renderPanel(){
       const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> ${K.still?'Tilted (each phrase at a random slant)':'Angled paths (drift in diagonally from the corners, tilted to match)'}`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
     }
     }
+    sec('fx','Effects');
     {const r=document.createElement('div');r.className='row';r.append(b('+ Add another text category',()=>{const id=uid(),n=(meta.tlayers||[]).length;
        meta.tlayers=[...(meta.tlayers||[]),{id,name:`Text category ${n+3}`,kind:'float'}];saveMeta();
        savePage(p.id,{['tx_'+id]:{mode:'on',phrases:[],rate:.6,speed:70,size:24,color:'#ffffff'}});renderPanel();toast('Added. Give it phrases and settings; it carries on to later pages until a page turns it off.',3500,'ok')}));
      P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Extra categories have their own phrases and settings (for example one voice shaky and red, another still and blue).'}),r)}
     // floating images: their own section, apart from the text
-    {P.append(H('FLOATING IMAGES'),Object.assign(document.createElement('div'),{className:'note',textContent:'Particles made from your images (snow, embers, petals…). Each layer has its own images and settings and carries on to later pages until turned off.'}));
+    {sec('fx.img','Floating images','fx');P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Particles made from your images (snow, embers, petals…). Each layer has its own images and settings and carries on to later pages until turned off.'}));
      for(const t of (meta.tlayers||[]).filter(t=>t.kind==='particle')){const K={key:'tx_'+t.id,name:t.name||'these images',def:t};
        const box=document.createElement('div');box.style.cssText='border:1px solid #ffffff22;border-radius:8px;padding:8px;margin:8px 0';P.append(box);
        const r=document.createElement('div');r.className='row';
@@ -1699,7 +1898,7 @@ function renderPanel(){
      {const a={mode:'keep',sounds:[],...(p.amb||{})},src=effective(cur,'amb',m=>m&&(m.mode==='play'||m.mode==='stop'));
       const setA=(patch,re)=>{Object.assign(a,patch);savePage(p.id,{amb:{...a}});applyAmb(cur);if(re)renderPanel()};
       const setAS=(k,patch,re)=>setA({sounds:a.sounds.map((x,j)=>j===k?{...x,...patch}:x)},re);
-      P.append(H('BACKGROUND SOUNDS'));
+      sec('snd','Sounds');sec('snd.amb','Background sounds','snd');
       const ms=document.createElement('select');ms.innerHTML=[['keep','Keep whatever is playing'],['play','Play these from this page on'],['stop','Stop background sounds']].map(([v,l])=>`<option value="${v}"${a.mode===v?' selected':''}>${l}</option>`).join('');
       ms.onchange=()=>setA({mode:ms.value,sounds:ms.value==='play'&&!a.sounds.length?[{id:null,vol:.6,loop:true}]:a.sounds},true);P.append(ms);
       const nm=id=>(meta.lib||[]).find(z=>z.id===id)?.name||'a sound';
@@ -1713,7 +1912,7 @@ function renderPanel(){
           if(x.loop!==false)box.append(numF('Pause between loops (s)',num(x.gap,0),.1,v=>setAS(k,{gap:v})));
           pvUI(box,x.pv,(pv,re)=>setAS(k,{pv},re));P.append(box)});
         const ar=document.createElement('div');ar.className='row';ar.append(b('+ Add background sound',()=>setA({sounds:[...a.sounds,{id:null,vol:.6,loop:true}]},true)));P.append(ar)}}
-     P.append(H('SOUND EFFECTS'),Object.assign(document.createElement('div'),{className:'note',textContent:'For this page only. They start when the page is turned to.'}));
+     sec('snd','Sounds');sec('snd.sfx','Sound effects','snd');P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'For this page only. They start when the page is turned to.'}));
      {const srcs=order().map((id,j)=>[j,pages[id]]).filter(([j,q])=>j!==cur&&((q.fx?.sounds||[]).some(x=>x.id)||(q.fx?.rand?.on&&(q.fx.rand.ids||[]).length)));
       if(srcs.length){const nm=id=>(meta.lib||[]).find(a=>a.id===id)?.name||'sound';const cs=document.createElement('select');
         cs.innerHTML='<option value="">Copy sound effects from page…</option>'+srcs.map(([j,q])=>`<option value="${j}">Page ${j+1}: ${esc([...(q.fx.sounds||[]).filter(x=>x.id).map(x=>nm(x.id)),...(q.fx.rand?.on?['random mix']:[])].join(', ')).slice(0,60)}</option>`).join('');
@@ -1743,13 +1942,13 @@ function renderPanel(){
        pvUI(box,rnd.pv,(pv,re)=>setR({pv},re));
        P.append(box)}}
     // cutscene
-    P.append(H('CUTSCENE'));
+    sec('cut','Cutscene');
     const cn=p.cut?.items?.length||0;
     P.append(Object.assign(document.createElement('div'),{className:'note',textContent:cn?`${cn} item${cn>1?'s':''}, ${sceneLen(p.cut).toFixed(1)}s long. Plays once per reading session.`:'No cutscene on this page.'}));
     const r2=document.createElement('div');r2.className='row';r2.append(b('Open cutscene editor',openCse));if(cn)r2.append(b('▶ Watch',()=>playCut(p.cut)));P.append(r2);
   }
   // story settings
-  P.append(Object.assign(H('STORY'),{className:'sec'}));
+  sec('story','Story settings');
   const t=field('Title',`<input class="inp" value="${esc(meta.title||'')}">`);t.querySelector('input').onchange=e=>{meta.title=e.target.value;saveMeta()};P.append(t);
   const fd=document.createElement('label');fd.innerHTML='<div class="note">Default text font</div>';
   const fsel=document.createElement('select');fsel.innerHTML=[['','Serif'],...(meta.fonts||[]).map(x=>[x.name,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(meta.font||'')===v?' selected':''}>${esc(l)}</option>`).join('');
@@ -1759,15 +1958,15 @@ function renderPanel(){
   P.append(g);
   const ab=field('File location (advanced, leave blank)',`<input class="inp" placeholder="https://… ending in /" value="${esc(meta.assetBase||'')}">`);
   ab.querySelector('input').onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\/[^"'()\s]+\/$/.test(v)){toast('Use a full https:// address ending in /');return}meta.assetBase=v;saveMeta()};P.append(ab);
-  P.append(H('FONTS'));
+  sec('fonts','Fonts');
   const fl=document.createElement('div');
   for(const f of meta.fonts||[]){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=f.name;s.style.cssText=`flex:1;font-family:'${safeName(f.name)}',serif;font-size:18px`;r.append(s,b('Remove',()=>{meta.fonts=meta.fonts.filter(x=>x!==f);saveMeta();loadFonts();renderPanel()}));fl.append(r)}
   P.append(fl,b('Upload a font',async()=>{if(await upload('font'))renderPanel()}));
-  P.append(H('IMPORT TEXT'));
+  sec('imp','Import text');
   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Copy from Google Docs or Word and paste into a page: bold, italics, text sizes and blank lines carry over, fonts are left out, and long text flows onto new pages. Or bring in a whole .docx file (in Google Docs: File, Download, Microsoft Word). It goes in where your cursor is. Ctrl+Shift+V pastes plain text.'}));
   P.append(b('Import a .docx file…',importDocx));
-  P.append(H('DIVIDER LINE'),Object.assign(document.createElement('div'),{className:'note',textContent:'A line across the text, like a scene break. It goes in where your cursor is. You can also type --- on a line of its own.'}),b('Insert divider line',insertDivider));
-  P.append(H('OFFLINE'));
+  sec('div','Divider line');P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'A line across the text, like a scene break. It goes in where your cursor is. You can also type --- on a line of its own.'}),b('Insert divider line',insertDivider));
+  sec('off','Offline & app');
   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Once this browser has opened the editor online, it works offline too: reopen the site (or the installed app) with no connection, keep writing, and it saves when you reconnect. Media you have viewed is kept automatically. Tick the box to always keep all of it, including future uploads.'}));
   const r3=document.createElement('div');r3.className='row';
   const sm=document.createElement('label');sm.className='chk';sm.innerHTML=`<input type="checkbox"${offAll()?' checked':''}> Always keep all media available offline`;
@@ -1775,7 +1974,7 @@ function renderPanel(){
   if(installEvt)r3.append(b('Install as an app',async()=>{installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;renderPanel()}));
   P.append(r3);
   P.append(Object.assign(document.createElement('p'),{className:'note',textContent:'Formatting: *italic*, **bold**, ##### for redacted. Highlight text and right-click for fonts and sizes. Readers can only read; your changes save automatically.'}));
-  P.scrollTop=keep;
+  ROOT.scrollTop=keep;
 }
 async function addPage(){
   const id=uid();pages[id]={id,text:''};
