@@ -26,6 +26,11 @@
     "id": "assets/qxy51jcq0k7k-female-giggle.mp3",
     "name": "female-giggle",
     "kind": "audio"
+   },
+   {
+    "id": "assets/vytzmmg727vg-female-giggle-2.mp3",
+    "name": "female giggle 2",
+    "kind": "audio"
    }
   ],
   "fonts": [],
@@ -301,7 +306,7 @@
       "gap": 12
      },
      {
-      "id": null,
+      "id": "assets/vytzmmg727vg-female-giggle-2.mp3",
       "vol": 1,
       "delay": 0
      }
