@@ -396,11 +396,13 @@ function applyMusic(i,turned){
 let curBg=null,bgFlip=false;const palCache={};
 const effNum=(i,k,lo,hi)=>{const e=effective(i,k,v=>typeof v==='number');return e?clamp(e.v,lo,hi):1};
 const effBright=i=>effNum(i,'bgBright',0,2),effScale=i=>effNum(i,'bgScale',.5,3),effSx=i=>effNum(i,'bgSx',.5,3),effSy=i=>effNum(i,'bgSy',.5,3);
-let pInk=null;
+let pInk=null,pgPrev=-1;
 function applyPageStyle(i){
   const r=document.documentElement.style,v=effective(i,'pstyle',x=>!!x)?.v||{},a=clamp(num(v.alpha,1),0,1);
   if(v.mode==='solid')r.setProperty('--pgbg',v.c1||'#222');else if(v.mode==='gradient')r.setProperty('--pgbg',`linear-gradient(${num(v.angle,172)}deg,${v.c1||'#2a2530'},${v.c2||'#1a1820'})`);else r.removeProperty('--pgbg');
-  r.setProperty('--pgat',pageAt(i)?.pgFade===false?'0s':'1s');r.setProperty('--pga',String(a));   // snap or fade, set by the page being turned to
+  // the change belongs to the later of the two pages, so turning back past a "snap" page snaps too
+  const bnd=pgPrev>=0&&Math.abs(pgPrev-i)===1?Math.max(pgPrev,i):i;pgPrev=i;
+  r.setProperty('--pgat',pageAt(bnd)?.pgFade===false?'0s':'1s');r.setProperty('--pga',String(a));   // snap or fade, set by the page being turned to
   if(a<1)r.setProperty('--pgsh',`0 0 0 1px rgba(255,255,255,${(.12*a).toFixed(3)}),0 24px 70px rgba(0,0,0,${(.9*a).toFixed(3)}),0 0 140px rgba(0,0,0,${(.5*a).toFixed(3)})`);else r.removeProperty('--pgsh');
   const ink=v.ink&&v.ink!=='auto'?v.ink:null;if(ink!==pInk){pInk=ink;if(pInk)r.setProperty('--ink',pInk);else setPageColors(curBg)}
   const bf=effective(i,'bgfill',x=>!!x)?.v;
@@ -1809,7 +1811,7 @@ function renderPanel(){
      if(o.mode!=='auto'){const g=document.createElement('div');g.className='grid2';g.append(colIn(o.mode==='gradient'?'From':'Colour',o.c1,v=>set({c1:v})));if(o.mode==='gradient')g.append(colIn('To',o.c2,v=>set({c2:v})));P.append(g);
        if(o.mode==='gradient')P.append(nrow('Gradient angle',o.angle,0,360,1,'°',v=>set({angle:v})))}
      P.append(nrow('Page opacity',o.alpha,0,100,1,'%',v=>set({alpha:v}),100),note('Lower it to see the background through the page. The text stays fully visible.'));
-     {const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.pgFade!==false?' checked':''}> Fade page opacity when turning to this page (off: snaps instantly)`;fc.querySelector('input').onchange=e=>savePage(p.id,{pgFade:e.target.checked?null:false});P.append(fc)}
+     {const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.pgFade!==false?' checked':''}> Fade page opacity when turning to this page (off: snaps instantly, both ways)`;fc.querySelector('input').onchange=e=>savePage(p.id,{pgFade:e.target.checked?null:false});P.append(fc)}
      P.append(selRow('Text colour',[['auto','Automatic'],['custom','Custom']],o.ink&&o.ink!=='auto'?'custom':'auto',v=>set({ink:v==='custom'?(o.ink&&o.ink!=='auto'?o.ink:'#f2ede4'):'auto'},true)));
      if(o.ink&&o.ink!=='auto')P.append(colIn('Text colour',o.ink,v=>set({ink:v})))}
     {const lk=document.createElement('label');lk.className='chk';lk.innerHTML=`<input type="checkbox"${p.fxLock?' checked':''}> 🔒 Lock settings from this page on`;
