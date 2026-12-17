@@ -75,7 +75,7 @@
     "mode": "on",
     "images": [],
     "rate": 6,
-    "speed": 55,
+    "speed": 1500,
     "speedVar": 0.35,
     "dir": 120,
     "spread": 12,
