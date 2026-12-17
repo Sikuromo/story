@@ -78,7 +78,7 @@
     "speed": 440,
     "speedVar": 0.35,
     "dir": 120,
-    "spread": 137,
+    "spread": 0,
     "sway": 82,
     "swayRate": 0.25,
     "curve": 0,
