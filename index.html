@@ -290,7 +290,20 @@ function blip(){
 const M={cur:null,pos:{},gen:0};
 // page-turn sound carries forward like music: a page's own sound plays for it and every later page until one picks another ('none' = silent)
 function effFlip(i){const e=effective(i,'sfx',v=>!!v);return e&&e.v!=='none'?{id:e.v,vol:clamp(num(e.p.sfxVol,1),0,1.5),j:e.j}:null}
-function effective(i,field,isSet){for(let j=i;j>=0;j--){const p=pageAt(j);if(p&&isSet(p[field]))return {v:p[field],j,p}}return null}
+// effects lock: a locked page is a wall for effect settings (floating text, still text, extra text and image
+// layers, background sounds): nothing set on earlier pages reaches it or the pages after it
+const isFxField=k=>k==='float'||k==='still'||k==='amb'||String(k).startsWith('tx_');
+function effective(i,field,isSet){const fx=isFxField(field);for(let j=i;j>=0;j--){const p=pageAt(j);if(p&&isSet(p[field]))return {v:p[field],j,p};if(fx&&p?.fxLock)return null}return null}
+function fxFields(){return ['float','still','amb',...(meta.tlayers||[]).map(t=>'tx_'+t.id)]}
+const fxSet={float:f=>f&&(f.mode==='on'||f.mode==='off'),still:f=>f&&(f.mode==='on'||f.mode==='off'),amb:m=>m&&(m.mode==='play'||m.mode==='stop')};
+function setFxLock(p,on){
+  if(on){// keep the page looking exactly as it does now: what it was inheriting is copied onto it
+    const i=order().indexOf(p.id),snap={},patch={fxLock:true};
+    for(const k of fxFields()){const is=fxSet[k]||fxSet.float;if(is(p[k]))continue;const e=effective(i,k,is);
+      const v=e?JSON.parse(JSON.stringify(e.v)):(k==='amb'?{mode:'stop',sounds:[]}:{mode:'off'});patch[k]=v;snap[k]=JSON.stringify(v)}
+    patch.lockSnap=snap;savePage(p.id,patch)}
+  else{const q={...pages[p.id]};for(const [k,v] of Object.entries(q.lockSnap||{}))if(JSON.stringify(q[k])===v)delete q[k];delete q.fxLock;delete q.lockSnap;pages[p.id]=q;savePage(p.id,{})}
+}
 function stopTrack(tr,fade){
   if(!tr)return;M.pos[tr.id]=tr.el.currentTime;ramp(tr.g,0,fade);
   setTimeout(()=>{tr.el.pause();tr.el.removeAttribute('src');try{tr.g.disconnect()}catch(e){}},fade*1000+80);
@@ -1601,6 +1614,9 @@ function renderPanel(){
         g3.append(c,b('Remove secondary',()=>setM({second:null})));P.append(g3);
       } else P.append(b('+ Add secondary song',()=>setM({second:{song:null,loop:true}})));
     }
+    {const lk=document.createElement('label');lk.className='chk';lk.innerHTML=`<input type="checkbox"${p.fxLock?' checked':''}> 🔒 Lock effects from this page on`;
+     lk.querySelector('input').onchange=e=>{setFxLock(p,e.target.checked);applyAmb(cur);applyText(cur);renderPanel()};
+     P.append(H('EFFECTS LOCK'),lk,Object.assign(document.createElement('div'),{className:'note',textContent:p.fxLock?'Locked: this page and the ones after it ignore effect changes made on earlier pages (floating/still text, floating images, background sounds). What it had when locked was copied here, so it looks the same.':'Turn on to stop effect changes on earlier pages (floating/still text, floating images, background sounds) from reaching this page and the ones after it.'}))}
     // floating text, and still text (same settings, but phrases appear in place and fade instead of drifting)
     for(const K of [{key:'float',title:'FLOATING TEXT',name:'floating text'},{key:'still',title:'STILL TEXT',name:'still text',still:true},
                     ...(meta.tlayers||[]).filter(t=>t.kind!=='particle').map(t=>({key:'tx_'+t.id,title:(t.name||'Text category').toUpperCase(),name:t.name||'this category',still:t.kind==='still',def:t}))]){
