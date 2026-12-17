@@ -297,7 +297,8 @@
        "hi": 2,
        "speed": false
       },
-      "loop": true
+      "loop": true,
+      "gap": 12
      }
     ]
    }
