@@ -451,6 +451,26 @@
       "loop": true
      }
     ]
+   },
+   "fx": {
+    "sounds": [],
+    "rand": {
+     "on": true,
+     "ids": [
+      "assets/vytzmmg727vg-female-giggle-2.mp3",
+      "assets/qxy51jcq0k7k-female-giggle.mp3",
+      "assets/mmtif0nq482t-combobreak-online-audio-converter-06fgwj.mp3"
+     ],
+     "vol": 0.1,
+     "min": 8,
+     "max": 20,
+     "pv": {
+      "on": true,
+      "lo": -2,
+      "hi": 2,
+      "speed": true
+     }
+    }
    }
   }
  }
