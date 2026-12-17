@@ -87,7 +87,7 @@
     "sizeVar": 0.25,
     "opacity": 1,
     "flicker": 0.15,
-    "life": 0,
+    "life": 5.5,
     "origin": "edges",
     "face": false,
     "shakeRate": 8,
