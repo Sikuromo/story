@@ -289,7 +289,7 @@
     "sounds": [
      {
       "id": "assets/qxy51jcq0k7k-female-giggle.mp3",
-      "vol": 1,
+      "vol": 0.4,
       "delay": 0,
       "pv": {
        "on": true,
