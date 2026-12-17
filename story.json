@@ -135,7 +135,8 @@
     "life": 5,
     "shakeL": true,
     "shake": false,
-    "shakeAmt": 8
+    "shakeAmt": 8,
+    "lRate": 28
    },
    "bgFade": false
   },
