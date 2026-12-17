@@ -181,7 +181,7 @@
    "tx_zaeqiaj79oaw": {
     "mode": "on",
     "images": [],
-    "rate": 5,
+    "rate": 200,
     "speed": 70,
     "speedVar": 0.4,
     "dir": -90,
@@ -190,7 +190,7 @@
     "swayRate": 0.5,
     "curve": 30,
     "spin": 0,
-    "size": 9,
+    "size": 2.1,
     "sizeVar": 0.6,
     "opacity": 1,
     "flicker": 0.6,
