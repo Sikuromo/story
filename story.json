@@ -98,6 +98,9 @@
     "glow": 0,
     "over": true,
     "look": "flake"
+   },
+   "cardOver": {
+    "tx_zaeqiaj79oaw": true
    }
   },
   "juxeo9343z53": {
