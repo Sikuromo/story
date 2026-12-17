@@ -158,7 +158,9 @@
     "speed": 155,
     "size": 49,
     "color": "#0011ff",
-    "over": true
+    "over": true,
+    "shakeL": true,
+    "typed": true
    }
   },
   "081r3ekmwvjz": {
