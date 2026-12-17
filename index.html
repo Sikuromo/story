@@ -81,6 +81,10 @@ body.writing #text{display:none}
 #shint{margin:26px 0 0;font-size:13px;opacity:.55;animation:pulse 2.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.2}}
 @keyframes flt{from{opacity:0}to{opacity:1}}
+@keyframes shk{0%,100%{transform:translate(0,0)}17%{transform:translate(calc(var(--si)*-.8),calc(var(--si)*.5))}33%{transform:translate(calc(var(--si)*.6),calc(var(--si)*-.9))}50%{transform:translate(calc(var(--si)*-.4),calc(var(--si)*-.3))}67%{transform:translate(calc(var(--si)*.9),calc(var(--si)*.4))}83%{transform:translate(calc(var(--si)*-.2),calc(var(--si)*.8))}}
+@keyframes shl{0%,100%{transform:translate(0,0)}17%{transform:translate(calc(var(--li)*.7),calc(var(--li)*-.6))}33%{transform:translate(calc(var(--li)*-.9),calc(var(--li)*.3))}50%{transform:translate(calc(var(--li)*.3),calc(var(--li)*.9))}67%{transform:translate(calc(var(--li)*-.5),calc(var(--li)*-.8))}83%{transform:translate(calc(var(--li)*.8),calc(var(--li)*.2))}}
+.fl .shk{display:inline-block;animation:shk 1s linear infinite}
+.fl .shl{display:inline-block;white-space:pre}
 #toc{margin:30px auto 0;max-width:460px;text-align:left}
 #toc summary{cursor:pointer;opacity:.75;text-align:center;list-style:none;font-size:14px}
 #toc summary::-webkit-details-marker{display:none}
@@ -407,6 +411,19 @@ async function bgReveal(id,quick,link){
 let floatCfg=null,floatT=null;
 /* still text: phrases pop up at random spots (kept clear of each other where possible), stay put, then fade */
 let stillCfg=null,stillT=null,stillBag=[],stillHidAt=0;
+// fills a floating/still phrase: optional whole-phrase shake, and per-letter spans for letter-by-letter typing and shaky letters
+function fillPhrase(el,ph,cfg,age){
+  let box=el;
+  if(cfg.shake){const s=document.createElement('span');s.className='shk';s.style.setProperty('--si',clamp(num(cfg.shakeAmt,3),0,40)+'px');
+    const d=6/clamp(num(cfg.shakeRate,8),.5,60);s.style.animationDuration=d.toFixed(3)+'s';s.style.animationDelay=(-Math.random()*d).toFixed(3)+'s';el.append(s);box=s}
+  if(cfg.typed||cfg.shakeL){const cps=clamp(num(cfg.typeSpeed,12),1,60),ld=6/clamp(num(cfg.lRate,10),.5,60);
+    if(cfg.shakeL)el.style.setProperty('--li',clamp(num(cfg.lAmt,1.5),0,20)+'px');
+    [...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;const an=[];
+      if(cfg.typed)an.push(`flt 1ms steps(1,start) ${(k/cps-age).toFixed(3)}s both`);
+      if(cfg.shakeL){sp.className='shl';const d=ld*(0.7+Math.random()*.6);an.push(`shl ${d.toFixed(3)}s linear ${(-Math.random()*d).toFixed(3)}s infinite`)}
+      sp.style.animation=an.join(',');box.append(sp)})}
+  else box.textContent=ph;
+}
 function applyStill(i){
   const e=effective(i,'still',f=>f&&(f.mode==='on'||f.mode==='off'));
   const cfg=e&&e.v.mode==='on'&&(e.v.phrases||[]).length?e.v:null;
@@ -426,8 +443,7 @@ function spawnStill(cfg,startAt){
   const ph=cfg.phrases[stillBag.pop()];
   const el=document.createElement('div');el.className='fl st';
   const life0=Math.max(1,num(cfg.life,4)),age=startAt?Math.random()*life0:0;
-  if(cfg.typed){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt 1ms steps(1,start) ${(k/cps-age).toFixed(3)}s both`;el.append(sp)})}
-  else el.textContent=ph;
+  fillPhrase(el,ph,cfg,age);
   el.style.fontSize=num(cfg.size,24)*(0.6+Math.random()*0.9)+'px';el.style.color=cfg.color||'#ffffff';
   const o=clamp(clamp(num(cfg.opacity,0.5),0,1)*(0.5+Math.random()),0,1);el.style.opacity='0';
   if(cfg.font)el.style.fontFamily=`'${safeName(cfg.font)}',serif`;
@@ -546,8 +562,7 @@ function spawnFloat(cfg,startAt){
   const el=document.createElement('div');el.className='fl';
   // letter by letter: each character fades in on its turn (phrases already mid-way across the screen arrive fully typed)
   const age=startAt?Math.random()*floatOnScreen(cfg):0;
-  if(cfg.typed){const cps=clamp(num(cfg.typeSpeed,12),1,60);[...ph].forEach((ch,k)=>{const sp=document.createElement('span');sp.textContent=ch;sp.style.animation=`flt 1ms steps(1,start) ${(k/cps-age).toFixed(3)}s both`;el.append(sp)})}
-  else el.textContent=ph;
+  fillPhrase(el,ph,cfg,age);
   const sz=num(cfg.size,24)*(0.6+Math.random()*0.9);
   el.style.fontSize=sz+'px';el.style.color=cfg.color||'#ffffff';const op=clamp(num(cfg.opacity,0.5),0,1);el.style.opacity=clamp(op*(0.5+Math.random()),0,1).toFixed(2);
   if(cfg.font)el.style.fontFamily=`'${safeName(cfg.font)}',serif`;
@@ -1402,6 +1417,10 @@ function renderPanel(){
       const ov=document.createElement('label');ov.className='chk';ov.innerHTML=`<input type="checkbox"${f.over?' checked':''}> ${K.still?'Show':'Float'} over the page (on top of the text)`;ov.querySelector('input').onchange=e=>setF({over:e.target.checked});P.append(ov);
       const ty=document.createElement('label');ty.className='chk';ty.innerHTML=`<input type="checkbox"${f.typed?' checked':''}> Letter by letter (each phrase types itself out)`;ty.querySelector('input').onchange=e=>{setF({typed:e.target.checked});renderPanel()};P.append(ty);
       if(f.typed)P.append(rng('Typing speed','typeSpeed',12,1,60,1,v=>v+' letters/s'));
+      const sl=document.createElement('label');sl.className='chk';sl.innerHTML=`<input type="checkbox"${f.shakeL?' checked':''}> Shaky letters (each letter trembles on its own)`;sl.querySelector('input').onchange=e=>{setF({shakeL:e.target.checked});renderPanel()};P.append(sl);
+      if(f.shakeL)P.append(rng('Letter tremble speed','lRate',10,1,40,1,v=>v+'/s'),rng('Letter tremble strength','lAmt',1.5,.5,10,.5,v=>v+' px'));
+      const sk=document.createElement('label');sk.className='chk';sk.innerHTML=`<input type="checkbox"${f.shake?' checked':''}> Shaky text (the whole phrase shakes around)`;sk.querySelector('input').onchange=e=>{setF({shake:e.target.checked});renderPanel()};P.append(sk);
+      if(f.shake)P.append(rng('Shake speed','shakeRate',8,1,40,1,v=>v+'/s'),rng('Shake strength','shakeAmt',3,.5,20,.5,v=>v+' px'));
       const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> ${K.still?'Tilted (each phrase at a random slant)':'Angled paths (drift in diagonally from the corners, tilted to match)'}`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
     }
     }
