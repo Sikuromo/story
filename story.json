@@ -38,7 +38,13 @@
   "blur": 6,
   "fs": 20,
   "layout": 4,
-  "tlayers": []
+  "tlayers": [
+   {
+    "id": "zaeqiaj79oaw",
+    "name": "Floating images",
+    "kind": "particle"
+   }
+  ]
  },
  "pages": {
   "95t0uins151k": {
@@ -64,7 +70,27 @@
     "vol": 0.3
    },
    "sfx": "assets/n0dwk6zh3aax-page-flip.mp3",
-   "sfxVol": 0.3
+   "sfxVol": 0.3,
+   "tx_zaeqiaj79oaw": {
+    "mode": "on",
+    "images": [],
+    "rate": 6,
+    "speed": 55,
+    "speedVar": 0.35,
+    "dir": 120,
+    "spread": 12,
+    "sway": 22,
+    "swayRate": 0.25,
+    "curve": 0,
+    "spin": 20,
+    "size": 16,
+    "sizeVar": 0.6,
+    "opacity": 0.85,
+    "flicker": 0,
+    "life": 0,
+    "origin": "edges",
+    "face": false
+   }
   },
   "juxeo9343z53": {
    "id": "juxeo9343z53",
