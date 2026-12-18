@@ -417,6 +417,12 @@
       "plays": 2
      }
     ]
+   },
+   "noSwitch": {
+    "on": true,
+    "secs": 5,
+    "back": false,
+    "vol": 1
    }
   },
   "081r3ekmwvjz": {
