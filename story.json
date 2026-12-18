@@ -705,7 +705,7 @@
       "x": 50,
       "y": 80,
       "size": 32,
-      "speed": 30.2,
+      "speed": 50,
       "color": "#ffffff",
       "align": "center",
       "blip": true,
