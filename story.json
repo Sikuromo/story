@@ -702,7 +702,7 @@
       "t": 0,
       "d": 10,
       "preset": "wobble",
-      "amt": 1
+      "amt": 0.2
      },
      {
       "type": "text",
