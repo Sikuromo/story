@@ -545,11 +545,10 @@
     "title": "Untitled chapter",
     "label": ""
    },
-   "noSwitch": {
-    "on": true,
-    "secs": 5,
-    "back": false,
-    "vol": 1
+   "noSwitch": null,
+   "section": {
+    "title": "Untitled section",
+    "label": ""
    }
   }
  }
