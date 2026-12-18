@@ -716,7 +716,7 @@
       "t": 0,
       "d": 2,
       "preset": "shake",
-      "amt": 1
+      "amt": 0.05
      }
     ],
     "backdrop": "none"
