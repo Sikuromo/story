@@ -88,6 +88,9 @@ body.writing #text{display:none}
 .ctx{position:absolute;white-space:pre-wrap;text-shadow:0 2px 8px #000,0 0 2px #000}
 .ctx span,.boss span{opacity:0}
 .boss{position:absolute;white-space:nowrap;font-family:Oswald,sans-serif;font-weight:700;letter-spacing:.02em;text-shadow:0 0 18px #000,0 3px 0 #000}
+#cclick{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:5;color:#fff;font:600 13px Inter,sans-serif;letter-spacing:.08em;opacity:0;pointer-events:none;text-shadow:0 1px 4px #000}
+#cclick.on{animation:cclick 1.6s ease-in-out infinite}@keyframes cclick{0%,100%{opacity:.25}50%{opacity:.9}}
+#cut.on{cursor:default}
 #skip{position:absolute;right:18px;bottom:18px;z-index:5;background:#0008;border:1px solid #fff4;border-radius:20px;padding:8px 16px;color:#fff}
 #start{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 38%,#2b2030,#09080c 72%) center/cover;text-align:center;padding:24px;overflow:auto}
 #start .mwrap{max-width:760px;width:100%}
@@ -206,7 +209,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
   <button class="side" id="next" aria-label="Next page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M1 0v12l9-6z" fill="currentColor"/></svg></span></button>
 </main>
 <div id="flashB"></div><div id="flash"></div>
-<div id="cut"><div id="cam"><div id="camT"><div id="camS"><div id="camW"><div id="camF"><div id="cstage"></div></div></div></div></div></div><div id="cfl"></div><div id="ctext"></div><button id="skip">Skip ›</button></div>
+<div id="cut"><div id="cam"><div id="camT"><div id="camS"><div id="camW"><div id="camF"><div id="cstage"></div></div></div></div></div></div><div id="cfl"></div><div id="ctext"></div><button id="skip">Skip ›</button><div id="cclick">Click to continue ▸</div></div>
 <div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="fsb" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24"><path id="fsp" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fxb" aria-label="Effects over the page" title="Effects over the page"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#fff"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="#fff"/><path id="fxx" d="M4 20L20 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><span id="volw"><button id="volb" aria-label="Volume" title="Volume"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path id="volw1" d="M16 9a4 4 0 010 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path id="volw2" d="M18.5 6.5a7.5 7.5 0 010 11" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><span id="volpop"><input type="range" min="0" max="100" step="1" aria-label="Volume"><b></b></span></span></div>
 <div id="volwarn" role="dialog"><div>🔊 Sound is really important in this story, so please make sure it's audible.<br><button class="big">OK</button></div></div>
 <div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button></div>
@@ -958,9 +961,11 @@ function playCut(c){
     const items=c?.items||[];if(!items.length)return resolve();
     stage.innerHTML='';tx.innerHTML='';for(const id of ['cam','camT','camS','camW','camF','cfl']){const el=$('#'+id);el.getAnimations().forEach(a=>a.cancel());el.style.transform='';el.style.filter='';el.style.opacity=''}
     cut.className='on '+(c.backdrop||'black');document.body.classList.add('cutting');
+    $('#skip').style.display=c.skip===false?'none':'';$('#cclick').classList.remove('on');
     const timers=[],media=[],fxL=[];let done=false;let waitVideos=[];
     const at=(s,f)=>timers.push(setTimeout(f,s*1000));
-    const finish=()=>{if(done)return;done=true;timers.forEach(clearTimeout);for(const S of fxL)runLayer(S,null,'float');media.forEach(m=>{try{m.pause?.()}catch(e){}});
+    let offClick=null;
+    const finish=()=>{if(done)return;done=true;timers.forEach(clearTimeout);offClick&&offClick();$('#cclick').classList.remove('on');for(const S of fxL)runLayer(S,null,'float');media.forEach(m=>{try{m.pause?.()}catch(e){}});
       cut.style.transition='opacity .5s';cut.style.opacity='0';
       setTimeout(()=>{cut.className='';cut.style.opacity='';cut.style.transition='';stage.innerHTML='';tx.innerHTML='';document.body.classList.remove('cutting');resolve()},500)};
     cutAbort=()=>{media.forEach(m=>{if(m.g)ramp(m.g,0,.3)});finish()};
@@ -982,7 +987,7 @@ function playCut(c){
           else at(Math.max(0,d-fo),()=>v.animate([{opacity:1},{opacity:0}],{duration:fo*1000||1,fill:'forwards'}));
         });
       }
-      if(it.type==='camera')at(t,()=>camMove(cam,it.preset,num(it.amt,1),d));
+      if(it.type==='camera')at(t,()=>camMove(cam,it.preset,num(it.amt,1),d,num(it.spd,1)));
       if(CUT_FX[it.type]&&it.cfg){const F=CUT_FX[it.type],S=tlayer('cut_'+ci),cfg={...it.cfg,mode:'on',over:true,sink:false,delayOn:false};S.card=false;
         const ok=F.kind==='particle'?(pLook(cfg)!=='images'||(cfg.images||[]).some(id=>url(id))):(cfg.phrases||[]).length;
         if(ok){fxL.push(S);at(t,()=>runLayer(S,cfg,F.kind));if(num(it.d,0)>0)at(t+num(it.d,0),()=>runLayer(S,null,F.kind))}}
@@ -1009,7 +1014,12 @@ function playCut(c){
       }
     });
     const len=sceneLen(c);
-    at(len,()=>Promise.all(waitVideos).then(finish));
+    if(c.clickEnd){
+      // the cutscene stays on its last moment until the reader clicks (or presses a key), allowed after 'clickAfter' seconds
+      at(Math.max(0,num(c.clickAfter,len)),()=>{$('#cclick').classList.add('on');
+        const go=e=>{if(e.type==='keydown'&&!/Enter| |Escape|Arrow/.test(e.key))return;if(e.target?.closest?.('#skip'))return;e.preventDefault?.();e.stopPropagation?.();finish()};
+        cut.addEventListener('click',go);addEventListener('keydown',go,true);offClick=()=>{cut.removeEventListener('click',go);removeEventListener('keydown',go,true)}})}
+    else at(len,()=>Promise.all(waitVideos).then(finish));
   });
 }
 /* Camera effects stack: each kind of effect has its own layer, nested inside the others, so a shake, a pan,
@@ -1027,9 +1037,9 @@ const CAM_NAMES={panUp:'Pan up',panDown:'Pan down',panLeft:'Pan left',panRight:'
   blurIn:'Go blurry (holds)',blurOut:'Come back into focus',colorDrain:'Drain colour (holds)',colorBack:'Colour comes back',darken:'Darken (holds)',
   flash:'White flash',redFlash:'Red flash',fadeBlack:'Fade to black (holds)',fadeFromBlack:'Fade in from black',reset:'Reset everything'};
 function camLayerTake(el){const a=el.getAnimations();try{a.forEach(x=>x.commitStyles?.())}catch(e){}a.forEach(x=>x.cancel())}
-function camMove(cam,p,a,d){
+function camMove(cam,p,a,d,sp=1){sp=clamp(num(sp,1),.05,20);
   const L=id=>$('#'+id),ms=d*1000,wave=(n,f)=>{const k=[];for(let i=0;i<=n;i++)k.push(f(i/n,i));return k};
-  const env=q=>Math.sin(Math.PI*Math.min(1,q*2.2))*(q>.8?(1-q)/.2:1);   // eases in and out so effects don't pop
+  const env=q=>{const u=Math.min(1,q/.15,(1-q)/.15);return u*u*(3-2*u)};   // full strength for the whole duration, easing in/out at the ends so it doesn't pop
   if(p==='reset'){for(const id of ['cam','camT','camS','camW','camF','cfl']){const el=L(id);camLayerTake(el);
       el.animate([{},id==='camF'?{filter:'none'}:id==='cfl'?{opacity:0}:{transform:'none',filter:'none'}],{duration:ms,fill:'forwards',easing:'ease-in-out'})}return}
   const id=CAM_LAYER[p];if(!id)return;const el=L(id);camLayerTake(el);
@@ -1039,22 +1049,22 @@ function camMove(cam,p,a,d){
     panUp:[T(0,-m,z),T(0,m,z)],panDown:[T(0,m,z),T(0,-m,z)],panLeft:[T(-m,0,z),T(m,0,z)],panRight:[T(m,0,z),T(-m,0,z)],
     zoomIn:[T(0,0,1),T(0,0,1+.35*a)],zoomOut:[T(0,0,1+.35*a),T(0,0,1)],
     tiltLeft:[{},{transform:`rotate(${-5*a}deg) scale(${1+.08*a})`}],tiltRight:[{},{transform:`rotate(${5*a}deg) scale(${1+.08*a})`}],straighten:[{},{transform:'none'}],
-    spin:[{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}],
+    spin:[{transform:'rotate(0deg)'},{transform:`rotate(${360*Math.max(1,Math.round(sp))}deg)`}],
     blurIn:[{},{filter:`blur(${(6*a).toFixed(1)}px)`}],blurOut:[{},{filter:'blur(0px)'}],colorDrain:[{},{filter:`grayscale(${Math.min(1,a)}) contrast(1.1)`}],colorBack:[{},{filter:'none'}],
     darken:[{},{filter:`brightness(${Math.max(.1,1-.55*a).toFixed(2)})`}],
   }[p];
   if(K)return el.animate(K,o);
-  if(p==='shake'){const n=Math.max(6,Math.round(d*22));el.animate(wave(n,(q,i)=>{const r=i===n?0:a*(1.6+Math.random()*1.6);return T((Math.random()*2-1)*r,(Math.random()*2-1)*r,1+.04*a)}),{duration:ms,fill:'forwards'});return}
-  if(p==='rumble'){const n=Math.max(6,Math.round(d*12));el.animate(wave(n,(q,i)=>{const r=i===n?0:a*.7*env(q);return T((Math.random()*2-1)*r,(Math.random()*2-1)*r*.6,1+.02*a)}),{duration:ms,fill:'forwards',easing:'ease-in-out'});return}
-  if(p==='impact'){const n=Math.max(8,Math.round(d*30));el.animate(wave(n,(q,i)=>{const r=i===n?0:a*5*Math.pow(1-q,2.2);return T((Math.random()*2-1)*r,(Math.random()*2-1)*r,1+.06*a*(1-q))}),{duration:ms,fill:'forwards'});return}
+  if(p==='shake'){const n=Math.max(6,Math.round(d*22*sp));el.animate(wave(n,(q,i)=>{const r=i===n?0:a*(1.6+Math.random()*1.6);return T((Math.random()*2-1)*r,(Math.random()*2-1)*r,1+.04*a)}),{duration:ms,fill:'forwards'});return}
+  if(p==='rumble'){const n=Math.max(6,Math.round(d*12*sp));el.animate(wave(n,(q,i)=>{const r=i===n?0:a*.7*env(q);return T((Math.random()*2-1)*r,(Math.random()*2-1)*r*.6,1+.02*a)}),{duration:ms,fill:'forwards',easing:'ease-in-out'});return}
+  if(p==='impact'){const n=Math.max(8,Math.round(d*30*sp));el.animate(wave(n,(q,i)=>{const r=i===n?0:a*5*Math.pow(1-q,2.2/Math.sqrt(sp));return T((Math.random()*2-1)*r,(Math.random()*2-1)*r,1+.06*a*(1-q))}),{duration:ms,fill:'forwards'});return}
   // wobbly vision: the picture warps (squash/stretch and skew) and goes a little soft
-  if(p==='wobble'){const n=Math.max(12,Math.round(d*30)),f=1.3;el.animate(wave(n,q=>{const e=env(q)*a,t=q*d*f*2*Math.PI;
+  if(p==='wobble'){const f=1.3*sp,n=Math.max(12,Math.round(d*Math.max(30,f*12)));el.animate(wave(n,q=>{const e=env(q)*a,t=q*d*f*2*Math.PI;
       return {transform:`scale(${(1+.03*e+.025*e*Math.sin(t)).toFixed(4)},${(1+.03*e-.025*e*Math.sin(t*1.13)).toFixed(4)}) skew(${(2.2*e*Math.sin(t*.9)).toFixed(3)}deg,${(1.4*e*Math.cos(t*.77)).toFixed(3)}deg)`,filter:`blur(${(1.1*e*(.5+.5*Math.sin(t*.6))).toFixed(2)}px)`}}),{duration:ms,fill:'forwards'});return}
-  if(p==='drunk'){const n=Math.max(12,Math.round(d*20)),f=.35;el.animate(wave(n,q=>{const e=env(q)*a,t=q*d*f*2*Math.PI;
+  if(p==='drunk'){const f=.35*sp,n=Math.max(12,Math.round(d*Math.max(20,f*12)));el.animate(wave(n,q=>{const e=env(q)*a,t=q*d*f*2*Math.PI;
       return {transform:`translate(${(2.5*e*Math.sin(t)).toFixed(3)}%,${(1.2*e*Math.sin(t*1.7)).toFixed(3)}%) rotate(${(3.5*e*Math.sin(t*.8+1)).toFixed(3)}deg) scale(${(1+.06*e).toFixed(4)})`,filter:`blur(${(2.2*e*Math.max(0,Math.sin(t*1.3))).toFixed(2)}px)`}}),{duration:ms,fill:'forwards'});return}
-  if(p==='sway'){const n=Math.max(12,Math.round(d*20));el.animate(wave(n,q=>{const e=env(q)*a,t=q*d*.25*2*Math.PI;
+  if(p==='sway'){const n=Math.max(12,Math.round(d*Math.max(20,3*sp)));el.animate(wave(n,q=>{const e=env(q)*a,t=q*d*.25*sp*2*Math.PI;
       return {transform:`translate(${(3*e*Math.sin(t)).toFixed(3)}%,${(1.5*e*Math.sin(t*2)).toFixed(3)}%) rotate(${(2*e*Math.sin(t)).toFixed(3)}deg) scale(${(1+.07*e).toFixed(4)})`}}),{duration:ms,fill:'forwards'});return}
-  if(p==='heartbeat'){const beat=.85,n=Math.max(1,Math.round(d/beat)),k=[];
+  if(p==='heartbeat'){const beat=.85/sp,n=Math.max(1,Math.round(d/beat)),k=[];
     for(let i=0;i<n;i++){const b=i/n,w=1/n;k.push({transform:'scale(1)',offset:b},{transform:`scale(${1+.06*a})`,offset:b+w*.12},{transform:'scale(1)',offset:b+w*.28},{transform:`scale(${1+.035*a})`,offset:b+w*.4},{transform:'scale(1)',offset:Math.min(1,b+w*.6)})}
     k.push({transform:'scale(1)',offset:1});el.animate(k.filter((x,i,A)=>!i||x.offset>A[i-1].offset),{duration:ms,fill:'forwards',easing:'ease-out'});return}
   // overlay flashes and fades
@@ -1201,7 +1211,7 @@ async function turn(i,dir){
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
     if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol)}
     soundsHold(i);applyText(i);applyBright(i);
-    const play=!writing&&p.cut?.items?.length&&!seen.has(p.id);
+    const play=!writing&&p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id));
     const bg=effBg(i),quickBg=writing||!dir&&!started;
     const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&!play&&cardDue(p)?bgPrep(bg):null;
     if(dir>0)await maybeCard(p,link);
@@ -1269,7 +1279,7 @@ async function begin(i){
   try{
     try{await Promise.race([document.fonts.ready,sleep(1500)])}catch(e){}
     soundsHold(i);applyText(i);applyBright(i);
-    const bg=effBg(i),play=p.cut?.items?.length&&!seen.has(p.id)&&!writing;
+    const bg=effBg(i),play=p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id))&&!writing;
     // starting or resuming always re-introduces where you are: the current section/chapter card, then the image reveal
     const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
     const link=bg&&!play&&card?bgPrep(bg):null;
@@ -2226,14 +2236,14 @@ $('#wbtn').onclick=()=>{writing=!writing;document.body.classList.toggle('writing
 
 /* ---------- cutscene editor ---------- */
 const COLORS={ftext:'#9be7ff',stext:'#d6c2ff',fimg:'#ffe08a',sfx:'#5fb3ff',image:'#7bd389',video:'#c18cff',camera:'#ffb454',text:'#ffffff',boss:'#e0262f'};
-const DEF={ftext:{t:0,d:4,cfg:{phrases:[],rate:.6,speed:70,size:24,color:'#ffffff'}},stext:{t:0,d:4,cfg:{phrases:[],rate:.6,size:24,color:'#ffffff',life:4}},fimg:{t:0,d:4,cfg:{images:[],...P_DEF,...P_PRESETS.snow[1]}},sfx:{t:0,vol:1},image:{t:0,d:3,x:50,y:50,w:60,fi:.6,fo:.6,s0:1,s1:1.08},video:{t:0,d:0,fit:'cover',vol:1,fi:.3,fo:.3},camera:{t:0,d:2,preset:'panUp',amt:1},
+const DEF={ftext:{t:0,d:4,cfg:{phrases:[],rate:.6,speed:70,size:24,color:'#ffffff'}},stext:{t:0,d:4,cfg:{phrases:[],rate:.6,size:24,color:'#ffffff',life:4}},fimg:{t:0,d:4,cfg:{images:[],...P_DEF,...P_PRESETS.snow[1]}},sfx:{t:0,vol:1},image:{t:0,d:3,x:50,y:50,w:60,fi:.6,fo:.6,s0:1,s1:1.08},video:{t:0,d:0,fit:'cover',vol:1,fi:.3,fo:.3},camera:{t:0,d:2,preset:'panUp',amt:1,spd:1},
   text:{t:0,d:0,text:'',x:50,y:80,size:32,speed:30,color:'#ffffff',align:'center',blip:true,pause:true,pz:1,fo:.5},boss:{t:0,text:'',size:64,speed:18,hold:1,stagger:.6,color:'#e0262f'}};
 const FIELDS={
   ftext:[['t','n','Start (s)'],['d','n','Lasts (s, 0 = to the end)']],stext:[['t','n','Start (s)'],['d','n','Lasts (s, 0 = to the end)']],fimg:[['t','n','Start (s)'],['d','n','Lasts (s, 0 = to the end)']],
   sfx:[['asset','audio','Sound'],['t','n','Start (s)'],['vol','vol','Volume']],
   image:[['asset','image','Image'],['t','n','Start (s)'],['d','n','Duration (s)'],['x','n','Centre X %'],['y','n','Centre Y %'],['w','n','Width %'],['fi','n','Fade in (s)'],['fo','n','Fade out (s, 0 = stay)'],['s0','n','Scale from'],['s1','n','Scale to']],
   video:[['asset','video','Video'],['t','n','Start (s)'],['d','n','Duration (0 = full)'],['fit','sel:cover,contain','Fit'],['vol','vol1','Volume'],['fi','n','Fade in (s)'],['fo','n','Fade out (s)']],
-  camera:[['preset','cam','Effect'],['t','n','Start (s)'],['d','n','Duration (s)'],['amt','n','Strength']],
+  camera:[['preset','cam','Effect'],['t','n','Start (s)'],['d','n','Duration (s)'],['amt','n','Strength'],['spd','n','Speed (1 = normal)']],
   text:[['text','area','Text'],['t','n','Start (s)'],['d','n','On screen (0 = auto)'],['x','n','X %'],['y','n','Y %'],['size','n','Size (px)'],['speed','n','Letters / sec'],['color','color','Colour'],['font','font','Font'],['align','sel:center,left,right','Align'],['fo','n','Fade out (s)'],['blip','chk','Typing sound'],['pause','chk','Pause at punctuation'],['pz','n','Pause length (1 = normal)']],
   boss:[['text','area','Lines (one per line)'],['t','n','Start (s)'],['size','n','Size (px)'],['speed','n','Letters / sec'],['hold','n','Hold before fading (s)'],['stagger','n','Gap between lines (s)'],['color','color','Colour'],['font','font','Font']],
 };
@@ -2255,7 +2265,16 @@ function renderCse(){
   <label class="row" style="margin:0">Length (s) <input id="clen" class="inp" type="number" min="0" step="0.5" style="width:80px" value="${num(c.len,0)}"></label>
   <button class="big" id="cprev" style="padding:9px 18px">▶ Preview</button><button class="ghost" id="cclose">Close</button></header>
   <div class="note">Length 0 = ends when the last item ends. Camera effects move the images and videos (text isn't moved), and different kinds of effect (pan, tilt, shake, wobble, blur, flash) combine when they overlap.</div>
-  <div class="tl"></div><div class="row" id="cadd"></div><div class="items"></div>`;
+  <div class="row" id="copts"></div><div class="tl"></div><div class="row" id="cadd"></div><div class="items"></div>`;
+  {const o=W.querySelector('#copts'),setC=(patch,re)=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,...patch}});if(re){const y=W.scrollTop;renderCse();W.scrollTop=y}else drawTimeline()};
+   const ck=(k,label,on,re)=>{const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox"${on?' checked':''}> ${label}`;l.querySelector('input').onchange=e=>setC({[k]:e.target.checked},re);o.append(l)};
+   ck('replay','Replay when the reader comes back to this page',c.replay!==false);
+   ck('skip','Show the Skip button',c.skip!==false);
+   ck('clickEnd','Reader clicks to end it',!!c.clickEnd,true);
+   if(c.clickEnd){const L=sceneLen({...c,items:cseItems}),v=num(c.clickAfter,+L.toFixed(1)),l=document.createElement('label');l.className='vol vnum';l.style.minWidth='320px';
+     l.innerHTML=`<span class="note">Can click out after</span><input type="range" min="0" max="${Math.max(10,Math.ceil(L+5))}" step="0.1" value="${v}"><span class="nb"><input class="inp" type="number" min="0" step="0.1" value="${v}"><i>s</i></span>`;
+     const r=l.querySelector('input[type=range]'),n=l.querySelector('input[type=number]');r.oninput=()=>n.value=r.value;r.onchange=()=>setC({clickAfter:+r.value});n.onchange=()=>{const x=Math.max(0,+n.value||0);n.value=x;r.value=x;setC({clickAfter:x})};
+     o.append(l,Object.assign(document.createElement('div'),{className:'note',textContent:'The cutscene holds on its last moment until they click; before this time, clicks do nothing. Skip still works if it is shown.'}))}}
   W.querySelector('#cbd').value=c.backdrop||'black';
   W.querySelector('#cbd').onchange=e=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,backdrop:e.target.value}})};
   W.querySelector('#clen').onchange=e=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,len:Math.max(0,num(e.target.value,0))}});drawTimeline()};
