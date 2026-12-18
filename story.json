@@ -714,9 +714,9 @@
      {
       "type": "camera",
       "t": 0,
-      "d": 2,
+      "d": 8,
       "preset": "shake",
-      "amt": 0.01
+      "amt": 0.025
      }
     ],
     "backdrop": "none"
