@@ -421,7 +421,7 @@
    "noSwitch": {
     "on": true,
     "secs": 8,
-    "back": false,
+    "back": true,
     "vol": 1
    }
   },
