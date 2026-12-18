@@ -576,7 +576,7 @@
    },
    "fxLock": true,
    "bg": "assets/wu13wn9bwura-metro-big-room.png",
-   "bgBright": 1,
+   "bgBright": 0.55,
    "pstyle": {
     "mode": "auto",
     "c1": "#2a2530",
