@@ -693,16 +693,16 @@
      {
       "type": "camera",
       "t": 0,
-      "d": 2,
-      "preset": "panDown",
-      "amt": 1
+      "d": 8,
+      "preset": "shake",
+      "amt": 0.025
      },
      {
       "type": "camera",
       "t": 0,
-      "d": 8,
-      "preset": "shake",
-      "amt": 0.025
+      "d": 2,
+      "preset": "panDown",
+      "amt": 1
      },
      {
       "type": "text",
