@@ -715,7 +715,7 @@
       "type": "camera",
       "t": 0,
       "d": 2,
-      "preset": "panUp",
+      "preset": "shake",
       "amt": 1
      }
     ],
