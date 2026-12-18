@@ -557,6 +557,13 @@
     "speed": 70,
     "size": 24,
     "color": "#ffffff"
+   },
+   "music": {
+    "mode": "stop",
+    "loop": true,
+    "resume": true,
+    "xfade": true,
+    "delay": 0
    }
   }
  }
