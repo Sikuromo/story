@@ -564,6 +564,10 @@
     "resume": true,
     "xfade": true,
     "delay": 0
+   },
+   "amb": {
+    "mode": "stop",
+    "sounds": []
    }
   }
  }
