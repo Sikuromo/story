@@ -571,7 +571,7 @@
    },
    "fxLock": true,
    "bg": "assets/gxbhdx90198g-white-snow-mountains.png",
-   "bgBright": 0,
+   "bgBright": 1,
    "pstyle": {
     "mode": "auto",
     "c1": "#2a2530",
