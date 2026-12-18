@@ -698,6 +698,13 @@
       "amt": 1
      },
      {
+      "type": "camera",
+      "t": 0,
+      "d": 8,
+      "preset": "shake",
+      "amt": 0.025
+     },
+     {
       "type": "text",
       "t": 1,
       "d": 7,
@@ -710,13 +717,6 @@
       "align": "center",
       "blip": true,
       "fo": 0.5
-     },
-     {
-      "type": "camera",
-      "t": 0,
-      "d": 8,
-      "preset": "shake",
-      "amt": 0.025
      }
     ],
     "backdrop": "none"
