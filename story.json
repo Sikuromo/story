@@ -693,7 +693,7 @@
      {
       "type": "camera",
       "t": 0,
-      "d": 8,
+      "d": 9,
       "preset": "shake",
       "amt": 0.025
      },
