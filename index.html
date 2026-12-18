@@ -569,7 +569,12 @@ async function bgReveal(id,quick,link){
   if(isVid(id))quick=true;
   setPageColors(id);
   const F=$('#flash'),B=$('#flashB'),st=$('#stage'),pg=$('#page');
-  if(quick||!id){if(link){flashSet(id);document.body.classList.remove('undercard');st.style.opacity='1'}setBgLayer(id);return}
+  if(quick||!id){
+    if(link&&id){   // coming out of a title card: let its sharp image finish, then dissolve it away (into the page or a cutscene)
+      if(link.sharp)await link.sharp;setBgLayer(id);document.body.classList.remove('undercard');st.style.opacity='1';
+      for(const el of [F,B]){const o=getComputedStyle(el).opacity;el.getAnimations().forEach(a=>a.cancel());el.style.opacity=o;fadeEl(el,+o,0,600,'ease-in-out').then(()=>{el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0'})}
+      return}
+    if(link){flashSet(id);document.body.classList.remove('undercard');st.style.opacity='1'}setBgLayer(id);return}
   document.body.classList.add('bgrev');tlRun();
   if(link&&link.sharp){await link.sharp}
   else{await bgLoad(id);document.body.classList.remove('undercard');flashSet(id);st.style.opacity='0';await fadeEl(B,0,1,650);await fadeEl(F,0,1,900,'ease-in-out')}
@@ -962,7 +967,8 @@ function playCut(c){
     const items=c?.items||[];if(!items.length)return resolve();
     stage.innerHTML='';tx.innerHTML='';for(const id of ['cam','camT','camS','camW','camF','cfl']){const el=$('#'+id);el.getAnimations().forEach(a=>a.cancel());el.style.transform='';el.style.filter='';el.style.opacity=''}
     cut.className='on '+(c.backdrop||'black');document.body.classList.add('cutting');
-    $('#skip').style.display=c.skip===false?'none':'';$('#cclick').classList.remove('on');
+    $('#skip').style.display=c.skip===false?'none':'';
+    cut.animate([{opacity:0},{opacity:1}],{duration:600,easing:'ease-out'});   // eases in (e.g. after a title card) instead of popping up$('#cclick').classList.remove('on');
     const timers=[],media=[],fxL=[];let done=false;let waitVideos=[];
     const at=(s,f)=>timers.push(setTimeout(f,s*1000));
     let offClick=null;
@@ -1214,10 +1220,10 @@ async function turn(i,dir){
     soundsHold(i);applyText(i);applyBright(i);
     const play=!writing&&p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id));
     const bg=effBg(i),quickBg=writing||!dir&&!started;
-    const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&!play&&cardDue(p)?bgPrep(bg):null;
+    const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&cardDue(p)?bgPrep(bg):null;
     if(dir>0)await maybeCard(p,link);
     // with a cutscene, the page turns first (new text and background in place), then the cutscene plays over it
-    if(play){if(bg!==prevBg)await bgReveal(bg,true);$('#box').scrollTop=0;showText();await playCut(p.cut);markSeen(p.id)}
+    if(play){if(bg!==prevBg)await bgReveal(bg,true,link);$('#box').scrollTop=0;showText();await playCut(p.cut);markSeen(p.id)}
     else{if(bg!==prevBg)await bgReveal(bg,quickBg,link);$('#box').scrollTop=0;showText()}
     soundsGo(i);navLockStart(i,dir);
   }finally{busy=false}
@@ -1283,9 +1289,9 @@ async function begin(i){
     const bg=effBg(i),play=p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id))&&!writing;
     // starting or resuming always re-introduces where you are: the current section/chapter card, then the image reveal
     const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
-    const link=bg&&!play&&card?bgPrep(bg):null;
+    const link=bg&&card?bgPrep(bg):null;   // the title card always shows the page's background behind it
     if(card){await titleCard(sc,cc,link);if(hasT(p.section)||hasT(p.chapter))markSeen('tc-'+p.id)}
-    if(play){if(bg)await bgReveal(bg,true);else setPageColors(null);showText();s.style.opacity='1';await playCut(p.cut);markSeen(p.id)}
+    if(play){if(bg)await bgReveal(bg,true,link);else setPageColors(null);showText();s.style.opacity='1';await playCut(p.cut);markSeen(p.id)}
     else{if(bg){await bgReveal(bg,false,link)}else setPageColors(null);showText();s.style.opacity='1'}
     soundsGo(i);navLockStart(i,1);
   }finally{busy=false}
