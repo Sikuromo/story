@@ -79,7 +79,8 @@ body.writing #text{display:none}
 #cut{position:fixed;inset:0;z-index:40;display:none;overflow:hidden}
 #cut.on{display:block}
 #cut.black{background:#000}#cut.dim{background:#000a}
-#cam{position:absolute;inset:0;transform-origin:50% 50%}
+#cam,#camT,#camS,#camW,#camF{position:absolute;inset:0;transform-origin:50% 50%}
+#cfl{position:absolute;inset:0;pointer-events:none;opacity:0;background:#000}
 #cstage,#ctext{position:absolute;inset:0}
 #ctext{pointer-events:none}
 .cimg{position:absolute;transform:translate(-50%,-50%);opacity:0;max-width:none}
@@ -167,6 +168,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 .tlb{position:absolute;top:0;bottom:0;border-radius:3px;min-width:4px}
 .ruler{position:relative;height:16px;font-size:10px;opacity:.5;margin-left:118px}
 .ruler span{position:absolute;transform:translateX(-50%)}
+.items .card.wide{grid-column:1/-1}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
 .card{border:1px solid var(--uiline);border-radius:10px;padding:10px;background:#16151d}
 .card .top{display:flex;gap:6px;align-items:center;margin-bottom:6px}
@@ -204,7 +206,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
   <button class="side" id="next" aria-label="Next page"><span class="sq"><svg viewBox="0 0 10 12"><path d="M1 0v12l9-6z" fill="currentColor"/></svg></span></button>
 </main>
 <div id="flashB"></div><div id="flash"></div>
-<div id="cut"><div id="cam"><div id="cstage"></div></div><div id="ctext"></div><button id="skip">Skip ›</button></div>
+<div id="cut"><div id="cam"><div id="camT"><div id="camS"><div id="camW"><div id="camF"><div id="cstage"></div></div></div></div></div></div><div id="cfl"></div><div id="ctext"></div><button id="skip">Skip ›</button></div>
 <div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="fsb" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24"><path id="fsp" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fxb" aria-label="Effects over the page" title="Effects over the page"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#fff"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="#fff"/><path id="fxx" d="M4 20L20 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><span id="volw"><button id="volb" aria-label="Volume" title="Volume"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path id="volw1" d="M16 9a4 4 0 010 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path id="volw2" d="M18.5 6.5a7.5 7.5 0 010 11" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><span id="volpop"><input type="range" min="0" max="100" step="1" aria-label="Volume"><b></b></span></span></div>
 <div id="volwarn" role="dialog"><div>🔊 Sound is really important in this story, so please make sure it's audible.<br><button class="big">OK</button></div></div>
 <div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button></div>
@@ -593,7 +595,7 @@ function applyText(i){
     runLayer(S0,e&&e.v.mode==='on'&&(kind==='particle'?(pLook(e.v)!=='images'||(e.v.images||[]).some(id=>url(id))):(e.v.phrases||[]).length)?e.v:null,kind);
     // once sunk, the exact same effect continuing onto the next page stays behind (keeps its sink time)
     if(prevTurn!=null)S0.sinkFrom=S0.sink&&before===S0.key?(S0.sinkFrom??prevTurn):null}
-  for(const k in TL)if(!live.has(k))runLayer(TL[k],null,'float');
+  for(const k in TL)if(!live.has(k)&&!k.startsWith('cut_'))runLayer(TL[k],null,'float');
 }
 /* Floating and still text are drawn on one canvas per layer, from a cache of pre-rendered letters
    (each letter, font, size and colour drawn once with its shadow, then reused by every phrase), so
@@ -929,13 +931,16 @@ function floatOnScreen(cfg){const trip=(innerWidth+innerHeight)/2/clamp(num(cfg.
 function nextEdge(){if(!edgeBag.length){edgeBag=[0,1,2,3,0,1];for(let k=edgeBag.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[edgeBag[k],edgeBag[j]]=[edgeBag[j],edgeBag[k]]}}return edgeBag.pop()}
 function nextPhrase(list,S){const B=S.bag;if(!B.length){B.push(...list.map((_,k)=>k));for(let k=B.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[B[k],B[j]]=[B[j],B[k]]}}return list[B.pop()]}
 /* ---------- cutscenes ---------- */
-const TYPES={sfx:'Sound effect',image:'Image',video:'Video',camera:'Camera',text:'Game text',boss:'Boss text'};
+// floating effects inside a cutscene: the same engine and settings as the page's floating text / still text / floating images
+const CUT_FX={ftext:{kind:'float',name:'floating text'},stext:{kind:'still',name:'still text'},fimg:{kind:'particle',name:'floating images'}};
+const TYPES={sfx:'Sound effect',image:'Image',video:'Video',camera:'Camera',ftext:'Floating text',stext:'Still text',fimg:'Floating images / particles',text:'Game text',boss:'Boss text'};
 function bossLines(it){return String(it.text||'').split(/\n|\|/).map(s=>s.trim()).filter(Boolean)}
 function itemEnd(it){
   const t=num(it.t,0);
   if(it.type==='sfx')return t+.5;
   if(it.type==='boss'){const ls=bossLines(it),sp=clamp(num(it.speed,18),1,200),st=num(it.stagger,.6);let e=t;ls.forEach((l,k)=>{e=Math.max(e,t+k*st+2*l.length/sp+num(it.hold,1)+.4)});return e}
-  if(it.type==='text'&&!num(it.d,0))return t+String(it.text||'').length/clamp(num(it.speed,30),1,300)+2;
+  if(it.type==='text'&&!num(it.d,0))return t+typeTimes(String(it.text||''),clamp(num(it.speed,30),1,300),it.pause===false?0:num(it.pz,1)).end+2;
+  if(CUT_FX[it.type])return t+Math.max(.1,num(it.d,0));
   if(it.type==='video'&&!num(it.d,0))return t+(it._len||5);
   return t+num(it.d,2);
 }
@@ -951,15 +956,15 @@ function playCut(c){
   return new Promise(resolve=>{
     const cut=$('#cut'),stage=$('#cstage'),tx=$('#ctext'),cam=$('#cam');
     const items=c?.items||[];if(!items.length)return resolve();
-    stage.innerHTML='';tx.innerHTML='';cam.getAnimations().forEach(a=>a.cancel());cam.style.transform='';
+    stage.innerHTML='';tx.innerHTML='';for(const id of ['cam','camT','camS','camW','camF','cfl']){const el=$('#'+id);el.getAnimations().forEach(a=>a.cancel());el.style.transform='';el.style.filter='';el.style.opacity=''}
     cut.className='on '+(c.backdrop||'black');document.body.classList.add('cutting');
-    const timers=[],media=[];let done=false;let waitVideos=[];
+    const timers=[],media=[],fxL=[];let done=false;let waitVideos=[];
     const at=(s,f)=>timers.push(setTimeout(f,s*1000));
-    const finish=()=>{if(done)return;done=true;timers.forEach(clearTimeout);media.forEach(m=>{try{m.pause?.()}catch(e){}});
+    const finish=()=>{if(done)return;done=true;timers.forEach(clearTimeout);for(const S of fxL)runLayer(S,null,'float');media.forEach(m=>{try{m.pause?.()}catch(e){}});
       cut.style.transition='opacity .5s';cut.style.opacity='0';
       setTimeout(()=>{cut.className='';cut.style.opacity='';cut.style.transition='';stage.innerHTML='';tx.innerHTML='';document.body.classList.remove('cutting');resolve()},500)};
     cutAbort=()=>{media.forEach(m=>{if(m.g)ramp(m.g,0,.3)});finish()};
-    for(const it of items){
+    items.forEach((it,ci)=>{
       const t=num(it.t,0),d=Math.max(.05,num(it.d,2)),fi=Math.max(0,num(it.fi,.5)),fo=Math.max(0,num(it.fo,.5));
       if(it.type==='sfx'&&it.asset)at(t,()=>{const s=playSfx(it.asset,num(it.vol,1));if(s){media.push(s.el);s.el.pause&&0}});
       if(it.type==='image'&&it.asset){
@@ -978,13 +983,16 @@ function playCut(c){
         });
       }
       if(it.type==='camera')at(t,()=>camMove(cam,it.preset,num(it.amt,1),d));
+      if(CUT_FX[it.type]&&it.cfg){const F=CUT_FX[it.type],S=tlayer('cut_'+ci),cfg={...it.cfg,mode:'on',over:true,sink:false,delayOn:false};S.card=false;
+        const ok=F.kind==='particle'?(pLook(cfg)!=='images'||(cfg.images||[]).some(id=>url(id))):(cfg.phrases||[]).length;
+        if(ok){fxL.push(S);at(t,()=>runLayer(S,cfg,F.kind));if(num(it.d,0)>0)at(t+num(it.d,0),()=>runLayer(S,null,F.kind))}}
       if(it.type==='text'){
         const el=document.createElement('div');el.className='ctx';el.style.left=num(it.x,50)+'%';el.style.top=num(it.y,80)+'%';
         el.style.fontSize=num(it.size,32)+'px';el.style.color=it.color||'#ffffff';el.style.fontFamily='serif';
         const al=it.align||'center';el.style.textAlign=al;el.style.transform=`translate(${al==='center'?-50:al==='right'?-100:0}%,-50%)`;el.style.maxWidth='90vw';
         const spans=letters(el,String(it.text||''),it.font);tx.appendChild(el);
-        const sp=clamp(num(it.speed,30),1,300),dd=num(it.d,0)||spans.length/sp+2;
-        spans.forEach((s,k)=>at(t+k/sp,()=>{s.style.opacity=1;if(it.blip!==false&&k%2===0&&s.textContent.trim())blip()}));
+        const sp=clamp(num(it.speed,30),1,300),tt=typeTimes(String(it.text||''),sp,it.pause===false?0:num(it.pz,1)),dd=num(it.d,0)||tt.end+2;
+        spans.forEach((s,k)=>at(t+tt.times[k],()=>{s.style.opacity=1;if(it.blip!==false&&k%2===0&&s.textContent.trim())blip()}));
         at(t+Math.max(0,dd-fo),()=>el.animate([{opacity:1},{opacity:0}],{duration:fo*1000||1,fill:'forwards'}));
       }
       if(it.type==='boss'){
@@ -999,19 +1007,78 @@ function playCut(c){
           spans.forEach((s,i)=>{at(t0+i/sp,()=>s.style.opacity=1);at(t0+typed+hold+i/sp,()=>s.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}))});
         });
       }
-    }
+    });
     const len=sceneLen(c);
     at(len,()=>Promise.all(waitVideos).then(finish));
   });
 }
+/* Camera effects stack: each kind of effect has its own layer, nested inside the others, so a shake, a pan,
+   a tilt, a wobble and a blur can all run at once. Within one layer a new effect takes over from the last
+   (from wherever it had got to). Text items aren't moved by the camera. */
+const CAM_LAYER={panUp:'cam',panDown:'cam',panLeft:'cam',panRight:'cam',zoomIn:'cam',zoomOut:'cam',
+  tiltLeft:'camT',tiltRight:'camT',straighten:'camT',shake:'camS',rumble:'camS',impact:'camS',
+  wobble:'camW',drunk:'camW',heartbeat:'camW',sway:'camW',spin:'camT',
+  blurIn:'camF',blurOut:'camF',colorDrain:'camF',colorBack:'camF',darken:'camF',
+  flash:'cfl',redFlash:'cfl',fadeBlack:'cfl',fadeFromBlack:'cfl'};
+const CAM_NAMES={panUp:'Pan up',panDown:'Pan down',panLeft:'Pan left',panRight:'Pan right',zoomIn:'Zoom in',zoomOut:'Zoom out',
+  tiltLeft:'Tilt left (holds)',tiltRight:'Tilt right (holds)',straighten:'Straighten tilt',spin:'Spin around',
+  shake:'Shake',rumble:'Rumble (low, steady)',impact:'Impact (one hard hit)',
+  wobble:'Wobbly vision',drunk:'Drunk / dizzy',heartbeat:'Heartbeat pulse',sway:'Sway (seasick)',
+  blurIn:'Go blurry (holds)',blurOut:'Come back into focus',colorDrain:'Drain colour (holds)',colorBack:'Colour comes back',darken:'Darken (holds)',
+  flash:'White flash',redFlash:'Red flash',fadeBlack:'Fade to black (holds)',fadeFromBlack:'Fade in from black',reset:'Reset everything'};
+function camLayerTake(el){const a=el.getAnimations();try{a.forEach(x=>x.commitStyles?.())}catch(e){}a.forEach(x=>x.cancel())}
 function camMove(cam,p,a,d){
-  cam.getAnimations().forEach(x=>x.commitStyles?.());cam.getAnimations().forEach(x=>x.cancel());
-  const z=1+.18*a,m=8*a,o={duration:d*1000,fill:'forwards',easing:'ease-in-out'};
-  const T=(x,y,s)=>({transform:`scale(${s}) translate(${x}%,${y}%)`});
-  const K={panUp:[T(0,-m,z),T(0,m,z)],panDown:[T(0,m,z),T(0,-m,z)],panLeft:[T(-m,0,z),T(m,0,z)],panRight:[T(m,0,z),T(-m,0,z)],
-    zoomIn:[T(0,0,1),T(0,0,1+.35*a)],zoomOut:[T(0,0,1+.35*a),T(0,0,1)],reset:[{},T(0,0,1)]}[p];
-  if(K)return cam.animate(K,o);
-  if(p==='shake'){const f=[],n=Math.max(6,Math.round(d*22));for(let i=0;i<=n;i++){const q=i===n?0:a*(1.6+Math.random()*1.6);f.push(T((Math.random()*2-1)*q,(Math.random()*2-1)*q,1+.04*a))}cam.animate(f,{duration:d*1000,fill:'forwards'})}
+  const L=id=>$('#'+id),ms=d*1000,wave=(n,f)=>{const k=[];for(let i=0;i<=n;i++)k.push(f(i/n,i));return k};
+  const env=q=>Math.sin(Math.PI*Math.min(1,q*2.2))*(q>.8?(1-q)/.2:1);   // eases in and out so effects don't pop
+  if(p==='reset'){for(const id of ['cam','camT','camS','camW','camF','cfl']){const el=L(id);camLayerTake(el);
+      el.animate([{},id==='camF'?{filter:'none'}:id==='cfl'?{opacity:0}:{transform:'none',filter:'none'}],{duration:ms,fill:'forwards',easing:'ease-in-out'})}return}
+  const id=CAM_LAYER[p];if(!id)return;const el=L(id);camLayerTake(el);
+  const o={duration:ms,fill:'forwards',easing:'ease-in-out'};
+  const T=(x,y,s)=>({transform:`scale(${s}) translate(${x}%,${y}%)`}),z=1+.18*a,m=8*a;
+  const K={
+    panUp:[T(0,-m,z),T(0,m,z)],panDown:[T(0,m,z),T(0,-m,z)],panLeft:[T(-m,0,z),T(m,0,z)],panRight:[T(m,0,z),T(-m,0,z)],
+    zoomIn:[T(0,0,1),T(0,0,1+.35*a)],zoomOut:[T(0,0,1+.35*a),T(0,0,1)],
+    tiltLeft:[{},{transform:`rotate(${-5*a}deg) scale(${1+.08*a})`}],tiltRight:[{},{transform:`rotate(${5*a}deg) scale(${1+.08*a})`}],straighten:[{},{transform:'none'}],
+    spin:[{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}],
+    blurIn:[{},{filter:`blur(${(6*a).toFixed(1)}px)`}],blurOut:[{},{filter:'blur(0px)'}],colorDrain:[{},{filter:`grayscale(${Math.min(1,a)}) contrast(1.1)`}],colorBack:[{},{filter:'none'}],
+    darken:[{},{filter:`brightness(${Math.max(.1,1-.55*a).toFixed(2)})`}],
+  }[p];
+  if(K)return el.animate(K,o);
+  if(p==='shake'){const n=Math.max(6,Math.round(d*22));el.animate(wave(n,(q,i)=>{const r=i===n?0:a*(1.6+Math.random()*1.6);return T((Math.random()*2-1)*r,(Math.random()*2-1)*r,1+.04*a)}),{duration:ms,fill:'forwards'});return}
+  if(p==='rumble'){const n=Math.max(6,Math.round(d*12));el.animate(wave(n,(q,i)=>{const r=i===n?0:a*.7*env(q);return T((Math.random()*2-1)*r,(Math.random()*2-1)*r*.6,1+.02*a)}),{duration:ms,fill:'forwards',easing:'ease-in-out'});return}
+  if(p==='impact'){const n=Math.max(8,Math.round(d*30));el.animate(wave(n,(q,i)=>{const r=i===n?0:a*5*Math.pow(1-q,2.2);return T((Math.random()*2-1)*r,(Math.random()*2-1)*r,1+.06*a*(1-q))}),{duration:ms,fill:'forwards'});return}
+  // wobbly vision: the picture warps (squash/stretch and skew) and goes a little soft
+  if(p==='wobble'){const n=Math.max(12,Math.round(d*30)),f=1.3;el.animate(wave(n,q=>{const e=env(q)*a,t=q*d*f*2*Math.PI;
+      return {transform:`scale(${(1+.03*e+.025*e*Math.sin(t)).toFixed(4)},${(1+.03*e-.025*e*Math.sin(t*1.13)).toFixed(4)}) skew(${(2.2*e*Math.sin(t*.9)).toFixed(3)}deg,${(1.4*e*Math.cos(t*.77)).toFixed(3)}deg)`,filter:`blur(${(1.1*e*(.5+.5*Math.sin(t*.6))).toFixed(2)}px)`}}),{duration:ms,fill:'forwards'});return}
+  if(p==='drunk'){const n=Math.max(12,Math.round(d*20)),f=.35;el.animate(wave(n,q=>{const e=env(q)*a,t=q*d*f*2*Math.PI;
+      return {transform:`translate(${(2.5*e*Math.sin(t)).toFixed(3)}%,${(1.2*e*Math.sin(t*1.7)).toFixed(3)}%) rotate(${(3.5*e*Math.sin(t*.8+1)).toFixed(3)}deg) scale(${(1+.06*e).toFixed(4)})`,filter:`blur(${(2.2*e*Math.max(0,Math.sin(t*1.3))).toFixed(2)}px)`}}),{duration:ms,fill:'forwards'});return}
+  if(p==='sway'){const n=Math.max(12,Math.round(d*20));el.animate(wave(n,q=>{const e=env(q)*a,t=q*d*.25*2*Math.PI;
+      return {transform:`translate(${(3*e*Math.sin(t)).toFixed(3)}%,${(1.5*e*Math.sin(t*2)).toFixed(3)}%) rotate(${(2*e*Math.sin(t)).toFixed(3)}deg) scale(${(1+.07*e).toFixed(4)})`}}),{duration:ms,fill:'forwards'});return}
+  if(p==='heartbeat'){const beat=.85,n=Math.max(1,Math.round(d/beat)),k=[];
+    for(let i=0;i<n;i++){const b=i/n,w=1/n;k.push({transform:'scale(1)',offset:b},{transform:`scale(${1+.06*a})`,offset:b+w*.12},{transform:'scale(1)',offset:b+w*.28},{transform:`scale(${1+.035*a})`,offset:b+w*.4},{transform:'scale(1)',offset:Math.min(1,b+w*.6)})}
+    k.push({transform:'scale(1)',offset:1});el.animate(k.filter((x,i,A)=>!i||x.offset>A[i-1].offset),{duration:ms,fill:'forwards',easing:'ease-out'});return}
+  // overlay flashes and fades
+  const col=p==='redFlash'?'#c0001a':p==='flash'?'#ffffff':'#000000';el.style.background=col;
+  if(p==='flash'||p==='redFlash')el.animate([{opacity:0},{opacity:Math.min(1,.9*a),offset:.12},{opacity:0}],{duration:ms,fill:'forwards',easing:'ease-out'});
+  if(p==='fadeBlack')el.animate([{},{opacity:1}],o);
+  if(p==='fadeFromBlack')el.animate([{opacity:1},{opacity:0}],o);
+}
+/* Typing rhythm for cutscene text: short beats at punctuation, longer at the end of a sentence, a beat on each
+   dot of an ellipsis, so lines read like they're spoken. The pause lands after any closing quote or bracket. */
+function typeTimes(text,sp,pz=1){
+  const ch=[...text],out=[],per=1/sp;let t=0,pend=0;
+  const closing=c=>/["'”’)\]»]/.test(c),space=c=>c==null||/\s/.test(c);
+  for(let k=0;k<ch.length;k++){const c=ch[k],n=ch[k+1];out.push(t);t+=per;
+    let p=0;
+    if('.!?'.includes(c))p='.!?'.includes(n)?.16:(space(n)||closing(n))?.5:0;
+    else if(c==='…')p=.45;
+    else if(c===',')p=space(n)||closing(n)?.24:0;
+    else if(c===';'||c===':')p=space(n)?.3:0;
+    else if(c==='—'||c==='–')p=.22;
+    else if(c==='\n')p=.3;
+    pend=Math.max(pend,p*pz);
+    if(pend&&!closing(n)){t+=pend;pend=0}}
+  return {times:out,end:t};
 }
 $('#skip').onclick=()=>cutAbort&&cutAbort();
 
@@ -1138,9 +1205,10 @@ async function turn(i,dir){
     const bg=effBg(i),quickBg=writing||!dir&&!started;
     const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&!play&&cardDue(p)?bgPrep(bg):null;
     if(dir>0)await maybeCard(p,link);
-    if(play){await playCut(p.cut);markSeen(p.id)}
-    if(bg!==prevBg)await bgReveal(bg,quickBg,link);
-    $('#box').scrollTop=0;showText();soundsGo(i);navLockStart(i,dir);
+    // with a cutscene, the page turns first (new text and background in place), then the cutscene plays over it
+    if(play){if(bg!==prevBg)await bgReveal(bg,true);$('#box').scrollTop=0;showText();await playCut(p.cut);markSeen(p.id)}
+    else{if(bg!==prevBg)await bgReveal(bg,quickBg,link);$('#box').scrollTop=0;showText()}
+    soundsGo(i);navLockStart(i,dir);
   }finally{busy=false}
 }
 for(const el of [$('#prev'),$('#next')])el.addEventListener('animationend',()=>el.classList.remove('navfail','navok'));
@@ -1206,9 +1274,9 @@ async function begin(i){
     const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
     const link=bg&&!play&&card?bgPrep(bg):null;
     if(card){await titleCard(sc,cc,link);if(hasT(p.section)||hasT(p.chapter))markSeen('tc-'+p.id)}
-    if(play){await playCut(p.cut);markSeen(p.id)}
-    if(bg){await bgReveal(bg,false,link)}else setPageColors(null);
-    showText();s.style.opacity='1';soundsGo(i);navLockStart(i,1);
+    if(play){if(bg)await bgReveal(bg,true);else setPageColors(null);showText();s.style.opacity='1';await playCut(p.cut);markSeen(p.id)}
+    else{if(bg){await bgReveal(bg,false,link)}else setPageColors(null);showText();s.style.opacity='1'}
+    soundsGo(i);navLockStart(i,1);
   }finally{busy=false}
 }
 
@@ -1765,6 +1833,11 @@ function partUI(P,p,K,b){
      cs.onchange=()=>{const q=pageAt(+cs.value);if(!q)return;savePage(p.id,{[K.key]:JSON.parse(JSON.stringify({...q[K.key],mode:'on'}))});applyText(cur);renderPanel();toast(`✓ Copied from page ${+cs.value+1}. Edit it here freely.`,3000,'ok')};
      cs.style.marginTop='6px';P.append(cs)}}
   if(f.mode!=='on'){if(f.mode==='keep'){const e=effective(cur,K.key,v=>v&&(v.mode==='on'||v.mode==='off'));P.append(note(e?.v.mode==='on'?`Following page ${e.j+1}.`:'Not showing.'))}return}
+  partSettingsUI(P,f,setF,K,b,{p});
+}
+// all the particle settings; used by the page panel and by cutscene items (o.cut: no page-only options)
+function partSettingsUI(P,f,setF,K,b,o={}){
+  const note=t=>Object.assign(document.createElement('div'),{className:'note',textContent:t});
   // slider plus a box to type an exact number; 'curved' sliders give the small end more room (fine control of small sizes)
   const rng=(label,k,min,max,step,fmt,curved)=>{const l=document.createElement('label');l.className='vol vnum';const v=pc(f,k);
     const toS=v=>curved?Math.round(Math.sqrt(clamp((v-min)/(max-min),0,1))*1000):v,fromS=u=>curved?min+Math.pow(u/1000,2)*(max-min):u;
@@ -1801,12 +1874,38 @@ function partUI(P,p,K,b){
    lf.innerHTML=`<span class="note">Lifetime</span><input type="range" min="0" max="60" step="0.5" value="${lv}"><b>${txt(lv)}</b>`;
    const ri=lf.querySelector('input'),ro=lf.querySelector('b');ri.oninput=()=>ro.textContent=txt(+ri.value);ri.onchange=()=>setF({life:+ri.value});P.append(lf)}
   const chk=(k,label,re)=>{const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${f[k]?' checked':''}> ${label}`;c.querySelector('input').onchange=e=>setF({[k]:e.target.checked},re);P.append(c)};
-  delayUI(P,f,setF);
+  if(!o.cut)delayUI(P,f,setF);
   chk('face','Point along the direction of travel (for rain, streaks)');
-  chk('over','Show over the page (on top of the text)',true);
-  layerExtras(P,p,K,f,setF,(l,k,d,mn,mx,st,fm)=>rng(l,k,mn,mx,st,fm));
+  if(!o.cut){chk('over','Show over the page (on top of the text)',true);
+  layerExtras(P,o.p,K,f,setF,(l,k,d,mn,mx,st,fm)=>rng(l,k,mn,mx,st,fm))}
   chk('shake','Shaky (each one shakes around)',true);
   if(f.shake)P.append(rng('Shake speed','shakeRate',1,40,1,v=>v+'/s'),rng('Shake strength','shakeAmt',.5,20,.5,v=>v+' px'));
+}
+// all the floating/still text settings; used by the page panel and by cutscene items (o.cut: no page-only options)
+function textSettingsUI(P,f,setF,K,rr,o={}){
+      const ta=field('Words / phrases, one per line',`<textarea class="inp">${esc((f.phrases||[]).join('\n'))}</textarea>`);
+      ta.querySelector('textarea').onchange=e=>setF({phrases:e.target.value.split('\n').map(s=>s.trim()).filter(Boolean)});P.append(ta);
+      const g=document.createElement('div');g.className='grid2';
+      const c=field('Colour',`<input class="inp" type="color" value="${esc(f.color||'#ffffff')}" style="height:36px;padding:2px">`);c.querySelector('input').onchange=e=>setF({color:e.target.value});g.append(c);
+      P.append(g);
+      const rng=(label,k,d,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=num(f[k],d);
+        l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
+        const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
+      P.append(rng('Per second','rate',.6,.1,40,.1,v=>(+v).toFixed(1)+'/s'),...(K.still?[]:[rng('Speed','speed',70,5,400,5,v=>v+' px/s')]),rng('Size','size',24,8,96,1,v=>v+' px'));
+      P.append(volSlider('Opacity',num(f.opacity,0.5),1,v=>setF({opacity:v})));
+      {const lf=document.createElement('label');lf.className='vol';const lv=clamp(num(f.life,K.still?4:0),K.still?1:0,60);
+       const txt=v=>v>0?v+'s':'Until off-screen';
+       lf.innerHTML=`<span class="note">Word lifetime</span><input type="range" min="${K.still?1:0}" max="60" step="1" value="${lv}"><b>${txt(lv)}</b>`;
+       const ri=lf.querySelector('input'),ro=lf.querySelector('b');ri.oninput=()=>ro.textContent=txt(+ri.value);ri.onchange=()=>setF({life:+ri.value});P.append(lf)}
+      if(!o.cut)delayUI(P,f,setF);
+      if(!o.cut){const ov=document.createElement('label');ov.className='chk';ov.innerHTML=`<input type="checkbox"${f.over?' checked':''}> ${K.still?'Show':'Float'} over the page (on top of the text)`;ov.querySelector('input').onchange=e=>{setF({over:e.target.checked});rr()};P.append(ov);layerExtras(P,o.p,K,f,setF,rng)}
+      const ty=document.createElement('label');ty.className='chk';ty.innerHTML=`<input type="checkbox"${f.typed?' checked':''}> Letter by letter (each phrase types itself out)`;ty.querySelector('input').onchange=e=>{setF({typed:e.target.checked});rr()};P.append(ty);
+      if(f.typed)P.append(rng('Typing speed','typeSpeed',12,1,60,1,v=>v+' letters/s'));
+      const sl=document.createElement('label');sl.className='chk';sl.innerHTML=`<input type="checkbox"${f.shakeL?' checked':''}> Shaky letters (each letter trembles on its own)`;sl.querySelector('input').onchange=e=>{setF({shakeL:e.target.checked});rr()};P.append(sl);
+      if(f.shakeL)P.append(rng('Letter tremble speed','lRate',10,1,40,1,v=>v+'/s'),rng('Letter tremble strength','lAmt',1.5,.5,10,.5,v=>v+' px'));
+      const sk=document.createElement('label');sk.className='chk';sk.innerHTML=`<input type="checkbox"${f.shake?' checked':''}> Shaky text (the whole phrase shakes around)`;sk.querySelector('input').onchange=e=>{setF({shake:e.target.checked});rr()};P.append(sk);
+      if(f.shake)P.append(rng('Shake speed','shakeRate',8,1,40,1,v=>v+'/s'),rng('Shake strength','shakeAmt',3,.5,20,.5,v=>v+' px'));
+      const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> ${K.still?'Tilted (each phrase at a random slant)':'Angled paths (drift in diagonally from the corners, tilted to match)'}`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
 }
 function renderPanel(){
   const ROOT=$('#panel');if(!writing||!meta)return;
@@ -1981,31 +2080,7 @@ function renderPanel(){
      if(srcs.length){const cs=document.createElement('select');cs.innerHTML=`<option value="">Copy ${K.name} from page…</option>`+srcs.map(([j,q])=>`<option value="${j}">Page ${j+1}: ${esc((q[K.key].phrases||[]).slice(0,3).join(', ')).slice(0,60)}</option>`).join('');
        cs.onchange=()=>{const q=pageAt(+cs.value);if(!q)return;savePage(p.id,{[K.key]:JSON.parse(JSON.stringify({...q[K.key],mode:'on'}))});K.apply(cur);renderPanel();toast(`✓ Copied ${K.name} from page ${+cs.value+1}. Edit it here freely.`,3000,'ok')};
        cs.style.marginTop='6px';P.append(cs)}}
-    if(f.mode==='on'){
-      const ta=field('Words / phrases, one per line',`<textarea class="inp">${esc((f.phrases||[]).join('\n'))}</textarea>`);
-      ta.querySelector('textarea').onchange=e=>setF({phrases:e.target.value.split('\n').map(s=>s.trim()).filter(Boolean)});P.append(ta);
-      const g=document.createElement('div');g.className='grid2';
-      const c=field('Colour',`<input class="inp" type="color" value="${esc(f.color||'#ffffff')}" style="height:36px;padding:2px">`);c.querySelector('input').onchange=e=>setF({color:e.target.value});g.append(c);
-      P.append(g);
-      const rng=(label,k,d,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=num(f[k],d);
-        l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
-        const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
-      P.append(rng('Per second','rate',.6,.1,40,.1,v=>(+v).toFixed(1)+'/s'),...(K.still?[]:[rng('Speed','speed',70,5,400,5,v=>v+' px/s')]),rng('Size','size',24,8,96,1,v=>v+' px'));
-      P.append(volSlider('Opacity',num(f.opacity,0.5),1,v=>setF({opacity:v})));
-      {const lf=document.createElement('label');lf.className='vol';const lv=clamp(num(f.life,K.still?4:0),K.still?1:0,60);
-       const txt=v=>v>0?v+'s':'Until off-screen';
-       lf.innerHTML=`<span class="note">Word lifetime</span><input type="range" min="${K.still?1:0}" max="60" step="1" value="${lv}"><b>${txt(lv)}</b>`;
-       const ri=lf.querySelector('input'),ro=lf.querySelector('b');ri.oninput=()=>ro.textContent=txt(+ri.value);ri.onchange=()=>setF({life:+ri.value});P.append(lf)}
-      delayUI(P,f,setF);
-      const ov=document.createElement('label');ov.className='chk';ov.innerHTML=`<input type="checkbox"${f.over?' checked':''}> ${K.still?'Show':'Float'} over the page (on top of the text)`;ov.querySelector('input').onchange=e=>{setF({over:e.target.checked});renderPanel()};P.append(ov);layerExtras(P,p,K,f,setF,rng);
-      const ty=document.createElement('label');ty.className='chk';ty.innerHTML=`<input type="checkbox"${f.typed?' checked':''}> Letter by letter (each phrase types itself out)`;ty.querySelector('input').onchange=e=>{setF({typed:e.target.checked});renderPanel()};P.append(ty);
-      if(f.typed)P.append(rng('Typing speed','typeSpeed',12,1,60,1,v=>v+' letters/s'));
-      const sl=document.createElement('label');sl.className='chk';sl.innerHTML=`<input type="checkbox"${f.shakeL?' checked':''}> Shaky letters (each letter trembles on its own)`;sl.querySelector('input').onchange=e=>{setF({shakeL:e.target.checked});renderPanel()};P.append(sl);
-      if(f.shakeL)P.append(rng('Letter tremble speed','lRate',10,1,40,1,v=>v+'/s'),rng('Letter tremble strength','lAmt',1.5,.5,10,.5,v=>v+' px'));
-      const sk=document.createElement('label');sk.className='chk';sk.innerHTML=`<input type="checkbox"${f.shake?' checked':''}> Shaky text (the whole phrase shakes around)`;sk.querySelector('input').onchange=e=>{setF({shake:e.target.checked});renderPanel()};P.append(sk);
-      if(f.shake)P.append(rng('Shake speed','shakeRate',8,1,40,1,v=>v+'/s'),rng('Shake strength','shakeAmt',3,.5,20,.5,v=>v+' px'));
-      const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> ${K.still?'Tilted (each phrase at a random slant)':'Angled paths (drift in diagonally from the corners, tilted to match)'}`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
-    }
+    if(f.mode==='on')textSettingsUI(P,f,setF,K,renderPanel,{p});
     }
     sec('fx','Effects');
     {const r=document.createElement('div');r.className='row';r.append(b('+ Add another text category',()=>{const id=uid(),n=(meta.tlayers||[]).length;
@@ -2150,15 +2225,16 @@ function refreshBg(){applyBright(cur);const b=effBg(cur);if(b!==curBg)bgReveal(b
 $('#wbtn').onclick=()=>{writing=!writing;document.body.classList.toggle('writing',writing);$('#wbtn').classList.toggle('act',writing);$('#wbtn').textContent=writing?'✓ Done writing':'✎ Write';if(writing){renderPanel()}else{showText();flush()}};
 
 /* ---------- cutscene editor ---------- */
-const COLORS={sfx:'#5fb3ff',image:'#7bd389',video:'#c18cff',camera:'#ffb454',text:'#ffffff',boss:'#e0262f'};
-const DEF={sfx:{t:0,vol:1},image:{t:0,d:3,x:50,y:50,w:60,fi:.6,fo:.6,s0:1,s1:1.08},video:{t:0,d:0,fit:'cover',vol:1,fi:.3,fo:.3},camera:{t:0,d:2,preset:'panUp',amt:1},
-  text:{t:0,d:0,text:'',x:50,y:80,size:32,speed:30,color:'#ffffff',align:'center',blip:true,fo:.5},boss:{t:0,text:'',size:64,speed:18,hold:1,stagger:.6,color:'#e0262f'}};
+const COLORS={ftext:'#9be7ff',stext:'#d6c2ff',fimg:'#ffe08a',sfx:'#5fb3ff',image:'#7bd389',video:'#c18cff',camera:'#ffb454',text:'#ffffff',boss:'#e0262f'};
+const DEF={ftext:{t:0,d:4,cfg:{phrases:[],rate:.6,speed:70,size:24,color:'#ffffff'}},stext:{t:0,d:4,cfg:{phrases:[],rate:.6,size:24,color:'#ffffff',life:4}},fimg:{t:0,d:4,cfg:{images:[],...P_DEF,...P_PRESETS.snow[1]}},sfx:{t:0,vol:1},image:{t:0,d:3,x:50,y:50,w:60,fi:.6,fo:.6,s0:1,s1:1.08},video:{t:0,d:0,fit:'cover',vol:1,fi:.3,fo:.3},camera:{t:0,d:2,preset:'panUp',amt:1},
+  text:{t:0,d:0,text:'',x:50,y:80,size:32,speed:30,color:'#ffffff',align:'center',blip:true,pause:true,pz:1,fo:.5},boss:{t:0,text:'',size:64,speed:18,hold:1,stagger:.6,color:'#e0262f'}};
 const FIELDS={
+  ftext:[['t','n','Start (s)'],['d','n','Lasts (s, 0 = to the end)']],stext:[['t','n','Start (s)'],['d','n','Lasts (s, 0 = to the end)']],fimg:[['t','n','Start (s)'],['d','n','Lasts (s, 0 = to the end)']],
   sfx:[['asset','audio','Sound'],['t','n','Start (s)'],['vol','vol','Volume']],
   image:[['asset','image','Image'],['t','n','Start (s)'],['d','n','Duration (s)'],['x','n','Centre X %'],['y','n','Centre Y %'],['w','n','Width %'],['fi','n','Fade in (s)'],['fo','n','Fade out (s, 0 = stay)'],['s0','n','Scale from'],['s1','n','Scale to']],
   video:[['asset','video','Video'],['t','n','Start (s)'],['d','n','Duration (0 = full)'],['fit','sel:cover,contain','Fit'],['vol','vol1','Volume'],['fi','n','Fade in (s)'],['fo','n','Fade out (s)']],
-  camera:[['preset','sel:panUp,panDown,panLeft,panRight,shake,zoomIn,zoomOut,reset','Preset'],['t','n','Start (s)'],['d','n','Duration (s)'],['amt','n','Strength']],
-  text:[['text','area','Text'],['t','n','Start (s)'],['d','n','On screen (0 = auto)'],['x','n','X %'],['y','n','Y %'],['size','n','Size (px)'],['speed','n','Letters / sec'],['color','color','Colour'],['font','font','Font'],['align','sel:center,left,right','Align'],['fo','n','Fade out (s)'],['blip','chk','Typing sound']],
+  camera:[['preset','cam','Effect'],['t','n','Start (s)'],['d','n','Duration (s)'],['amt','n','Strength']],
+  text:[['text','area','Text'],['t','n','Start (s)'],['d','n','On screen (0 = auto)'],['x','n','X %'],['y','n','Y %'],['size','n','Size (px)'],['speed','n','Letters / sec'],['color','color','Colour'],['font','font','Font'],['align','sel:center,left,right','Align'],['fo','n','Fade out (s)'],['blip','chk','Typing sound'],['pause','chk','Pause at punctuation'],['pz','n','Pause length (1 = normal)']],
   boss:[['text','area','Lines (one per line)'],['t','n','Start (s)'],['size','n','Size (px)'],['speed','n','Letters / sec'],['hold','n','Hold before fading (s)'],['stagger','n','Gap between lines (s)'],['color','color','Colour'],['font','font','Font']],
 };
 let cseItems=null,csePage=null;
@@ -2178,7 +2254,7 @@ function renderCse(){
   <label class="row" style="margin:0">Backdrop <select id="cbd"><option value="black">Black</option><option value="dim">Dimmed page</option><option value="none">See-through</option></select></label>
   <label class="row" style="margin:0">Length (s) <input id="clen" class="inp" type="number" min="0" step="0.5" style="width:80px" value="${num(c.len,0)}"></label>
   <button class="big" id="cprev" style="padding:9px 18px">▶ Preview</button><button class="ghost" id="cclose">Close</button></header>
-  <div class="note">Length 0 = ends when the last item ends. Camera moves the images and videos; text is not affected by the camera.</div>
+  <div class="note">Length 0 = ends when the last item ends. Camera effects move the images and videos (text isn't moved), and different kinds of effect (pan, tilt, shake, wobble, blur, flash) combine when they overlap.</div>
   <div class="tl"></div><div class="row" id="cadd"></div><div class="items"></div>`;
   W.querySelector('#cbd').value=c.backdrop||'black';
   W.querySelector('#cbd').onchange=e=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,backdrop:e.target.value}})};
@@ -2206,6 +2282,7 @@ function renderCse(){
       else if(kind==='area')html=`<textarea class="inp">${esc(it[key]||'')}</textarea>`;
       else if(kind==='color')html=`<input class="inp" type="color" value="${esc(it[key]||'#ffffff')}" style="height:36px;padding:2px">`;
       else if(kind==='chk')html=`<input type="checkbox"${it[key]!==false?' checked':''}>`;
+      else if(kind==='cam')html=`<select>${Object.entries(CAM_NAMES).map(([v,l])=>`<option value="${v}"${it[key]===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
       else if(kind==='font')html=`<select>${[['','Default'],...(meta.fonts||[]).map(f=>[f.name,f.name])].map(([v,l])=>`<option value="${esc(v)}"${(it[key]||'')===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
       else html=`<select>${kind.slice(4).split(',').map(v=>`<option${it[key]===v?' selected':''}>${v}</option>`).join('')}</select>`;
       const l=field(label,html);if(kind==='area')l.className='full';
@@ -2214,7 +2291,15 @@ function renderCse(){
       if(kind==='area')inp.oninput=()=>{it[key]=inp.value;saveCse()};
       g.append(l);
     }
-    card.append(g);box.append(card);
+    card.append(g);
+    if(CUT_FX[it.type]){card.classList.add('wide');const F=CUT_FX[it.type],f=it.cfg=it.cfg||JSON.parse(JSON.stringify(DEF[it.type].cfg)),K={key:'cut',name:F.name,still:it.type==='stext'};
+      const rr=()=>{const y=W.scrollTop;renderCse();W.scrollTop=y};
+      const bb=(t,fn)=>{const x=document.createElement('button');x.className='ghost';x.textContent=t;x.onclick=fn;return x};
+      const sb=document.createElement('div');sb.style.cssText='margin-top:8px;max-width:640px';
+      if(F.kind==='particle')partSettingsUI(sb,f,(patch,re)=>{Object.assign(f,patch);saveCse();if(re)rr()},K,bb,{cut:true});
+      else textSettingsUI(sb,f,patch=>{Object.assign(f,patch);saveCse()},K,rr,{cut:true});
+      card.append(sb)}
+    box.append(card);
   });
   drawTimeline();
 }
