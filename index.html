@@ -48,7 +48,8 @@ body.bgrev #flcard{z-index:61}
 .side:hover .sq{background:#000c;border-color:#fff}
 .side:active .sq{transform:scale(.94)}
 body.navlock .side .sq{opacity:.35}
-.navfail{animation:navfail .35s}@keyframes navfail{20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
+.navfail{animation:navfail .35s}
+.navok .sq{animation:navok .9s}@keyframes navok{0%,40%,80%{background:#c8323acc;border-color:#ff6b6b}20%,60%,100%{background:#0000008c;border-color:#ffffff80}}@keyframes navfail{20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
 .side[disabled]{cursor:default}
 .side[disabled] .sq{visibility:hidden}
 #page{position:absolute;left:0;top:var(--pgtop,0px);width:920px;height:1000px;transform-origin:0 0;transform:scale(var(--pgs,1));padding:64px 48px 0;background:none;box-shadow:var(--pgsh,0 0 0 1px #ffffff1f,inset 0 0 0 1px #ffffff0d,0 24px 70px #000000e6,0 0 140px #00000080);isolation:isolate;display:flex;flex-direction:column;overflow:hidden}
@@ -1100,15 +1101,19 @@ function navLockStart(i,dir){
   clearTimeout(navLockT);const ns=pageAt(i)?.noSwitch;
   if(writing||!ns?.on||!(num(ns.secs,0)>0)||(dir<0&&!ns.back)){navLockUntil=0;document.body.classList.remove('navlock');return}
   navLockUntil=tnow()+num(ns.secs,5)*1000;document.body.classList.add('navlock');
-  const check=()=>{if(tnow()>=navLockUntil){navLockUntil=0;document.body.classList.remove('navlock')}else navLockT=setTimeout(check,200)};check();
+  // released exactly on time; the arrow squares blink red to say you can turn again
+  const check=()=>{const left=navLockUntil-tnow();if(left<=0){navLockUntil=0;document.body.classList.remove('navlock');
+      for(const el of [$('#prev'),$('#next')]){el.classList.remove('navfail','navok');void el.offsetWidth;el.classList.add('navok')}}
+    else navLockT=setTimeout(check,Math.min(250,left+5))};check();
 }
-function navFail(){
+function navFail(preview){
+  if(!preview&&!(navLockUntil&&tnow()<navLockUntil))return;   // never after the hold is over
   const ns=pageAt(cur)?.noSwitch;audioInit();
   if(ns?.sound&&url(ns.sound))playSfx(ns.sound,num(ns.vol,1));
   else if(AC){const t=AC.currentTime,g=AC.createGain();g.connect(sfxBus);   // default: a short low double buzz
     for(const [at,f] of [[0,150],[.11,105]]){const o=AC.createOscillator();o.type='square';o.frequency.setValueAtTime(f,t+at);o.connect(g);o.start(t+at);o.stop(t+at+.09)}
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12*num(ns?.vol,1),t+.01);g.gain.setValueAtTime(.12*num(ns?.vol,1),t+.19);g.gain.linearRampToValueAtTime(0,t+.21);setTimeout(()=>{try{g.disconnect()}catch(e){}},400)}
-  for(const el of [$('#prev'),$('#next')]){el.classList.remove('navfail');void el.offsetWidth;el.classList.add('navfail')}
+  for(const el of [$('#prev'),$('#next')]){el.classList.remove('navfail','navok');void el.offsetWidth;el.classList.add('navfail')}
 }
 async function turn(i,dir){
   if(dir&&!writing&&navLockUntil&&tnow()<navLockUntil){navFail();return}
@@ -1128,6 +1133,7 @@ async function turn(i,dir){
     $('#box').scrollTop=0;showText();navLockStart(i,dir);
   }finally{busy=false}
 }
+for(const el of [$('#prev'),$('#next')])el.addEventListener('animationend',()=>el.classList.remove('navfail','navok'));
 $('#prev').onclick=()=>turn(cur-1,-1);
 $('#next').onclick=()=>turn(cur+1,1);
 addEventListener('keydown',e=>{
@@ -1845,7 +1851,7 @@ function renderPanel(){
        bx.append(nrow('Hold for',ns.secs,.5,120,.5,'s',v=>setN({secs:v})));
        const bk=document.createElement('label');bk.className='chk';bk.innerHTML=`<input type="checkbox"${ns.back?' checked':''}> Also when coming back to this page (turning backwards)`;bk.querySelector('input').onchange=e=>setN({back:e.target.checked});bx.append(bk);
        bx.append(note('Sound when they try to turn:'),assetPicker('audio',ns.sound||'',[['','Default buzz']],v=>setN({sound:v},true)),
-         volSlider('Fail sound volume',ns.vol,1.5,v=>{setN({vol:v});audioInit();navFail()}),
+         volSlider('Fail sound volume',ns.vol,1.5,v=>{setN({vol:v});audioInit();navFail(true)}),
          note('Counted from when the page is fully shown (after any title card). The arrows dim while it holds. Not applied while you\'re writing.'));
        P.append(bx)}}
     // ---- page colour & transparency ----
