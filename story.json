@@ -41,6 +41,11 @@
     "id": "assets/pgzn83ni9oft-yandere-laugh.mp3",
     "name": "Yandere laugh",
     "kind": "audio"
+   },
+   {
+    "id": "assets/wu13wn9bwura-metro-big-room.png",
+    "name": "metro big room",
+    "kind": "image"
    }
   ],
   "fonts": [],
@@ -570,7 +575,7 @@
     "sounds": []
    },
    "fxLock": true,
-   "bg": "assets/gxbhdx90198g-white-snow-mountains.png",
+   "bg": "assets/wu13wn9bwura-metro-big-room.png",
    "bgBright": 1,
    "pstyle": {
     "mode": "auto",
