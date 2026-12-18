@@ -1115,15 +1115,16 @@ function navFail(preview){
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12*num(ns?.vol,1),t+.01);g.gain.setValueAtTime(.12*num(ns?.vol,1),t+.19);g.gain.linearRampToValueAtTime(0,t+.21);setTimeout(()=>{try{g.disconnect()}catch(e){}},400)}
   for(const el of [$('#prev'),$('#next')]){el.classList.remove('navfail','navok');void el.offsetWidth;el.classList.add('navfail')}
 }
-/* A page's sounds (music, background sounds, sound effects) start once the page is fully shown, after any
-   title card, cutscene or background reveal, together with its floating effects and page lock. Until then the
-   previous music/background sounds carry on, and the previous page's own sound effects stop. */
+/* Music changes the moment you turn, so a new chapter's song plays over its title card. The page's other sounds
+   (background sounds, sound effects) start once the page is fully shown, after any title card, cutscene or
+   background reveal, together with its floating effects and page lock. Until then the previous background sounds
+   carry on, and the previous page's own sound effects stop. */
 function soundsHold(i){
-  if(!AC)return;const c=fxOf(i);
+  if(!AC)return;applyMusic(i,true);const c=fxOf(i);
   if(JSON.stringify([c.loops,c.rand])!==FX.key){fxStop(FX.lp);FX.key=''}   // the same looping set carries on without a restart
   fxStop(FX.os,.3);FX.osKey='';
 }
-function soundsGo(i){if(cur!==i)return;applyMusic(i,true);applyAmb(i);applyFx(i,true)}
+function soundsGo(i){if(cur!==i)return;applyAmb(i);applyFx(i,true)}
 async function turn(i,dir){
   if(dir&&!writing&&navLockUntil&&tnow()<navLockUntil){navFail();return}
   const n=order().length;if(busy||i<0||i>=n)return;busy=true;
