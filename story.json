@@ -420,7 +420,7 @@
    },
    "noSwitch": {
     "on": true,
-    "secs": 5,
+    "secs": 8,
     "back": false,
     "vol": 1
    }
