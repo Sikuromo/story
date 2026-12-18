@@ -413,7 +413,8 @@
        "hi": 0.5,
        "speed": true
       },
-      "gap": 0
+      "gap": 0,
+      "plays": 3
      }
     ]
    }
