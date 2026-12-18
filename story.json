@@ -696,6 +696,20 @@
       "d": 2,
       "preset": "panDown",
       "amt": 1
+     },
+     {
+      "type": "text",
+      "t": 6,
+      "d": 0,
+      "text": "",
+      "x": 50,
+      "y": 80,
+      "size": 32,
+      "speed": 30,
+      "color": "#ffffff",
+      "align": "center",
+      "blip": true,
+      "fo": 0.5
      }
     ],
     "backdrop": "none"
