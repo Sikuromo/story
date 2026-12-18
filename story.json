@@ -702,7 +702,8 @@
       "t": 0,
       "d": 10,
       "preset": "wobble",
-      "amt": 0.2
+      "amt": 0.2,
+      "spd": 0.5
      },
      {
       "type": "text",
