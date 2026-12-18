@@ -540,7 +540,17 @@
   },
   "zhelo1vsrdx3": {
    "id": "zhelo1vsrdx3",
-   "text": ""
+   "text": "",
+   "chapter": {
+    "title": "Untitled chapter",
+    "label": ""
+   },
+   "noSwitch": {
+    "on": true,
+    "secs": 5,
+    "back": false,
+    "vol": 1
+   }
   }
  }
 }
