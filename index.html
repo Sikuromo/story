@@ -19,6 +19,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 #bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0b0a0e}
+.bgl.pre{filter:blur(0px) brightness(calc(.72 * var(--bgbh,1)))}   /* picture already blurred once: no per-frame blur */
+#stage{will-change:opacity}
 .bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter 1.5s ease,transform 1.5s ease}
 /* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
 #bgw{position:absolute;inset:0;transform-origin:50% 50%}
@@ -546,17 +548,32 @@ const isVid=id=>!!id&&((meta?.lib||[]).find(a=>a.id===id)?.kind==='video'||/\.(m
 // max: a function giving how many times the video plays in total (0 = forever); read live so the slider applies at once
 function bgVideo(el,id,max){el.querySelector('video')?.remove();if(!isVid(id))return;const v=xo(document.createElement('video'));
   if(max){let n=1,lt=0;v.addEventListener('timeupdate',()=>{const t=v.currentTime,m=max();if(t<lt-.5)n++;lt=t;v.loop=!m||n<m})}v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('playsinline','');v.src=url(id);el.append(v);v.play().catch(()=>{})}
+/* The background sits under a blur. Letting the browser blur it costs a full-screen blur on every frame where
+   anything moves on screen (snow, the page fading in). So each picture is blurred once into a smaller copy, and
+   that copy is shown with no blur filter. Videos and GIFs move, so they keep the live blur. */
+const preBl={};
+function preBlur(id){
+  const bl=num(meta?.blur,6);if(!id||id==='-'||isVid(id)||/\.gif$/i.test(id)||bl<=0||!url(id))return Promise.resolve(null);
+  const W=innerWidth+80,H=innerHeight+80,k=id+'|'+bl+'|'+Math.round(W/200)+'|'+Math.round(H/200);
+  return preBl[k]||(preBl[k]=(async()=>{const im=xo(new Image());im.src=url(id);await im.decode();
+    const sc=Math.max(W/im.naturalWidth,H/im.naturalHeight),q=bl>=3?.5:1,cw=Math.max(2,Math.round(im.naturalWidth*sc*q)),ch=Math.max(2,Math.round(im.naturalHeight*sc*q));
+    const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');x.filter=`blur(${bl*q}px)`;x.drawImage(im,0,0,cw,ch);
+    const bb=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));return bb?URL.createObjectURL(bb):null})().catch(()=>null));
+}
+// swap a layer between the live blur and the pre-blurred copy without the 1.5s filter transition kicking in
+function bglSet(el,img,pre){el.style.transition='opacity 1.2s,transform 1.5s ease';el.classList.toggle('pre',pre);el.style.backgroundImage=img;void el.offsetWidth;el.style.transition=''}
 function setBgLayer(id){
   const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
   // looping videos play in the layer itself (muted); GIFs animate as images
-  on.style.backgroundImage=id&&!isVid(id)?`url("${url(id)}")`:'none';bgVideo(on,id,()=>Math.max(0,Math.round(num(effective(cur,'bgfx',x=>!!x)?.v?.vidLoops,0))));on.classList.add('on');off.classList.remove('on');curBg=id;
+  bglSet(on,id&&!isVid(id)?`url("${url(id)}")`:'none',false);on.dataset.bid=id||'';
+  preBlur(id).then(u=>{if(u&&on.dataset.bid===id)bglSet(on,`url("${u}")`,true)});bgVideo(on,id,()=>Math.max(0,Math.round(num(effective(cur,'bgfx',x=>!!x)?.v?.vidLoops,0))));on.classList.add('on');off.classList.remove('on');curBg=id;
   setTimeout(()=>{if(!off.classList.contains('on'))off.querySelector('video')?.remove()},1400);
 }
 /* A new background shows over everything: it fades in blurred, comes into focus, then softens back into the
    blurred backdrop while the page blurs in. Only opacity is animated (a sharp copy crossfades over a pre-blurred
    copy), which the browser can run on the GPU, so it stays smooth even on big images. */
 const fadeEl=(el,a,b,ms,easing='ease')=>el.animate([{opacity:a},{opacity:b}],{duration:ms,fill:'forwards',easing}).finished.catch(()=>{});
-async function bgLoad(id){try{const im=new Image();im.src=url(id);await Promise.race([im.decode(),sleep(4000)])}catch(e){}}
+async function bgLoad(id){preBlur(id);try{const im=new Image();im.src=url(id);await Promise.race([im.decode(),sleep(4000)])}catch(e){}}
 function flashSet(id){for(const el of [$('#flash'),$('#flashB')]){el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0';el.style.backgroundImage=`url("${url(id)}")`}}
 // used while a title card is up: the blurred image fades in with the card, and comes into focus as the card fades out
 function bgPrep(id){
@@ -1223,7 +1240,10 @@ async function turn(i,dir){
     const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&cardDue(p)?bgPrep(bg):null;
     if(dir>0)await maybeCard(p,link);
     // with a cutscene, the page turns first (new text and background in place), then the cutscene plays over it
-    if(play){if(bg!==prevBg)await bgReveal(bg,true,link);$('#box').scrollTop=0;showText();await playCut(p.cut);markSeen(p.id)}
+    if(play){const st=$('#stage'),hide=(p.cut.backdrop||'black')==='black';
+      if(hide){st.style.transition='opacity .5s';st.style.opacity='0'}   // the old page fades out as the cutscene fades in
+      if(bg!==prevBg)await bgReveal(bg,true,link);if(hide)st.style.opacity='0';$('#box').scrollTop=0;showText();
+      await playCut(p.cut);markSeen(p.id);if(hide){st.style.transition='';st.style.opacity='1'}}   // and the new page fades in after it
     else{if(bg!==prevBg)await bgReveal(bg,quickBg,link);$('#box').scrollTop=0;showText()}
     soundsGo(i);navLockStart(i,dir);
   }finally{busy=false}
@@ -1291,7 +1311,9 @@ async function begin(i){
     const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
     const link=bg&&card?bgPrep(bg):null;   // the title card always shows the page's background behind it
     if(card){await titleCard(sc,cc,link);if(hasT(p.section)||hasT(p.chapter))markSeen('tc-'+p.id)}
-    if(play){if(bg)await bgReveal(bg,true,link);else setPageColors(null);showText();s.style.opacity='1';await playCut(p.cut);markSeen(p.id)}
+    if(play){const hide=(p.cut.backdrop||'black')==='black';if(bg)await bgReveal(bg,true,link);else setPageColors(null);showText();
+      if(hide){s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition=''}else s.style.opacity='1';
+      await playCut(p.cut);markSeen(p.id);s.style.opacity='1'}   // the page fades in only once the cutscene is over
     else{if(bg){await bgReveal(bg,false,link)}else setPageColors(null);showText();s.style.opacity='1'}
     soundsGo(i);navLockStart(i,1);
   }finally{busy=false}
