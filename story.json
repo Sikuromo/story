@@ -693,15 +693,15 @@
      {
       "type": "camera",
       "t": 0,
-      "d": 10,
-      "preset": "shake",
-      "amt": 0.025
+      "d": 2,
+      "preset": "panDown",
+      "amt": 1
      },
      {
       "type": "camera",
       "t": 0,
       "d": 2,
-      "preset": "panDown",
+      "preset": "wobble",
       "amt": 1
      },
      {
@@ -717,13 +717,6 @@
       "align": "center",
       "blip": true,
       "fo": 0.5
-     },
-     {
-      "type": "camera",
-      "t": 0,
-      "d": 2,
-      "preset": "panUp",
-      "amt": 1
      }
     ],
     "backdrop": "none"
