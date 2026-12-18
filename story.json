@@ -710,6 +710,13 @@
       "align": "center",
       "blip": true,
       "fo": 0.5
+     },
+     {
+      "type": "camera",
+      "t": 0,
+      "d": 2,
+      "preset": "panUp",
+      "amt": 1
      }
     ],
     "backdrop": "none"
