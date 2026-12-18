@@ -46,6 +46,11 @@
     "id": "assets/wu13wn9bwura-metro-big-room.png",
     "name": "metro big room",
     "kind": "image"
+   },
+   {
+    "id": "assets/63u7swd1i2lk-boy-pillar-reflection-v3.png",
+    "name": "boy-pillar-reflection-v3",
+    "kind": "image"
    }
   ],
   "fonts": [],
@@ -682,7 +687,8 @@
       "fi": 0.6,
       "fo": 0.6,
       "s0": 1,
-      "s1": 1.08
+      "s1": 1.08,
+      "asset": "assets/63u7swd1i2lk-boy-pillar-reflection-v3.png"
      }
     ]
    }
