@@ -700,7 +700,7 @@
      {
       "type": "camera",
       "t": 0,
-      "d": 2,
+      "d": 9,
       "preset": "wobble",
       "amt": 1
      },
