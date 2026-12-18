@@ -689,6 +689,13 @@
       "s0": 1,
       "s1": 1.08,
       "asset": "assets/63u7swd1i2lk-boy-pillar-reflection-v3.png"
+     },
+     {
+      "type": "camera",
+      "t": 0,
+      "d": 2,
+      "preset": "panUp",
+      "amt": 1
      }
     ],
     "backdrop": "none"
