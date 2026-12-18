@@ -172,6 +172,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 .ruler{position:relative;height:16px;font-size:10px;opacity:.5;margin-left:118px}
 .ruler span{position:absolute;transform:translateX(-50%)}
 .items .card.wide{grid-column:1/-1}
+.csl .cslr{display:flex;gap:8px;align-items:center}.csl .cslr input[type=range]{flex:1;min-width:0;accent-color:var(--acc)}.csl .cslr .inp{width:76px;flex:none}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
 .card{border:1px solid var(--uiline);border-radius:10px;padding:10px;background:#16151d}
 .card .top{display:flex;gap:6px;align-items:center;margin-bottom:6px}
@@ -2247,6 +2248,8 @@ const FIELDS={
   text:[['text','area','Text'],['t','n','Start (s)'],['d','n','On screen (0 = auto)'],['x','n','X %'],['y','n','Y %'],['size','n','Size (px)'],['speed','n','Letters / sec'],['color','color','Colour'],['font','font','Font'],['align','sel:center,left,right','Align'],['fo','n','Fade out (s)'],['blip','chk','Typing sound'],['pause','chk','Pause at punctuation'],['pz','n','Pause length (1 = normal)']],
   boss:[['text','area','Lines (one per line)'],['t','n','Start (s)'],['size','n','Size (px)'],['speed','n','Letters / sec'],['hold','n','Hold before fading (s)'],['stagger','n','Gap between lines (s)'],['color','color','Colour'],['font','font','Font']],
 };
+const CSE_RNG={t:[0,60,.1],d:[0,30,.1],x:[0,100,1],y:[0,100,1],w:[5,200,1],fi:[0,5,.05],fo:[0,5,.05],s0:[.2,3,.01],s1:[.2,3,.01],
+  amt:[0,5,.1],spd:[.1,5,.1],size:[8,200,1],speed:[1,120,1],pz:[0,3,.1],hold:[0,10,.1],stagger:[0,3,.05]};
 let cseItems=null,csePage=null;
 function openCse(){const p=pageAt(cur);if(!p)return;csePage=p.id;cseItems=JSON.parse(JSON.stringify(p.cut?.items||[]));$('#cse').classList.add('on');renderCse()}
 function saveCse(){const p=pages[csePage];if(!p)return;savePage(csePage,{cut:{...(p.cut||{}),items:cseItems}});drawTimeline()}
@@ -2297,7 +2300,12 @@ function renderCse(){
       if(['audio','image','video'].includes(kind)){const l=document.createElement('div');l.className='full';l.innerHTML=`<div class="note" style="margin:0">${esc(label)}</div>`;l.append(assetPicker(kind,it[key]||'',[['','Choose…']],v=>{set(v);if(kind==='video'&&v){const vv=document.createElement('video');vv.preload='metadata';vv.src=url(v);vv.onloadedmetadata=()=>{it._len=vv.duration;drawTimeline()}}renderCse()}));g.append(l);continue}
       if(kind==='vol'||kind==='vol1'){const sl=volSlider(label,it[key],kind==='vol'?1.5:1,v=>set(v));sl.classList.add('full');g.append(sl);continue}
       let html;
-      if(kind==='n')html=`<input class="inp" type="number" step="0.1" value="${num(it[key],0)}">`;
+      if(kind==='n'){   // slider + exact number box (the box can go past the slider's range)
+        const [mn,mx,st]=CSE_RNG[key]||[0,10,.1],v=num(it[key],0),l=document.createElement('div');l.className='full csl';
+        l.innerHTML=`<div class="note" style="margin:0 0 2px">${esc(label)}</div><div class="cslr"><input type="range" min="${mn}" max="${mx}" step="${st}" value="${clamp(v,mn,mx)}"><input class="inp" type="number" step="${st}" value="${v}"></div>`;
+        const r=l.querySelector('input[type=range]'),n=l.querySelector('input[type=number]');
+        r.oninput=()=>{n.value=r.value};r.onchange=()=>set(+r.value);n.onchange=()=>{const x=num(n.value,0);r.value=clamp(x,mn,mx);set(x)};
+        g.append(l);continue}
       else if(kind==='area')html=`<textarea class="inp">${esc(it[key]||'')}</textarea>`;
       else if(kind==='color')html=`<input class="inp" type="color" value="${esc(it[key]||'#ffffff')}" style="height:36px;padding:2px">`;
       else if(kind==='chk')html=`<input type="checkbox"${it[key]!==false?' checked':''}>`;
