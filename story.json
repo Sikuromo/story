@@ -578,7 +578,7 @@
    "bg": "assets/wu13wn9bwura-metro-big-room.png",
    "bgBright": 1.25,
    "pstyle": {
-    "mode": "auto",
+    "mode": "solid",
     "c1": "#2a2530",
     "c2": "#141218",
     "angle": 172,
