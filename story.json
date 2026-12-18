@@ -678,13 +678,6 @@
    "cut": {
     "items": [
      {
-      "type": "camera",
-      "t": 0,
-      "d": 2,
-      "preset": "panDown",
-      "amt": 1
-     },
-     {
       "type": "image",
       "t": 0,
       "d": 3,
@@ -696,6 +689,13 @@
       "s0": 1,
       "s1": 1,
       "asset": "assets/63u7swd1i2lk-boy-pillar-reflection-v3.png"
+     },
+     {
+      "type": "camera",
+      "t": 0,
+      "d": 2,
+      "preset": "panDown",
+      "amt": 1
      }
     ],
     "backdrop": "none"
