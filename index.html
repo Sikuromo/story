@@ -1724,17 +1724,21 @@ layoutPage();
    The time counts from when the page is fully shown (after any title card or background reveal), and pauses
    while the tab is hidden. Trying to turn plays a short fail sound and the arrows shake. */
 let navLockUntil=0,navLockT=0;
+// the page-hold clock is real time: it keeps counting down while the reader is in another tab or app
+const lnow=()=>performance.now();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navLockUntil){clearTimeout(navLockT);navLockT=setTimeout(()=>navLockTick?.(),0)}});
+let navLockTick=null;
 function navLockStart(i,dir){
   clearTimeout(navLockT);const ns=pageAt(i)?.noSwitch;
   if(writing||!ns?.on||!(num(ns.secs,0)>0)||(dir<0&&!ns.back)){navLockUntil=0;document.body.classList.remove('navlock');return}
-  navLockUntil=tnow()+num(ns.secs,5)*1000;document.body.classList.add('navlock');
+  navLockUntil=lnow()+num(ns.secs,5)*1000;document.body.classList.add('navlock');
   // released exactly on time; the arrow squares blink red to say you can turn again
-  const check=()=>{const left=navLockUntil-tnow();if(left<=0){navLockUntil=0;document.body.classList.remove('navlock');
+  const check=()=>{const left=navLockUntil-lnow();if(left<=0){navLockUntil=0;document.body.classList.remove('navlock');
       for(const el of [$('#prev'),$('#next')]){el.classList.remove('navfail','navok');void el.offsetWidth;el.classList.add('navok')}}
-    else navLockT=setTimeout(check,Math.min(250,left+5))};check();
+    else navLockT=setTimeout(check,Math.min(250,left+5))};navLockTick=check;check();
 }
 function navFail(preview){
-  if(!preview&&!(navLockUntil&&tnow()<navLockUntil))return;   // never after the hold is over
+  if(!preview&&!(navLockUntil&&lnow()<navLockUntil))return;   // never after the hold is over
   const ns=pageAt(cur)?.noSwitch;audioInit();
   if(ns?.sound&&url(ns.sound))playSfx(ns.sound,num(ns.vol,1));
   else if(AC){const t=AC.currentTime,g=AC.createGain();g.connect(sfxBus);   // default: a short low double buzz
@@ -1753,7 +1757,7 @@ function soundsHold(i){
 }
 function soundsGo(i){if(cur!==i)return;applyAmb(i);applyFx(i,true)}
 async function turn(i,dir){
-  if(dir&&!writing&&navLockUntil&&tnow()<navLockUntil){navFail();return}
+  if(dir&&!writing&&navLockUntil&&lnow()<navLockUntil){navFail();return}
   const n=order().length;if(busy||i<0||i>=n)return;busy=true;
   try{
     const prevBg=curBg;cur=i;try{localStorage.setItem('story-last',String(i))}catch(e){}
