@@ -564,7 +564,8 @@
      }
     }
    },
-   "bgBright": 1
+   "bgBright": 2,
+   "bgFade": false
   },
   "zhelo1vsrdx3": {
    "id": "zhelo1vsrdx3",
