@@ -533,7 +533,7 @@
     "speed": 70,
     "size": 14,
     "color": "#982525",
-    "over": true
+    "over": false
    },
    "sfx": null,
    "amb": {
