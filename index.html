@@ -1746,7 +1746,8 @@ async function turn(i,dir){
     soundsHold(i);applyText(i);applyBright(i);
     const play=!writing&&p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id));
     const bg=effBg(i),quickBg=writing||!dir&&!started;
-    const link=dir>0&&bg&&bg!==prevBg&&!quickBg&&cardDue(p)?bgPrep(bg):null;
+    // a title card always shows the page's background behind it, even when the picture is the same as the last page's
+    const link=dir>0&&bg&&!quickBg&&cardDue(p)?bgPrep(bg):null;
     if(dir>0)await maybeCard(p,link);
     // with a cutscene, the page turns first (new text and background in place), then the cutscene plays over it
     if(play){const st=$('#stage'),hide=(p.cut.backdrop||'black')==='black';
@@ -1756,8 +1757,8 @@ async function turn(i,dir){
         st.style.transition='opacity .5s';st.style.opacity='0';const cp=playCut(p.cut);
         await sleep(650);if(link||bg!==prevBg)await bgReveal(bg,true,link);st.style.opacity='0';$('#box').scrollTop=0;showText();
         await cp;markSeen(p.id);st.style.transition='';st.style.opacity='1'}
-      else{if(bg!==prevBg)await bgReveal(bg,true,link);$('#box').scrollTop=0;showText();await playCut(p.cut);markSeen(p.id)}}
-    else{if(bg!==prevBg)await bgReveal(bg,quickBg,link);$('#box').scrollTop=0;showText()}
+      else{if(link||bg!==prevBg)await bgReveal(bg,true,link);$('#box').scrollTop=0;showText();await playCut(p.cut);markSeen(p.id)}}
+    else{if(link||bg!==prevBg)await bgReveal(bg,quickBg,link);$('#box').scrollTop=0;showText()}
     soundsGo(i);navLockStart(i,dir);
   }finally{busy=false}
 }
