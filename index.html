@@ -308,8 +308,17 @@ function elTrack(id,bus,loop){
   try{AC.createMediaElementSource(el).connect(g)}catch(e){}
   g.connect(bus);return {id,el,g};
 }
+/* Short sounds (page turn, sound effects, cutscene sounds) play from memory: each file is decoded once into an
+   audio buffer and started instantly. A media element has to re-buffer if it sat idle for a while, which is
+   what delayed the page-turn sound after a long pause. The first play of a sound uses the element while it decodes. */
+const sfxReady={};
+function sfxWarm(id){if(!AC||!id||sfxReady[id]||!url(id))return;fxBuf(id).then(b=>{sfxReady[id]=b}).catch(()=>{})}
+function bufPlay(id,vol,bus,onEnd){const b=sfxReady[id];if(!b)return null;if(AC.state!=='running')AC.resume();
+  const src=AC.createBufferSource();src.buffer=b;const g=AC.createGain();g.gain.value=clamp(vol,0,1.5);src.connect(g).connect(bus||sfxBus);
+  const tr={id,g,el:{pause(){try{src.stop()}catch(e){}},removeAttribute(){},currentTime:0}};src.onended=()=>{try{g.disconnect()}catch(e){};onEnd&&onEnd(tr)};src.start();return tr}
 function playSfx(id,vol=1){
-  if(!AC)return;
+  if(!AC)return;if(AC.state!=='running')AC.resume();
+  {const t=bufPlay(id,vol);if(t)return t;sfxWarm(id)}
   const t=elTrack(id,sfxBus,false);t.g.gain.value=vol;t.el.play().catch(()=>{});
   t.el.onended=()=>{try{t.g.disconnect()}catch(e){}};return t;
 }
@@ -916,7 +925,8 @@ function fxPitched(g,id,vol,pv,onEnd,bus){
     const src=AC.createBufferSource();src.buffer=b;src.playbackRate.value=rate;const gn=AC.createGain();gn.gain.value=clamp(vol,0,1.5);src.connect(gn).connect(bus||sfxBus);
     const tr={g:gn,el:{pause:()=>{try{src.stop()}catch(e){}},removeAttribute(){}}};g.live.push(tr);
     src.onended=()=>{if(!g.live.includes(tr))return;g.live=g.live.filter(x=>x!==tr);try{gn.disconnect()}catch(e){};onEnd&&onEnd()};src.start()}).catch(()=>{})}
-function fxPlay(g,id,vol,loop,onEnd,pv,bus){if(!AC||!url(id))return;if(pv?.on)return fxPitched(g,id,vol,pv,onEnd,bus);const tr=elTrack(id,bus||sfxBus,!!loop);tr.g.gain.value=clamp(vol,0,1.5);g.live.push(tr);tr.el.play().catch(()=>{});
+function fxPlay(g,id,vol,loop,onEnd,pv,bus){if(!AC||!url(id))return;if(pv?.on)return fxPitched(g,id,vol,pv,onEnd,bus);
+  if(!loop){const tr=bufPlay(id,vol,bus,t=>{if(!g.live.includes(t))return;g.live=g.live.filter(x=>x!==t);onEnd&&onEnd()});if(tr){g.live.push(tr);return tr}sfxWarm(id)}const tr=elTrack(id,bus||sfxBus,!!loop);tr.g.gain.value=clamp(vol,0,1.5);g.live.push(tr);tr.el.play().catch(()=>{});
   tr.el.onended=()=>{g.live=g.live.filter(x=>x!==tr);try{tr.g.disconnect()}catch(e){};onEnd&&onEnd()};return tr}
 /* ---------- background sounds (ambience) ----------
    Carry forward like music: page.amb = {mode:'play'|'stop', sounds:[{id,vol,loop,gap,pv}]}; pages without one keep what's playing.
@@ -1129,6 +1139,8 @@ function preload(i){
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++){const p=pageAt(j),m=p.music;
     if(m?.mode==='play'){add('a',m.song);add('a',m.second?.song)}
     for(const it of p.cut?.items||[])if(it.type==='video')add('v',it.asset)}
+  if(AC)for(let j=Math.max(0,i-2);j<=Math.min(n-1,i+2);j++){const p=pageAt(j);sfxWarm(effFlip(j)?.id);for(const x of p.fx?.sounds||[])if(!x.loop)sfxWarm(x.id);
+    for(const id of p.fx?.rand?.on?p.fx.rand.ids||[]:[])sfxWarm(id);for(const it of p.cut?.items||[])if(it.type==='sfx')sfxWarm(it.asset);for(const x of p.noSwitch?.sound?[p.noSwitch.sound]:[])sfxWarm(x)}
   const playing=new Set([M.cur?.tr?.id,M.cur?.sec?.id].filter(Boolean));
   const keep=new Set();
   for(const k of 'iav')for(const id of W[k]){
@@ -1241,9 +1253,13 @@ async function turn(i,dir){
     if(dir>0)await maybeCard(p,link);
     // with a cutscene, the page turns first (new text and background in place), then the cutscene plays over it
     if(play){const st=$('#stage'),hide=(p.cut.backdrop||'black')==='black';
-      if(hide){st.style.transition='opacity .5s';st.style.opacity='0'}   // the old page fades out as the cutscene fades in
-      if(bg!==prevBg)await bgReveal(bg,true,link);if(hide)st.style.opacity='0';$('#box').scrollTop=0;showText();
-      await playCut(p.cut);markSeen(p.id);if(hide){st.style.transition='';st.style.opacity='1'}}   // and the new page fades in after it
+      if(hide){
+        // the old page fades out as the cutscene fades in; the page only turns (new text and background) once the
+        // cutscene fully covers the screen, so the next page is never seen early; it fades in after the cutscene
+        st.style.transition='opacity .5s';st.style.opacity='0';const cp=playCut(p.cut);
+        await sleep(650);if(link||bg!==prevBg)await bgReveal(bg,true,link);st.style.opacity='0';$('#box').scrollTop=0;showText();
+        await cp;markSeen(p.id);st.style.transition='';st.style.opacity='1'}
+      else{if(bg!==prevBg)await bgReveal(bg,true,link);$('#box').scrollTop=0;showText();await playCut(p.cut);markSeen(p.id)}}
     else{if(bg!==prevBg)await bgReveal(bg,quickBg,link);$('#box').scrollTop=0;showText()}
     soundsGo(i);navLockStart(i,dir);
   }finally{busy=false}
@@ -1335,7 +1351,8 @@ function commit(files,msg){
   const run=async()=>{
     const ref=await gh('/git/ref/heads/'+GH.branch);const head=ref.object.sha;
     const c=await gh('/git/commits/'+head);const tree=[];
-    for(const f of files){const bl=await gh('/git/blobs',{method:'POST',body:JSON.stringify({content:f.b64,encoding:'base64'})});tree.push({path:f.path,mode:'100644',type:'blob',sha:bl.sha})}
+    for(const f of files){if(f.del){tree.push({path:f.path,mode:'100644',type:'blob',sha:null});continue}   // removes the file
+      const bl=await gh('/git/blobs',{method:'POST',body:JSON.stringify({content:f.b64,encoding:'base64'})});tree.push({path:f.path,mode:'100644',type:'blob',sha:bl.sha})}
     const t=await gh('/git/trees',{method:'POST',body:JSON.stringify({base_tree:c.tree.sha,tree})});
     const nc=await gh('/git/commits',{method:'POST',body:JSON.stringify({message:msg,tree:t.sha,parents:[head]})});
     await gh('/git/refs/heads/'+GH.branch,{method:'PATCH',body:JSON.stringify({sha:nc.sha})});
@@ -1836,7 +1853,7 @@ function volSlider(label,val,max,onSave,onLive){
   r.oninput=()=>{o.textContent=r.value+'%';onLive&&onLive(r.value/100)};r.onchange=()=>onSave(r.value/100);return l;
 }
 function H(t){const h=document.createElement('h3');h.textContent=t;return h}
-let delArm=false;const panelOpen={};
+let delArm=false,delFile=null;const panelOpen={};
 // "sink behind the page" + "over the title card (this page only)" controls, shared by text and image layers
 // "Max loops" toggle: when on, a box for how many times it plays in total (0/off = forever)
 function maxLoopsUI(box,plays,onSave){
@@ -2220,6 +2237,19 @@ function renderPanel(){
   P.append(g);
   const ab=field('File location (advanced, leave blank)',`<input class="inp" placeholder="https://… ending in /" value="${esc(meta.assetBase||'')}">`);
   ab.querySelector('input').onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\/[^"'()\s]+\/$/.test(v)){toast('Use a full https:// address ending in /');return}meta.assetBase=v;saveMeta()};P.append(ab);
+  // uploaded files: see where each is used; unused ones can be deleted from the site
+  sec('files','Uploaded files');
+  {const kinds={image:'Image',audio:'Sound',video:'Video'},list=(meta.lib||[]).filter(a=>kinds[a.kind]);
+   const uses=id=>{const q='"'+id+'"';return order().map((pid,j)=>JSON.stringify(pages[pid]||{}).includes(q)?j+1:0).filter(Boolean)};
+   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:list.length?'The site keeps its own copy of every file you upload, so deleting the original from your computer changes nothing here. A file can be deleted from the site once no page uses it.':'No uploaded files yet.'}));
+   for(const a of list){const u=uses(a.id),r=document.createElement('div');r.className='row';r.style.alignItems='center';
+     const nm=document.createElement('span');nm.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';nm.textContent=`${kinds[a.kind]}: ${a.name}`;nm.title=a.name;
+     const us=document.createElement('span');us.className='note';us.style.margin='0';us.textContent=u.length?`Used on page${u.length>1?'s':''} ${u.slice(0,6).join(', ')}${u.length>6?'…':''}`:'Not used';r.append(nm,us);
+     if(!u.length){const armed=delFile===a.id;r.append(b(armed?'Tap again to delete':'Delete',async()=>{
+       if(!armed){delFile=a.id;renderPanel();setTimeout(()=>{if(delFile===a.id){delFile=null;renderPanel()}},3000);return}
+       delFile=null;meta.lib=meta.lib.filter(x=>x.id!==a.id);saveMeta();renderPanel();
+       try{if(a.id.startsWith('assets/'))await commit([{path:a.id,del:true}],'Delete '+a.kind+': '+a.name);toast('✓ Deleted '+a.name+'.',2500,'ok')}catch(e){toast('Removed from your files list, but the file itself could not be deleted from GitHub right now: '+e.message,6000)}}))}
+     P.append(r)}}
   sec('fonts','Fonts');
   const fl=document.createElement('div');
   for(const f of meta.fonts||[]){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=f.name;s.style.cssText=`flex:1;font-family:'${safeName(f.name)}',serif;font-size:18px`;r.append(s,b('Remove',()=>{meta.fonts=meta.fonts.filter(x=>x!==f);saveMeta();loadFonts();renderPanel()}));fl.append(r)}
