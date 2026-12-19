@@ -507,7 +507,8 @@
       "speed": true
      }
     }
-   }
+   },
+   "pgFade": false
   },
   "52s5ohkvrb2u": {
    "id": "52s5ohkvrb2u",
