@@ -96,6 +96,8 @@ body.writing #text{display:none}
 #skip{position:absolute;right:18px;bottom:18px;z-index:5;background:#0008;border:1px solid #fff4;border-radius:20px;padding:8px 16px;color:#fff}
 #start{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 38%,#2b2030,#09080c 72%) center/cover;text-align:center;padding:24px;overflow:auto}
 #start .mwrap{max-width:760px;width:100%}
+.ldg{display:grid;gap:10px;justify-items:center;width:min(320px,80vw);margin:0 auto}.ldt{font-size:15px;letter-spacing:.08em;opacity:.85}
+.ldb{width:100%;height:3px;background:#ffffff22;border-radius:3px;overflow:hidden}.ldb i{display:block;height:100%;width:0;background:#fff;transition:width .3s ease}
 #start h1{font:500 clamp(36px,6.4vw,76px)/1.08 var(--font,serif);margin:0 0 14px;text-shadow:0 4px 30px #000}
 #start h1::after{content:"";display:block;width:min(240px,40%);height:1px;margin:22px auto 0;background:linear-gradient(90deg,transparent,#ffffffaa,transparent)}
 #smsg{opacity:.65;margin:0 0 28px;font-style:italic;font-family:serif}
@@ -1402,8 +1404,38 @@ function showReady(force){
 function closeMenu(){$('#start').style.display='none';menuGo=null}
 function jump(i){if(!started)return begin(i);closeMenu();if(i!==cur)turn(i,i>cur?1:-1)}
 $('#menub').onclick=()=>{if(started&&!busy)showReady(true)};
+/* ---------- loading before reading starts ----------
+   Clicking Begin/Continue first downloads everything the first two pages use (pictures, sounds, music, videos,
+   fonts) and prepares the blurred backgrounds, so the opening reveal and first page turn don't stutter or wait.
+   Files already loaded this visit are skipped; if everything is ready the loader never shows. */
+const loadedIds=new Set();let loadingNow=false;
+function idsFor(i){
+  const ids=new Set(),lib=meta?.lib||[],n=order().length;
+  const scan=v=>{if(v==null)return;const t=JSON.stringify(v);for(const a of lib)if(t.includes('"'+a.id+'"'))ids.add(a.id)};
+  const fields=[...LOCKF,...(meta?.tlayers||[]).map(t=>'tx_'+t.id)];
+  for(let j=i;j<=Math.min(n-1,i+1);j++){scan(pageAt(j));for(const f of fields){const e=effective(j,f,fxSet[f]||(v=>v!=null));if(e)scan(e.v)}}
+  return [...ids].filter(id=>url(id)&&!loadedIds.has(id))}
+async function loadOne(id){
+  const a=(meta.lib||[]).find(x=>x.id===id),kind=a?.kind||'image',u=url(id);
+  const work=kind==='image'?(async()=>{const im=xo(new Image());im.src=u;await im.decode();await preBlur(id)})()
+    :(async()=>{const r=await fetch(u);if(!r.ok)throw 0;await r.arrayBuffer()})();   // the full file lands in the browser cache
+  try{await Promise.race([work,sleep(30000)])}catch(e){}
+  loadedIds.add(id)}
+async function ensureReady(i){
+  if(writing||!meta)return;
+  const ids=idsFor(i);let done=0,shown=false,skip=false,st=0;const total=ids.length+1;
+  const S=$('#start'),B=$('#sbtns'),show=()=>{if(shown||S.style.display==='none')return;shown=true;menuGo=null;$('#shint').hidden=true;
+    B.innerHTML=`<div class="ldg"><div class="ldt">Loading <span>0%</span></div><div class="ldb"><i></i></div><button class="ghost ldskip" hidden>Start anyway</button></div>`;
+    B.querySelector('.ldskip').onclick=e=>{e.stopPropagation();skip=true;skipNow()};st=setTimeout(()=>{const x=B.querySelector('.ldskip');if(x)x.hidden=false},8000);upd()};
+  const upd=()=>{if(!shown)return;const k=Math.round(done/total*100);B.querySelector('.ldt span').textContent=k+'%';B.querySelector('.ldb i').style.width=k+'%'};
+  let skipNow;const skipP=new Promise(r=>skipNow=r);
+  const t=setTimeout(show,250);
+  const all=Promise.all([...ids.map(id=>loadOne(id).then(()=>{done++;upd()})),Promise.race([document.fonts.ready,sleep(4000)]).catch(()=>{}).then(()=>{done++;upd()})]);
+  await Promise.race([all,skipP]);clearTimeout(t);clearTimeout(st);
+  if(shown&&!skip){upd();await sleep(250)}
+}
 async function begin(i){
-  audioInit();if(!writing)setTimeout(volWarn,400);closeMenu();started=true;cur=i;setTimeout(()=>preload(i),0);
+  audioInit();if(loadingNow)return;loadingNow=true;try{await ensureReady(i)}finally{loadingNow=false}if(!writing)setTimeout(volWarn,400);closeMenu();started=true;cur=i;setTimeout(()=>preload(i),0);
   // hide the page at once (no fade-out), so it can't flash up before the title card
   const s=$('#stage');s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition='';
   const p=pageAt(i);
