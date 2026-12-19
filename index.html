@@ -960,11 +960,17 @@ volSync();
 function fxbSync(){const b=$('#fxb');if(!b)return;b.classList.toggle('off',readerNoOver);$('#fxx').style.display=readerNoOver?'':'none';b.title=readerNoOver?'Effects kept behind the page (click to allow over the page)':'Effects can show over the page (click to keep them behind)'}
 $('#fxb').onclick=()=>{readerNoOver=!readerNoOver;try{localStorage.setItem('story-noover',readerNoOver?'1':'0')}catch(e){}fxbSync();tlRun();toast(readerNoOver?'Effects stay behind the page.':'Effects can show over the page again.',1800)};
 fxbSync();
+/* Effects may be drawn at a lower resolution, but only during the heavy moments (title card, background reveal,
+   page fade) and only if this computer is struggling then. Once the moment is over they're back to full sharpness. */
 function tlFrame(){
+  const t=performance.now(),B=document.body.classList,heavy=B.contains('bgrev')||B.contains('tcardon')||B.contains('undercard')||t<tlLiteUntil+300;
+  if(!heavy){tlQ=1;tlFT=[];tlLastF=0}
+  else{if(tlLastF&&t-tlLastF<200){tlFT.push(t-tlLastF);if(tlFT.length>=30){const avg=tlFT.reduce((a,b)=>a+b)/tlFT.length;tlFT=[];if(avg>25&&tlQ>.5)tlQ=Math.max(.5,tlQ*.75)}}tlLastF=t}
+  tlFrame0()}
+function tlFrame0(){
   tlRaf=0;if(document.hidden)return;
   // while the page itself is fading in, effects redraw every other frame so the page fade gets the time it needs
   // if this computer can't keep up (frames slower than ~40fps for a second), effects are drawn at a lower resolution
-  {const t=performance.now();if(tlLastF&&t-tlLastF<200){tlFT.push(t-tlLastF);if(tlFT.length>=60){const avg=tlFT.reduce((a,b)=>a+b)/tlFT.length;tlFT=[];if(avg>25&&tlQ>.5)tlQ=Math.max(.5,tlQ*.75)}}tlLastF=t}
   const dpr=Math.min(2,devicePixelRatio||1)*tlQ,W=innerWidth,H=innerHeight,cw=Math.round(W*dpr),ch=Math.round(H*dpr);
   for(const o of 'uoc'){const c=tlCanvas(o);if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}if(c.used){c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}c.used=false}
   let any=false;const now=tnow(),carding=document.body.classList.contains('tcardon')||document.body.classList.contains('bgrev');
