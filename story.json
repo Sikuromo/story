@@ -969,7 +969,8 @@
    },
    "pgFade": null,
    "bgFade": null,
-   "bgFadeS": 0.5
+   "bgFadeS": 0.5,
+   "pgFadeS": 0.5
   },
   "kig5oxgmx6ld": {
    "id": "kig5oxgmx6ld",
