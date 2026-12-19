@@ -165,6 +165,18 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 .hl{padding:0 .12em;border-radius:.15em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #cse{position:fixed;inset:0;z-index:70;background:#0d0c12f2;display:none;overflow:auto;padding:16px}
 #cse.on{display:block}
+#flib{position:fixed;inset:0;z-index:72;background:#0d0c12;display:none;overflow:auto;padding:16px}#flib.on{display:block}
+#flib header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:-16px;background:#0d0c12;padding:10px 0;z-index:2}
+#flib .act{background:#ffffff2e;border-color:#fff8}
+.flg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px}
+.flc{display:flex;flex-direction:column;gap:6px;background:#17151e;border:1px solid #ffffff1c;border-radius:10px;padding:10px;min-height:280px}
+.flp{height:140px;border-radius:7px;overflow:hidden;background:#0008 repeating-conic-gradient(#ffffff08 0 25%,transparent 0 50%) 0 0/16px 16px;display:grid;place-items:center}
+.flp img,.flp video{width:100%;height:100%;object-fit:cover;display:block}
+.flp.snd{background:linear-gradient(135deg,#2a2040,#14121c);position:relative}.flp.snd span{position:absolute;right:12px;bottom:6px;font-size:42px;opacity:.15}
+.flplay{width:56px;height:56px;border-radius:50%;background:#fff1;border:1px solid #fff5;color:#fff;font-size:20px}
+.fln{font-weight:600;font-size:14px;line-height:1.3;word-break:break-word}
+.flk{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.55}
+.flu{font-size:12.5px;line-height:1.45;opacity:.85}.flu i{opacity:.7}
 #cse header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:-16px;background:#0d0c12;padding:10px 0;z-index:2}
 #cse h2{margin:0 auto 0 0;font-size:18px}
 .tl{margin:12px 0;border:1px solid var(--uiline);border-radius:8px;padding:10px;background:#0004}
@@ -218,7 +230,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 <div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button></div>
 <aside id="panel"></aside>
 <div id="menu"></div>
-<div id="cse"></div>
+<div id="cse"></div><div id="flib"></div>
 <div id="start"><div class="mwrap"><h1 id="stitle">Loading…</h1><p id="smsg">Opening the story</p><div id="sbtns"></div><p id="shint" hidden></p><details id="toc" hidden><summary>Chapters ▾</summary><div id="tocl"></div></details></div></div>
 <div id="tcard"></div>
 <div id="login"><form><h2>Writer sign-in</h2>
@@ -571,7 +583,60 @@ function preBlur(id){
     const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');x.filter=`blur(${bl*q}px)`;x.drawImage(im,0,0,cw,ch);
     const bb=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));return bb?URL.createObjectURL(bb):null})().catch(()=>null));
 }
-// swap a layer between the live blur and the pre-blurred copy without the 1.5s filter transition kicking in
+/* ---------- file library: every uploaded image, sound and video, with previews and where each is used ---------- */
+const FL_WHAT={bg:'background',sfx:'page-turn sound',music:'music',amb:'background sound',fx:'sound effect',cut:'cutscene',bgfx:'overlay',noSwitch:'page-lock sound',pstyle:'page style'};
+function fileUses(id){const q='"'+id+'"',out=[];
+  order().forEach((pid,j)=>{const pg=pages[pid]||{};for(const k of Object.keys(pg)){if(k==='lockSnap'||k==='id')continue;const v=pg[k];
+    if(v===id||(v&&typeof v==='object'&&JSON.stringify(v).includes(q)))out.push({page:j+1,what:k==='music'&&v.second?.song===id?'secondary song':FL_WHAT[k]||'floating images'})}});
+  return out}
+let flF='all',flQ='',flArm=null,flAud=null;
+function flStopAudio(){if(flAud){flAud.a.pause();flAud.b.textContent='▶';flAud=null}}
+function openFiles(){$('#flib').classList.add('on');renderFiles()}
+function closeFiles(){flStopAudio();$('#flib').classList.remove('on');renderPanel()}
+function renderFiles(){
+  const W=$('#flib'),kinds={image:'Image',audio:'Sound',video:'Video'},all=(meta.lib||[]).filter(a=>kinds[a.kind]).map(a=>({...a,uses:fileUses(a.id)}));
+  const cnt=k=>all.filter(a=>k==='all'?1:k==='unused'?!a.uses.length:a.kind===k).length;
+  W.innerHTML=`<header><h2>Files</h2><input class="inp" id="flq" placeholder="Search by name…" style="width:220px" value="${esc(flQ)}">
+    <div class="row" style="margin:0">${[['all','All'],['image','Images'],['audio','Sounds'],['video','Videos'],['unused','Not used']].map(([k,l])=>`<button class="ghost${flF===k?' act':''}" data-f="${k}">${l} (${cnt(k)})</button>`).join('')}</div>
+    <span style="flex:1"></span><button class="ghost" id="flup">+ Upload</button><button class="ghost" id="flx">Close</button></header>
+    <div class="note">The site keeps its own copy of everything you upload, so deleting the original from your computer changes nothing. Deleting a file here removes it from the site; anywhere it was used goes back to the default (no background, music stops, removed from sound lists, particles and cutscenes).</div><div class="flg"></div>`;
+  W.querySelector('#flx').onclick=closeFiles;
+  W.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{flF=x.dataset.f;renderFiles()});
+  const qi=W.querySelector('#flq');qi.oninput=()=>{flQ=qi.value;draw()};
+  W.querySelector('#flup').onclick=async()=>{const k=flF==='audio'||flF==='video'?flF:'image';const id=await upload(k);if(id)renderFiles()};
+  const grid=W.querySelector('.flg');
+  const draw=()=>{grid.innerHTML='';const q=flQ.trim().toLowerCase();
+    const list=all.filter(a=>(flF==='all'||(flF==='unused'?!a.uses.length:a.kind===flF))&&(!q||a.name.toLowerCase().includes(q)));
+    if(!list.length)grid.innerHTML='<p class="note">No files here.</p>';
+    for(const a of list){const c=document.createElement('div');c.className='flc';
+      const pv=document.createElement('div');pv.className='flp';
+      if(a.kind==='image'){const im=xo(new Image());im.loading='lazy';im.src=url(a.id);im.alt='';pv.append(im)}
+      else if(a.kind==='video'){const v=xo(document.createElement('video'));v.muted=true;v.preload='metadata';v.src=url(a.id)+'#t=0.5';v.playsInline=true;pv.append(v);pv.onmouseenter=()=>v.play().catch(()=>{});pv.onmouseleave=()=>v.pause()}
+      else{const bt=document.createElement('button');bt.className='flplay';bt.textContent='▶';pv.classList.add('snd');pv.append(bt,Object.assign(document.createElement('span'),{textContent:'♪'}));
+        bt.onclick=()=>{if(flAud?.b===bt){flStopAudio();return}flStopAudio();const au=xo(new Audio(url(a.id)));au.volume=Math.min(1,rVol);au.play().catch(()=>{});au.onended=flStopAudio;bt.textContent='■';flAud={a:au,b:bt}}}
+      const nm=document.createElement('div');nm.className='fln';nm.textContent=a.name;nm.title=a.name;
+      const kd=document.createElement('div');kd.className='flk';kd.textContent=kinds[a.kind];
+      const us=document.createElement('div');us.className='flu';
+      if(!a.uses.length)us.innerHTML='<i>Not used anywhere</i>';
+      else{const by={};for(const u of a.uses)(by[u.what]=by[u.what]||[]).push(u.page);
+        us.innerHTML=Object.entries(by).map(([w,ps])=>{ps=[...new Set(ps)];return `<b>${esc(w.charAt(0).toUpperCase()+w.slice(1))}</b> on page${ps.length>1?'s':''} ${ps.slice(0,8).join(', ')}${ps.length>8?'…':''}`}).join('<br>')}
+      const pages_=[...new Set(a.uses.map(u=>u.page))];
+      const row=document.createElement('div');row.className='row';row.style.marginTop='auto';
+      if(pages_.length){const go=document.createElement('button');go.className='ghost';go.textContent='Go to page '+pages_[0];go.onclick=()=>{closeFiles();turn(pages_[0]-1,0)};row.append(go)}
+      const armed=flArm===a.id,del=document.createElement('button');del.className='ghost';del.style.color='#ff8a8a';
+      del.textContent=armed?(pages_.length?`Tap again: remove from ${pages_.length} page${pages_.length>1?'s':''}`:'Tap again to delete'):'Delete';
+      del.onclick=()=>{if(!armed){flArm=a.id;draw();setTimeout(()=>{if(flArm===a.id){flArm=null;draw()}},4000);return}flArm=null;deleteAsset(a,pages_.length).then(renderFiles)};
+      row.append(del);c.append(pv,kd,nm,us,row);grid.append(c)}};
+  draw();
+}
+async function deleteAsset(a,nPages){
+  flStopAudio();histCommit();
+  for(const pid of order()){const q=pages[pid];if(!q||!JSON.stringify(q).includes('"'+a.id+'"'))continue;const c=scrubAsset(JSON.parse(JSON.stringify(q)),a.id);pages[pid]={...c,id:pid};savePage(pid,{})}
+  meta.lib=meta.lib.filter(x=>x.id!==a.id);saveMeta();refreshBg();applyMusic(cur,false);applyAmb(cur);applyText(cur);applyFx(cur,false);
+  try{if(a.id.startsWith('assets/'))await commit([{path:a.id,del:true}],'Delete '+a.kind+': '+a.name);toast('✓ Deleted '+a.name+(nPages?' and removed it from '+nPages+' page'+(nPages>1?'s':''):'')+'. Ctrl+Z puts the pages back (the file itself would need uploading again).',5000,'ok')}
+  catch(e){toast('Removed from your pages, but the file itself could not be deleted from GitHub right now: '+e.message,6000)}
+}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#flib')?.classList.contains('on'))closeFiles()});
 // takes every use of a file out of a page: removed from lists, cutscene items using it removed, settings cleared
 function scrubAsset(o,id){
   if(Array.isArray(o))return o.filter(x=>x!==id&&!(x&&typeof x==='object'&&(x.id===id||x.asset===id))).map(x=>scrubAsset(x,id));
@@ -581,6 +646,7 @@ function scrubAsset(o,id){
       else if(v&&typeof v==='object')o[k]=scrubAsset(v,id)}
     if(o.second&&!o.second.song)o.second=null}
   return o}
+// swap a layer between the live blur and the pre-blurred copy without the 1.5s filter transition kicking in
 function bglSet(el,img,pre){el.style.transition='opacity 1.2s,transform 1.5s ease';el.classList.toggle('pre',pre);el.style.backgroundImage=img;void el.offsetWidth;el.style.transition=''}
 function setBgLayer(id){
   const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
@@ -2249,24 +2315,9 @@ function renderPanel(){
   P.append(g);
   const ab=field('File location (advanced, leave blank)',`<input class="inp" placeholder="https://… ending in /" value="${esc(meta.assetBase||'')}">`);
   ab.querySelector('input').onchange=e=>{const v=e.target.value.trim();if(v&&!/^https:\/\/[^"'()\s]+\/$/.test(v)){toast('Use a full https:// address ending in /');return}meta.assetBase=v;saveMeta()};P.append(ab);
-  // uploaded files: see where each is used; unused ones can be deleted from the site
+  // uploaded files live in their own full-screen library (previews, names, where each is used)
   sec('files','Uploaded files');
-  {const kinds={image:'Image',audio:'Sound',video:'Video'},list=(meta.lib||[]).filter(a=>kinds[a.kind]);
-   const uses=id=>{const q='"'+id+'"';return order().map((pid,j)=>JSON.stringify(pages[pid]||{}).includes(q)?j+1:0).filter(Boolean)};
-   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:list.length?'The site keeps its own copy of every file you upload, so deleting the original from your computer changes nothing here. Deleting a file that is in use takes it off those pages: backgrounds become "no background", songs stop, and it is removed from sound lists, particles and cutscenes.':'No uploaded files yet.'}));
-   for(const a of list){const u=uses(a.id),r=document.createElement('div');r.className='row';r.style.alignItems='center';
-     const nm=document.createElement('span');nm.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';nm.textContent=`${kinds[a.kind]}: ${a.name}`;nm.title=a.name;
-     const us=document.createElement('span');us.className='note';us.style.margin='0';us.textContent=u.length?`Used on page${u.length>1?'s':''} ${u.slice(0,6).join(', ')}${u.length>6?'…':''}`:'Not used';r.append(nm,us);
-     {const armed=delFile===a.id;r.append(b(armed?(u.length?'Tap again: remove from '+u.length+' page'+(u.length>1?'s':''):'Tap again to delete'):(u.length?'Delete everywhere':'Delete'),async()=>{
-       if(!armed){delFile=a.id;renderPanel();setTimeout(()=>{if(delFile===a.id){delFile=null;renderPanel()}},4000);return}
-       delFile=null;histCommit();
-       // every place it was used goes back to the default (or nothing): backgrounds become "no background", page-turn
-       // sounds follow earlier pages, songs stop, and it's taken out of sound lists, particle images and cutscenes
-       for(const pid of order()){const q=pages[pid];if(!q||!JSON.stringify(q).includes('"'+a.id+'"'))continue;const c=scrubAsset(JSON.parse(JSON.stringify(q)),a.id);pages[pid]={...c,id:pid};savePage(pid,{})}
-       meta.lib=meta.lib.filter(x=>x.id!==a.id);saveMeta();refreshBg();applyMusic(cur,false);applyAmb(cur);applyText(cur);applyFx(cur,false);renderPanel();
-       try{if(a.id.startsWith('assets/'))await commit([{path:a.id,del:true}],'Delete '+a.kind+': '+a.name);toast('✓ Deleted '+a.name+(u.length?' and removed it from '+u.length+' page'+(u.length>1?'s':''):'')+'. Ctrl+Z puts the pages back (the file itself would need uploading again).',5000,'ok')}
-       catch(e){toast('Removed from your pages, but the file itself could not be deleted from GitHub right now: '+e.message,6000)}}))}
-     P.append(r)}}
+  {const n=k=>(meta.lib||[]).filter(a=>a.kind===k).length;P.append(Object.assign(document.createElement('div'),{className:'note',textContent:`${n('image')} images, ${n('audio')} sounds, ${n('video')} videos. Open the library to preview them, see where each is used, and delete ones you don't need.`}),b('Open file library',openFiles))}
   sec('fonts','Fonts');
   const fl=document.createElement('div');
   for(const f of meta.fonts||[]){const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=f.name;s.style.cssText=`flex:1;font-family:'${safeName(f.name)}',serif;font-size:18px`;r.append(s,b('Remove',()=>{meta.fonts=meta.fonts.filter(x=>x!==f);saveMeta();loadFonts();renderPanel()}));fl.append(r)}
