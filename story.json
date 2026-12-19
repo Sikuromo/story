@@ -573,7 +573,8 @@
     "angle": 172,
     "alpha": 1,
     "ink": "auto"
-   }
+   },
+   "pgFade": false
   },
   "zhelo1vsrdx3": {
    "id": "zhelo1vsrdx3",
