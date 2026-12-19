@@ -668,7 +668,10 @@ function setBgLayer(id){
    copy), which the browser can run on the GPU, so it stays smooth even on big images. */
 const fadeEl=(el,a,b,ms,easing='ease')=>el.animate([{opacity:a},{opacity:b}],{duration:ms,fill:'forwards',easing}).finished.catch(()=>{});
 async function bgLoad(id){preBlur(id);try{const im=new Image();im.src=url(id);await Promise.race([im.decode(),sleep(4000)])}catch(e){}}
-function flashSet(id){for(const el of [$('#flash'),$('#flashB')]){el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0';el.style.backgroundImage=`url("${url(id)}")`}}
+// the blurred copy (#flashB) uses the pre-blurred picture when there is one, so the title card / reveal fade
+// isn't a full-screen live blur on every frame (same trick as the page background)
+function flashSet(id){for(const el of [$('#flash'),$('#flashB')]){el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0';el.style.backgroundImage=`url("${url(id)}")`}
+  const B=$('#flashB');B.dataset.fid=id||'';B.style.filter='';preBlur(id).then(u=>{if(u&&B.dataset.fid===id){B.style.backgroundImage=`url("${u}")`;B.style.filter='none'}})}
 // used while a title card is up: the blurred image fades in with the card, and comes into focus as the card fades out
 function bgPrep(id){
   const link={};document.body.classList.add('undercard');flashSet(id);{const s=$('#stage');s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition=''}
@@ -1222,6 +1225,7 @@ function preload(i){
   const W={i:new Set(),a:new Set(),v:new Set()},add=(k,id)=>{if(id&&url(id))W[k].add(id)};
   for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);for(const x of p.fx?.sounds||[])add('a',x.id);for(const x of p.amb?.sounds||[])add('a',x.id);for(const t of meta.tlayers||[])if(t.kind==='particle')for(const im of p['tx_'+t.id]?.images||[])add('i',im);for(const x of p.fx?.rand?.on?p.fx.rand.ids||[]:[])add('a',x);
     for(const it of p.cut?.items||[]){if(it.type==='image')add('i',it.asset);if(it.type==='sfx')add('a',it.asset)}}
+  for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++)preBlur(effBg(j));
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++){const p=pageAt(j),m=p.music;
     if(m?.mode==='play'){add('a',m.song);add('a',m.second?.song)}
     for(const it of p.cut?.items||[])if(it.type==='video')add('v',it.asset)}
