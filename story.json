@@ -576,7 +576,12 @@
     "alpha": 1,
     "ink": "auto"
    },
-   "pgFade": false
+   "pgFade": false,
+   "section": null,
+   "chapter": {
+    "title": "Untitled chapter",
+    "label": ""
+   }
   },
   "zhelo1vsrdx3": {
    "id": "zhelo1vsrdx3",
