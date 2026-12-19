@@ -565,7 +565,7 @@
      }
     }
    },
-   "bgBright": 0.75,
+   "bgBright": 0.85,
    "bgFade": false,
    "pstyle": {
     "mode": "auto",
