@@ -539,11 +539,19 @@ function applyBgFx(i){
   if(v.warp>0&&!glw){const T=$('#warpt'),Dm=$('#warpd'),f0=v.warpSize;Dm.setAttribute('scale',String(v.warp*60));let last=0;
     const tick=t=>{warpRaf=requestAnimationFrame(tick);if(t-last<33)return;last=t;const s=t/1000*v.warpSpeed;T.setAttribute('baseFrequency',`${(f0*(1+.25*Math.sin(s))).toFixed(5)} ${(f0*(1+.25*Math.cos(s*.8))).toFixed(5)}`)};warpRaf=requestAnimationFrame(tick)}
 }
+let zAnim=false;
 function applyBright(i){
   applyPageStyle(i);
   // a page can snap straight to its brightness (e.g. a sudden dark scene) instead of fading
   const snap=pageAt(i)?.bgFade===false,els=snap?[$('#bgdim'),...document.querySelectorAll('.bgl')]:[];
   if(snap){for(const el of els)el.style.transition='none';requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const el of els)el.style.transition=''}))}
+  // size/stretch changes jump straight to the new size unless the page asks for the zoom animation;
+  // when the picture also changes, the outgoing one keeps its old size while it fades out
+  const zs=document.documentElement.style,zOld=['--bgs','--bgx','--bgy'].map(k=>zs.getPropertyValue(k)||'1').join(),zNew=[effScale(i),effSx(i),effSy(i)].map(String).join();
+  zAnim=pageAt(i)?.bgZoomAnim===true;
+  if(!snap&&zOld!==zNew&&!zAnim){const L=[...document.querySelectorAll('.bgl')],other=effBg(i)!==curBg;
+    for(const el of L){if(other&&+getComputedStyle(el).opacity>0)el.style.transform=getComputedStyle(el).transform;el.style.transition='opacity 1.2s,filter 1.5s ease'}
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const el of L)if(el.style.transition==='opacity 1.2s, filter 1.5s ease')el.style.transition=''}))}
   setBgVars(i);if(snap)for(const el of els)void el.offsetWidth;
 }
 function setBgVars(i){const r=document.documentElement.style,bb=effBright(i);r.setProperty('--bgb',String(bb));r.setProperty('--bgbh',String(Math.max(1,bb)));r.setProperty('--bgdim',String(Math.max(0,1-bb)));r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
@@ -647,7 +655,7 @@ function scrubAsset(o,id){
     if(o.second&&!o.second.song)o.second=null}
   return o}
 // swap a layer between the live blur and the pre-blurred copy without the 1.5s filter transition kicking in
-function bglSet(el,img,pre){el.style.transition='opacity 1.2s,transform 1.5s ease';el.classList.toggle('pre',pre);el.style.backgroundImage=img;void el.offsetWidth;el.style.transition=''}
+function bglSet(el,img,pre){el.style.transition=el.style.transform||!zAnim?'opacity 1.2s':'opacity 1.2s,transform 1.5s ease';el.style.transform='';el.classList.toggle('pre',pre);el.style.backgroundImage=img;void el.offsetWidth;el.style.transition=''}
 function setBgLayer(id){
   const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
   // looping videos play in the layer itself (muted); GIFs animate as images
@@ -2128,7 +2136,8 @@ function renderPanel(){
      nr.append(Object.assign(document.createElement('span'),{className:'note',style:'flex:1',textContent:own?'Set on this page. Later pages follow it until one sets its own.':eb?`Following page ${eb.j+1}. Move the slider to change it from here on.`:'Move the slider to change it from this page on.'}));
      if(own)nr.append(b('Follow earlier pages',()=>{savePage(p.id,{[k]:null});applyBright(cur);renderPanel()}));
      P.append(nr);
-     if(k==='bgBright'){const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.bgFade!==false?' checked':''}> Fade brightness when turning to this page`;fc.querySelector('input').onchange=e=>savePage(p.id,{bgFade:e.target.checked?null:false});P.append(fc)}}
+     if(k==='bgBright'){const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.bgFade!==false?' checked':''}> Fade brightness when turning to this page`;fc.querySelector('input').onchange=e=>savePage(p.id,{bgFade:e.target.checked?null:false});P.append(fc)}
+     if(k==='bgSy'){const zc=document.createElement('label');zc.className='chk';zc.innerHTML=`<input type="checkbox"${p.bgZoomAnim===true?' checked':''}> Animate size and stretch changes when turning to this page (zoom in/out)`;zc.querySelector('input').onchange=e=>savePage(p.id,{bgZoomAnim:e.target.checked||null});P.append(zc)}}
     // ---- solid colour / gradient behind the picture ----
     sec('bg.fill','Colour / gradient','bg');
     {const {o,set,st}=objEd('bgfill',{mode:'none',c1:'#1b1030',c2:'#000000',angle:160},applyPageStyle);
