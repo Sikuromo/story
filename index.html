@@ -570,6 +570,15 @@ function preBlur(id){
     const bb=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));return bb?URL.createObjectURL(bb):null})().catch(()=>null));
 }
 // swap a layer between the live blur and the pre-blurred copy without the 1.5s filter transition kicking in
+// takes every use of a file out of a page: removed from lists, cutscene items using it removed, settings cleared
+function scrubAsset(o,id){
+  if(Array.isArray(o))return o.filter(x=>x!==id&&!(x&&typeof x==='object'&&(x.id===id||x.asset===id))).map(x=>scrubAsset(x,id));
+  if(o&&typeof o==='object'){for(const k of Object.keys(o)){const v=o[k];
+      if(v===id){if(k==='bg')o[k]='-';else{if(k==='song'&&o.mode)o.mode='stop';delete o[k]}}
+      else if(k==='vols'&&v&&typeof v==='object')delete v[id];
+      else if(v&&typeof v==='object')o[k]=scrubAsset(v,id)}
+    if(o.second&&!o.second.song)o.second=null}
+  return o}
 function bglSet(el,img,pre){el.style.transition='opacity 1.2s,transform 1.5s ease';el.classList.toggle('pre',pre);el.style.backgroundImage=img;void el.offsetWidth;el.style.transition=''}
 function setBgLayer(id){
   const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
@@ -2241,14 +2250,19 @@ function renderPanel(){
   sec('files','Uploaded files');
   {const kinds={image:'Image',audio:'Sound',video:'Video'},list=(meta.lib||[]).filter(a=>kinds[a.kind]);
    const uses=id=>{const q='"'+id+'"';return order().map((pid,j)=>JSON.stringify(pages[pid]||{}).includes(q)?j+1:0).filter(Boolean)};
-   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:list.length?'The site keeps its own copy of every file you upload, so deleting the original from your computer changes nothing here. A file can be deleted from the site once no page uses it.':'No uploaded files yet.'}));
+   P.append(Object.assign(document.createElement('div'),{className:'note',textContent:list.length?'The site keeps its own copy of every file you upload, so deleting the original from your computer changes nothing here. Deleting a file that is in use takes it off those pages: backgrounds become "no background", songs stop, and it is removed from sound lists, particles and cutscenes.':'No uploaded files yet.'}));
    for(const a of list){const u=uses(a.id),r=document.createElement('div');r.className='row';r.style.alignItems='center';
      const nm=document.createElement('span');nm.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';nm.textContent=`${kinds[a.kind]}: ${a.name}`;nm.title=a.name;
      const us=document.createElement('span');us.className='note';us.style.margin='0';us.textContent=u.length?`Used on page${u.length>1?'s':''} ${u.slice(0,6).join(', ')}${u.length>6?'…':''}`:'Not used';r.append(nm,us);
-     if(!u.length){const armed=delFile===a.id;r.append(b(armed?'Tap again to delete':'Delete',async()=>{
-       if(!armed){delFile=a.id;renderPanel();setTimeout(()=>{if(delFile===a.id){delFile=null;renderPanel()}},3000);return}
-       delFile=null;meta.lib=meta.lib.filter(x=>x.id!==a.id);saveMeta();renderPanel();
-       try{if(a.id.startsWith('assets/'))await commit([{path:a.id,del:true}],'Delete '+a.kind+': '+a.name);toast('✓ Deleted '+a.name+'.',2500,'ok')}catch(e){toast('Removed from your files list, but the file itself could not be deleted from GitHub right now: '+e.message,6000)}}))}
+     {const armed=delFile===a.id;r.append(b(armed?(u.length?'Tap again: remove from '+u.length+' page'+(u.length>1?'s':''):'Tap again to delete'):(u.length?'Delete everywhere':'Delete'),async()=>{
+       if(!armed){delFile=a.id;renderPanel();setTimeout(()=>{if(delFile===a.id){delFile=null;renderPanel()}},4000);return}
+       delFile=null;histCommit();
+       // every place it was used goes back to the default (or nothing): backgrounds become "no background", page-turn
+       // sounds follow earlier pages, songs stop, and it's taken out of sound lists, particle images and cutscenes
+       for(const pid of order()){const q=pages[pid];if(!q||!JSON.stringify(q).includes('"'+a.id+'"'))continue;const c=scrubAsset(JSON.parse(JSON.stringify(q)),a.id);pages[pid]={...c,id:pid};savePage(pid,{})}
+       meta.lib=meta.lib.filter(x=>x.id!==a.id);saveMeta();refreshBg();applyMusic(cur,false);applyAmb(cur);applyText(cur);applyFx(cur,false);renderPanel();
+       try{if(a.id.startsWith('assets/'))await commit([{path:a.id,del:true}],'Delete '+a.kind+': '+a.name);toast('✓ Deleted '+a.name+(u.length?' and removed it from '+u.length+' page'+(u.length>1?'s':''):'')+'. Ctrl+Z puts the pages back (the file itself would need uploading again).',5000,'ok')}
+       catch(e){toast('Removed from your pages, but the file itself could not be deleted from GitHub right now: '+e.message,6000)}}))}
      P.append(r)}}
   sec('fonts','Fonts');
   const fl=document.createElement('div');
