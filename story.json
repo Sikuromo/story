@@ -565,7 +565,15 @@
     }
    },
    "bgBright": 2,
-   "bgFade": false
+   "bgFade": false,
+   "pstyle": {
+    "mode": "solid",
+    "c1": "#2a2530",
+    "c2": "#141218",
+    "angle": 172,
+    "alpha": 0,
+    "ink": "auto"
+   }
   },
   "zhelo1vsrdx3": {
    "id": "zhelo1vsrdx3",
