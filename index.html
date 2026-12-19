@@ -451,7 +451,9 @@ const effBright=i=>effNum(i,'bgBright',0,2),effScale=i=>effNum(i,'bgScale',.5,3)
 let pInk=null,pgPrev=-1;
 function applyPageStyle(i){
   const r=document.documentElement.style,v=effective(i,'pstyle',x=>!!x)?.v||{},a=clamp(num(v.alpha,1),0,1);
-  if(v.mode==='solid')r.setProperty('--pgbg',v.c1||'#222');else if(v.mode==='gradient')r.setProperty('--pgbg',`linear-gradient(${num(v.angle,172)}deg,${v.c1||'#2a2530'},${v.c2||'#1a1820'})`);else r.removeProperty('--pgbg');
+  if(v.mode==='autog'){const bg=effBg(i),ang=num(v.angle,172),viv=clamp(num(v.vivid,.6),0,1);
+    autoGrad(bg,ang,viv).then(g=>{if(cur!==i&&effBg(cur)!==bg)return;if(g)r.setProperty('--pgbg',g);else r.removeProperty('--pgbg')})}
+  else if(v.mode==='solid')r.setProperty('--pgbg',v.c1||'#222');else if(v.mode==='gradient')r.setProperty('--pgbg',`linear-gradient(${num(v.angle,172)}deg,${v.c1||'#2a2530'},${v.c2||'#1a1820'})`);else r.removeProperty('--pgbg');
   // the change belongs to the later of the two pages, so turning back past a "snap" page snaps too
   const bnd=pgPrev>=0&&Math.abs(pgPrev-i)===1?Math.max(pgPrev,i):i;pgPrev=i;
   r.setProperty('--pgat',pageAt(bnd)?.pgFade===false?'0s':'1s');r.setProperty('--pga',String(a));   // snap or fade, set by the page being turned to
@@ -602,6 +604,29 @@ async function palette(id){
     return palCache[id]={a:css(fix(cols[0])),b:css(fix(cols[1])),c:css(fix(cols[2])),ink:dark?'#f1ebe2':'#1d1915'};
   }catch(e){return null}
 }
+/* "Automatic gradient": the page takes the background picture's own colours, laid out in the gradient's direction
+   (e.g. top to bottom: the sky's colour at the top, the ground's at the bottom), kept dark (or light) enough to read on.
+   Strength: 0 = soft and muted like the plain automatic colour, 100 = as colourful as the picture allows. */
+const agCache={};
+async function autoGrad(id,angle,viv){
+  if(!id||isVid(id)||!url(id))return null;const key=id+'|'+angle+'|'+viv;if(agCache[key])return agCache[key];
+  try{const img=xo(new Image());img.src=url(id);await img.decode();
+    const W=48,H=27,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
+    const sc=Math.max(W/img.naturalWidth,H/img.naturalHeight),dw=img.naturalWidth*sc,dh=img.naturalHeight*sc;x.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);
+    const d=x.getImageData(0,0,W,H).data,th=angle*Math.PI/180,dx=Math.sin(th),dy=-Math.cos(th),N=4,acc=[...Array(N)].map(()=>[0,0,0,0]);
+    const proj=(px,py)=>((px/W-.5)*16/9)*dx+(py/H-.5)*dy;let lo=Infinity,hi=-Infinity;
+    for(const [px,py] of [[0,0],[W,0],[0,H],[W,H]]){const t=proj(px,py);lo=Math.min(lo,t);hi=Math.max(hi,t)}
+    for(let y=0;y<H;y++)for(let k=0;k<W;k++){const o=(y*W+k)*4,t=(proj(k+.5,y+.5)-lo)/(hi-lo),b=Math.min(N-1,Math.floor(t*N)),A=acc[b];A[0]+=d[o];A[1]+=d[o+1];A[2]+=d[o+2];A[3]++}
+    let cols=acc.map(A=>A[3]?[A[0]/A[3],A[1]/A[3],A[2]/A[3]]:[40,36,48]);
+    const lum=c=>(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])/255,dark=cols.reduce((s,c)=>s+lum(c),0)/N<.55;
+    // more colour: push each stop away from grey (keeps its hue), by the strength setting
+    cols=cols.map(c=>{const m=(c[0]+c[1]+c[2])/3,k=1+viv*1.4;return c.map(v=>clamp(m+(v-m)*k,0,255))});
+    // one shared adjustment for all stops, so the picture's light and dark areas still show in the gradient
+    const ls=cols.map(lum),cap=.2+.1*viv,kD=Math.min(1,cap/Math.max(.001,...ls)),tL=Math.max(0,(.8-Math.min(...ls))/(1-Math.min(...ls)));
+    const fix=c=>dark?c.map(v=>v*kD):c.map(v=>v+(255-v)*tL);
+    const css=c=>`rgb(${fix(c).map(v=>Math.round(v)).join(',')})`;
+    return agCache[key]=`linear-gradient(${angle}deg,${cols.map((c,k)=>css(c)+' '+Math.round(k/(N-1)*100)+'%').join(',')})`}
+  catch(e){return null}}
 async function setPageColors(id){
   const r=document.documentElement.style;const p=id?await palette(id):null;
   r.setProperty('--pg1',p?.a||'#1f1c24');r.setProperty('--pg2',p?.b||'#2a2530');r.setProperty('--pg3',p?.c||'#1a1820');r.setProperty('--ink',pInk||p?.ink||'#efe9df');
@@ -2541,8 +2566,10 @@ function renderPanel(){
     // ---- page colour & transparency ----
     sec('page.style','Page colour & see-through','page');
     {const {o,set,st}=objEd('pstyle',{mode:'auto',c1:'#2a2530',c2:'#141218',angle:172,alpha:1,ink:'auto'},applyPageStyle);
-     P.append(st,selRow('Page colour',[['auto','Automatic (matches the background)'],['solid','Solid colour'],['gradient','Gradient']],o.mode,v=>set({mode:v},true)));
-     if(o.mode!=='auto'){const g=document.createElement('div');g.className='grid2';g.append(colIn(o.mode==='gradient'?'From':'Colour',o.c1,v=>set({c1:v})));if(o.mode==='gradient')g.append(colIn('To',o.c2,v=>set({c2:v})));P.append(g);
+     P.append(st,selRow('Page colour',[['auto','Automatic (matches the background)'],['autog','Automatic gradient (from the background\'s colours)'],['solid','Solid colour'],['gradient','Gradient']],o.mode,v=>set({mode:v},true)));
+     if(o.mode==='autog')P.append(nrow('Gradient angle',o.angle,0,360,1,'°',v=>set({angle:v})),nrow('Colour strength',num(o.vivid,.6),0,100,1,'%',v=>set({vivid:v}),100),
+       note('Takes the colours from this page\'s background picture, in the direction of the angle (172° ≈ top to bottom), darkened so the text stays readable. Videos use the plain automatic colour.'));
+     if(o.mode!=='auto'&&o.mode!=='autog'){const g=document.createElement('div');g.className='grid2';g.append(colIn(o.mode==='gradient'?'From':'Colour',o.c1,v=>set({c1:v})));if(o.mode==='gradient')g.append(colIn('To',o.c2,v=>set({c2:v})));P.append(g);
        if(o.mode==='gradient')P.append(nrow('Gradient angle',o.angle,0,360,1,'°',v=>set({angle:v})))}
      P.append(nrow('Page opacity',o.alpha,0,100,1,'%',v=>set({alpha:v}),100),note('Lower it to see the background through the page. The text stays fully visible.'));
      {const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.pgFade!==false?' checked':''}> Fade page opacity when turning to this page (off: snaps instantly, both ways)`;fc.querySelector('input').onchange=e=>savePage(p.id,{pgFade:e.target.checked?null:false});P.append(fc)}
