@@ -1778,7 +1778,8 @@ function histApply(st,back){
     if(i<0){const ch=Object.keys(pg).map(id=>order().indexOf(id)).filter(x=>x>=0);i=ch.length?Math.min(...ch):cur}
     cur=clamp(i,0,Math.max(0,order().length-1));try{localStorage.setItem('story-last',String(cur))}catch(e){}
     ed.dataset.pid='';ed.blur();showText();refreshBg();applyMusic(cur,false);applyAmb(cur);applyText(cur);applyFx(cur,false);
-    if(writing){renderPanel();if(caret!=null){ed.focus();const c=Math.min(caret,ed.value.length);ed.setSelectionRange(c,c)}}
+    if(writing){renderPanel();if(caret!=null&&!cseOn()){ed.focus();const c=Math.min(caret,ed.value.length);ed.setSelectionRange(c,c)}}
+    cseSync();
   }finally{hBusy=false}
   hBase=hSnap();
 }
@@ -2378,6 +2379,10 @@ const CSE_RNG={t:[0,60,.1],d:[0,30,.1],x:[0,100,1],y:[0,100,1],w:[5,200,1],fi:[0
   amt:[0,5,.1],spd:[.1,5,.1],size:[8,200,1],speed:[1,120,1],pz:[0,3,.1],hold:[0,10,.1],stagger:[0,3,.05]};
 let cseItems=null,csePage=null;
 function openCse(){const p=pageAt(cur);if(!p)return;csePage=p.id;cseItems=JSON.parse(JSON.stringify(p.cut?.items||[]));$('#cse').classList.add('on');renderCse()}
+// the cutscene editor works on its own copy of the items, so after undo/redo it reloads them from the page
+const cseOn=()=>$('#cse').classList.contains('on');
+function cseSync(){if(!cseOn())return;const p=pages[csePage];if(!p){$('#cse').classList.remove('on');return}
+  cseItems=JSON.parse(JSON.stringify(p.cut?.items||[]));const W=$('#cse'),y=W.scrollTop;renderCse();W.scrollTop=y}
 function saveCse(){const p=pages[csePage];if(!p)return;savePage(csePage,{cut:{...(p.cut||{}),items:cseItems}});drawTimeline()}
 function drawTimeline(){
   const tl=$('#cse .tl');if(!tl)return;const c={...(pages[csePage]?.cut||{}),items:cseItems};
@@ -2392,7 +2397,7 @@ function renderCse(){
   W.innerHTML=`<header><h2>Cutscene · page ${order().indexOf(csePage)+1}</h2>
   <label class="row" style="margin:0">Backdrop <select id="cbd"><option value="black">Black</option><option value="dim">Dimmed page</option><option value="none">See-through</option></select></label>
   <label class="row" style="margin:0">Length (s) <input id="clen" class="inp" type="number" min="0" step="0.5" style="width:80px" value="${num(c.len,0)}"></label>
-  <button class="big" id="cprev" style="padding:9px 18px">▶ Preview</button><button class="ghost" id="cclose">Close</button></header>
+  <button class="big" id="cprev" style="padding:9px 18px">▶ Preview</button><button class="ghost" id="cundo" title="Undo (Ctrl+Z)">↶ Undo</button><button class="ghost" id="credo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button><button class="ghost" id="cclose">Close</button></header>
   <div class="note">Length 0 = ends when the last item ends. Camera effects move the images and videos (text isn't moved), and different kinds of effect (pan, tilt, shake, wobble, blur, flash) combine when they overlap.</div>
   <div class="row" id="copts"></div><div class="tl"></div><div class="row" id="cadd"></div><div class="items"></div>`;
   {const o=W.querySelector('#copts'),setC=(patch,re)=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,...patch}});if(re){const y=W.scrollTop;renderCse();W.scrollTop=y}else drawTimeline()};
@@ -2407,19 +2412,20 @@ function renderCse(){
   W.querySelector('#cbd').value=c.backdrop||'black';
   W.querySelector('#cbd').onchange=e=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,backdrop:e.target.value}})};
   W.querySelector('#clen').onchange=e=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,len:Math.max(0,num(e.target.value,0))}});drawTimeline()};
+  W.querySelector('#cundo').onclick=undo;W.querySelector('#credo').onclick=redo;
   W.querySelector('#cclose').onclick=()=>{W.classList.remove('on');renderPanel()};
   W.querySelector('#cprev').onclick=async()=>{audioInit();W.classList.remove('on');await playCut({...(pages[csePage].cut||{}),items:cseItems});W.classList.add('on')};
   const add=W.querySelector('#cadd');
   for(const k in TYPES){const x=document.createElement('button');x.className='ghost';x.textContent='+ '+TYPES[k];x.style.borderColor=COLORS[k]+'88';
-    x.onclick=()=>{const last=cseItems.length?Math.max(...cseItems.map(itemEnd)):0;cseItems.push({type:k,...DEF[k],t:+(k==='camera'||k==='sfx'?0:last).toFixed(1)});saveCse();renderCse();W.querySelector('.items').lastElementChild?.scrollIntoView({behavior:'smooth',block:'nearest'})};add.append(x)}
+    x.onclick=()=>{const last=cseItems.length?Math.max(...cseItems.map(itemEnd)):0;histCommit();cseItems.push({type:k,...DEF[k],t:+(k==='camera'||k==='sfx'?0:last).toFixed(1)});saveCse();histCommit();renderCse();W.querySelector('.items').lastElementChild?.scrollIntoView({behavior:'smooth',block:'nearest'})};add.append(x)}
   const box=W.querySelector('.items');
   cseItems.forEach((it,k)=>{
     const card=document.createElement('div');card.className='card';card.style.borderTop=`3px solid ${COLORS[it.type]}`;
     card.innerHTML=`<div class="top"><b>${k+1}. ${esc(TYPES[it.type])}</b><button data-a="up">↑</button><button data-a="dn">↓</button><button data-a="dup">Copy</button><button data-a="del">✕</button></div>`;
-    card.querySelector('.top').onclick=e=>{const a=e.target.dataset.a;if(!a)return;
+    card.querySelector('.top').onclick=e=>{const a=e.target.dataset.a;if(!a)return;histCommit();
       if(a==='del')cseItems.splice(k,1);if(a==='dup')cseItems.splice(k+1,0,JSON.parse(JSON.stringify(it)));
       if(a==='up'&&k>0)[cseItems[k-1],cseItems[k]]=[cseItems[k],cseItems[k-1]];if(a==='dn'&&k<cseItems.length-1)[cseItems[k+1],cseItems[k]]=[cseItems[k],cseItems[k+1]];
-      saveCse();renderCse()};
+      saveCse();histCommit();renderCse()};
     const g=document.createElement('div');g.className='grid2';
     for(const [key,kind,label] of FIELDS[it.type]){
       const set=v=>{it[key]=v;saveCse()};
