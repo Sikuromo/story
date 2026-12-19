@@ -111,6 +111,8 @@ body.writing #text{display:none}
 .fl .shk{display:inline-block}
 .fl .shl{display:inline-block;white-space:pre}
 #toc{margin:30px auto 0;max-width:460px;text-align:left}
+#rset{margin:22px auto 0;max-width:460px;font-size:14px}#rset summary{cursor:pointer;opacity:.75;list-style:none}#rset summary::-webkit-details-marker{display:none}
+.rsrow{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:10px;white-space:nowrap}#gpusel{width:auto}#rset .note{margin:8px 0 0;opacity:.7;font-size:12.5px}
 #toc summary{cursor:pointer;opacity:.75;text-align:center;list-style:none;font-size:14px}
 #toc summary::-webkit-details-marker{display:none}
 #toc .ts{margin:14px 0 4px;font:600 15px/1.3 var(--font,serif)}
@@ -245,7 +247,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 <aside id="panel"></aside>
 <div id="menu"></div>
 <div id="cse"></div><div id="flib"></div><div id="crop"></div>
-<div id="start"><div class="mwrap"><h1 id="stitle">Loading…</h1><p id="smsg">Opening the story</p><div id="sbtns"></div><p id="shint" hidden></p><details id="toc" hidden><summary>Chapters ▾</summary><div id="tocl"></div></details></div></div>
+<div id="start"><div class="mwrap"><h1 id="stitle">Loading…</h1><p id="smsg">Opening the story</p><div id="sbtns"></div><p id="shint" hidden></p><details id="rset"><summary>Settings ▾</summary><div class="rsrow"><span>Effects drawn by</span><select id="gpusel"><option value="">Auto</option><option value="1">Graphics card</option><option value="0">Processor</option></select></div><p class="note" id="gpunote"></p></details><details id="toc" hidden><summary>Chapters ▾</summary><div id="tocl"></div></details></div></div>
 <div id="tcard"></div>
 <div id="login"><form><h2>Writer sign-in</h2>
 <p class="note">Paste a GitHub token that can write to this story's repository. It stays in this browser only.</p>
@@ -462,6 +464,21 @@ function applyPageStyle(i){
 /* Warp runs as a small WebGL shader on the graphics card: the background picture (or video frame) is redrawn with a
    moving ripple, at half resolution (it sits under the blur anyway), 30 times a second, and stops when the tab is hidden.
    Falls back to the SVG filter only where WebGL isn't available. */
+/* Does this computer have a real graphics card? Without one, browsers fake WebGL on the processor (SwiftShader,
+   llvmpipe, "Basic Render"), which is slower than plain canvas drawing, so effects then use the CPU path instead.
+   ?gpu=0 / ?gpu=1 in the address (remembered) forces it either way. */
+const GPU=(()=>{let force=null;try{const q=new URLSearchParams(location.search).get('gpu');if(q==='0'||q==='1')localStorage.setItem('story-gl',q);force=localStorage.getItem('story-gl')}catch(e){}
+  const hw=gpuDetect();return {hw:hw.real,name:hw.name,real:force==='1'?true:force==='0'?false:hw.real,forced:force==='0'||force==='1'}})();
+function gpuDetect(){
+  try{const c=document.createElement('canvas'),gl=c.getContext('webgl',{failIfMajorPerformanceCaveat:true});if(!gl)return {real:false};
+    const ext=gl.getExtension('WEBGL_debug_renderer_info'),rn=String(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)||'');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return {real:!/swiftshader|llvmpipe|softpipe|software|basic render|mesa offscreen/i.test(rn),name:rn}}catch(e){return {real:false}}}
+// reader setting: Auto / Graphics card / Processor
+function setGpuMode(mode){try{if(mode)localStorage.setItem('story-gl',mode);else localStorage.removeItem('story-gl')}catch(e){}
+  GPU.forced=!!mode;GPU.real=mode==='1'?true:mode==='0'?false:GPU.hw;tlGLok=GPU.real;tlGLslow=0;
+  for(const k in tlCv){tlCv[k].cv.remove();delete tlCv[k]}tlRun();bgfxKey='';applyBgFx(cur)}
+function gpuModeNow(){try{return localStorage.getItem('story-gl')||''}catch(e){return ''}}
 const WG={cv:null,gl:null,tex:null,src:null,srcId:null,u:{},v:null,raf:0,ok:null};
 function warpGLInit(){
   if(WG.ok!==null)return WG.ok;
@@ -498,11 +515,11 @@ function warpSource(){
 }
 function warpStart(v){
   if(!warpGLInit())return false;WG.v=v;if(WG.raf)return true;let last=0;const gl=WG.gl;
-  const tick=t=>{WG.raf=requestAnimationFrame(tick);if(t-last<33)return;last=t;const s=warpSource(),V=WG.v;if(!s||!V){WG.cv.style.opacity='0';return}
+  const tick=t=>{WG.raf=requestAnimationFrame(tick);if(t-last<(GPU.real?33:50))return;last=t;const s=warpSource(),V=WG.v;if(!s||!V){WG.cv.style.opacity='0';return}
     // Pictures are blurred ONCE into a small texture and the warp runs on that, at low resolution (blurred content has no
     // fine detail to lose), so the browser no longer has to re-blur the whole screen every frame. Videos change every
     // frame, so they keep the normal blur.
-    const L=WG.cv.parentNode,r=L.getBoundingClientRect(),vid=s.tagName==='VIDEO',bl=num(meta?.blur,6),q=vid?.5:bl>=4?.4:bl>=2?.5:1;
+    const L=WG.cv.parentNode,r=L.getBoundingClientRect(),vid=s.tagName==='VIDEO',bl=num(meta?.blur,6),q=(vid?.5:bl>=4?.4:bl>=2?.5:1)*(GPU.real?1:.6);
     const w=Math.max(2,Math.round(r.width*q)),h=Math.max(2,Math.round(r.height*q));
     if(WG.cv.width!==w||WG.cv.height!==h){WG.cv.width=w;WG.cv.height=h;gl.viewport(0,0,w,h)}
     const iw=s.videoWidth||s.naturalWidth,ih=s.videoHeight||s.naturalHeight,ca=r.width/r.height,ia=iw/ih;
@@ -926,7 +943,7 @@ function glyph(ch,font,size,color){
   y.shadowColor='rgba(0,0,0,.67)';y.shadowBlur=10;y.shadowOffsetY=2;y.fillStyle=color;y.fillText(ch,pad,pad+size*.15);
   g={c,pad,w:c.width/dpr,h:c.height/dpr};
   if(glyphs.size>3000)glyphs.clear();
-  if(!document.fonts||document.fonts.check(font))glyphs.set(key,g);return g}
+  if(!document.fonts||document.fonts.check(font))glyphs.set(key,g);else c.tmp=true;return g}
 function tlItem(cfg,ph,size){
   const font=tlFont(cfg,size);tlMeas=tlMeas||document.createElement('canvas').getContext('2d');tlMeas.font=font;
   const xs=[...ph].map((ch,k,a)=>({ch,x:tlMeas.measureText(a.slice(0,k).join('')).width,ph:Math.random()}));
@@ -939,8 +956,67 @@ function tlItem(cfg,ph,size){
 let tlRaf=0,tlLiteUntil=0,tlOdd=false,tlQ=1,tlLastF=0,tlFT=[];const tlCv={};
 function tlRun(){if(!tlRaf)tlRaf=requestAnimationFrame(tlFrame)}
 // three surfaces: behind the page, over the page, and over a section/chapter card
+/* ---------- GPU drawing for floating text and particles ----------
+   Every effect is a set of small pictures (a letter, a snowflake, an image) drawn with a position, turn, size
+   and fade. The GPU draws those directly: each picture is copied once into a big shared texture (an atlas),
+   and then a whole frame of snow or text is one or a few GPU calls instead of hundreds of canvas draws.
+   It reads the same settings and does the same maths as before, so effects look the same; where WebGL isn't
+   available (or the GPU gives up), the old canvas drawing takes over automatically. */
+let tlGLok=GPU.real,tlGLslow=0;
+function glCtx(cv){
+  const gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false});
+  if(!gl)return null;
+  const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s};
+  const pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;attribute vec2 uv;attribute float a;uniform vec2 res;varying vec2 v;varying float al;void main(){v=uv;al=a;gl_Position=vec4(p.x/res.x*2.0-1.0,1.0-p.y/res.y*2.0,0.0,1.0);}'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D t;varying vec2 v;varying float al;void main(){gl_FragColor=texture2D(t,v)*al;}'));
+  gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error('link');gl.useProgram(pr);
+  const L={p:gl.getAttribLocation(pr,'p'),uv:gl.getAttribLocation(pr,'uv'),a:gl.getAttribLocation(pr,'a')},uRes=gl.getUniformLocation(pr,'res');
+  const vb=gl.createBuffer(),ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+  const MAXQ=8000,idx=new Uint16Array(MAXQ*6);for(let i=0,v=0;i<MAXQ*6;i+=6,v+=4){idx[i]=v;idx[i+1]=v+1;idx[i+2]=v+2;idx[i+3]=v+2;idx[i+4]=v+1;idx[i+5]=v+3}
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(L.p);gl.enableVertexAttribArray(L.uv);gl.enableVertexAttribArray(L.a);
+  gl.vertexAttribPointer(L.p,2,gl.FLOAT,false,20,0);gl.vertexAttribPointer(L.uv,2,gl.FLOAT,false,20,8);gl.vertexAttribPointer(L.a,1,gl.FLOAT,false,20,16);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  const mkTex=(w,h)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    if(w)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);return t};
+  // atlas: pages of AS×AS, packed in shelves; big or temporary pictures get their own texture
+  const AS=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE)),PAD=2;let pages=[],map=new WeakMap(),solo=[];
+  const newPage=()=>{const pg={t:mkTex(AS,AS),x:PAD,y:PAD,sh:0};pages.push(pg);return pg};
+  const reset=()=>{for(const p of pages)gl.deleteTexture(p.t);for(const s of solo)gl.deleteTexture(s);pages=[];solo=[];map=new WeakMap()};
+  let scratch=null;
+  const place=c=>{let e=map.get(c);if(e)return e;const w=c.width,h=c.height;
+    if(c.tmp){scratch=scratch||mkTex();gl.bindTexture(gl.TEXTURE_2D,scratch);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);return {t:scratch,u0:0,v0:0,u1:1,v1:1}}
+    if(w>512||h>512){const t=mkTex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);solo.push(t);if(solo.length>64){flushQ();reset();return place(c)}e={t,u0:0,v0:0,u1:1,v1:1};map.set(c,e);return e}
+    let pg=pages[pages.length-1]||newPage();
+    if(pg.x+w+PAD>AS){pg.x=PAD;pg.y+=pg.sh+PAD;pg.sh=0}
+    if(pg.y+h+PAD>AS){if(pages.length>=4){flushQ();reset()}pg=newPage()}
+    gl.bindTexture(gl.TEXTURE_2D,pg.t);gl.texSubImage2D(gl.TEXTURE_2D,0,pg.x,pg.y,gl.RGBA,gl.UNSIGNED_BYTE,c);
+    e={t:pg.t,u0:pg.x/AS,v0:pg.y/AS,u1:(pg.x+w)/AS,v1:(pg.y+h)/AS};pg.x+=w+PAD;pg.sh=Math.max(pg.sh,h);map.set(c,e);return e};
+  let vd=new Float32Array(MAXQ*20),nq=0,curT=null;
+  const flushQ=()=>{if(!nq)return;gl.bindTexture(gl.TEXTURE_2D,curT);gl.bufferData(gl.ARRAY_BUFFER,vd.subarray(0,nq*20),gl.STREAM_DRAW);gl.drawElements(gl.TRIANGLES,nq*6,gl.UNSIGNED_SHORT,0);nq=0};
+  // the same small part of the 2D canvas API that the effects use
+  let m=[1,0,0,1,0,0];
+  const X={gl:true,globalAlpha:1,
+    setTransform(a,b,c,d,e,f){m=[a,b,c,d,e,f]},
+    translate(x,y){m[4]+=m[0]*x+m[2]*y;m[5]+=m[1]*x+m[3]*y},
+    rotate(r){const c=Math.cos(r),s=Math.sin(r),[a,b,cc,d]=m;m[0]=a*c+cc*s;m[1]=b*c+d*s;m[2]=-a*s+cc*c;m[3]=-b*s+d*c},
+    clearRect(){flushQ();gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)},
+    drawImage(c,x,y,w,h){const al=X.globalAlpha;if(al<=0||!c.width||!c.height)return;const e=place(c);
+      if(e.t!==curT||nq>=MAXQ||c.tmp){flushQ();curT=e.t}
+      const [a,b,cc,d,tx,ty]=m,o=nq*20,P=(px,py)=>[a*px+cc*py+tx,b*px+d*py+ty];
+      const q=[P(x,y),P(x+w,y),P(x,y+h),P(x+w,y+h)],U=[[e.u0,e.v0],[e.u1,e.v0],[e.u0,e.v1],[e.u1,e.v1]];
+      for(let k=0;k<4;k++){const j=o+k*5;vd[j]=q[k][0];vd[j+1]=q[k][1];vd[j+2]=U[k][0];vd[j+3]=U[k][1];vd[j+4]=al}
+      nq++;if(c.tmp)flushQ()},
+    begin(){gl.viewport(0,0,cv.width,cv.height);gl.uniform2f(uRes,cv.width,cv.height)},
+    flush(){flushQ()},
+    lost:()=>gl.isContextLost()};
+  return X}
 function tlCanvas(w){let c=tlCv[w];if(!c){const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';
-  const id={u:'float',o:'flover',c:'flcard'}[w];let host=$('#'+id);if(!host){host=document.createElement('div');host.id=id;host.className='flay'+(w==='u'?'':' over');document.body.append(host)}host.append(cv);c=tlCv[w]={cv,x:cv.getContext('2d'),used:false}}return c}
+  let x=null;if(tlGLok){try{x=glCtx(cv)}catch(e){x=null}}
+  if(x)cv.addEventListener('webglcontextlost',e=>{e.preventDefault();tlGLok=false;for(const k in tlCv){tlCv[k].cv.remove();delete tlCv[k]}tlRun()});
+  const id={u:'float',o:'flover',c:'flcard'}[w];let host=$('#'+id);if(!host){host=document.createElement('div');host.id=id;host.className='flay'+(w==='u'?'':' over');document.body.append(host)}host.append(cv);c=tlCv[w]={cv,x:x||cv.getContext('2d'),used:false}}return c}
 let readerNoOver=false;try{readerNoOver=localStorage.getItem('story-noover')==='1'}catch(e){}
 // reader button (bottom left): keep floating text and particles behind the page, never over the words
 // volume: a slider that pops up from the speaker button; at 20% or lower the reader is asked to keep it audible
@@ -968,11 +1044,11 @@ function tlFrame(){
   else{if(tlLastF&&t-tlLastF<200){tlFT.push(t-tlLastF);if(tlFT.length>=30){const avg=tlFT.reduce((a,b)=>a+b)/tlFT.length;tlFT=[];if(avg>25&&tlQ>.5)tlQ=Math.max(.5,tlQ*.75)}}tlLastF=t}
   tlFrame0()}
 function tlFrame0(){
-  tlRaf=0;if(document.hidden)return;
+  tlRaf=0;if(document.hidden)return;const tf0=performance.now();
   // while the page itself is fading in, effects redraw every other frame so the page fade gets the time it needs
   // if this computer can't keep up (frames slower than ~40fps for a second), effects are drawn at a lower resolution
   const dpr=Math.min(2,devicePixelRatio||1)*tlQ,W=innerWidth,H=innerHeight,cw=Math.round(W*dpr),ch=Math.round(H*dpr);
-  for(const o of 'uoc'){const c=tlCanvas(o);if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}if(c.used){c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}c.used=false}
+  for(const o of 'uoc'){const c=tlCanvas(o);if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}if(c.x.gl)c.x.begin();if(c.used){c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}c.used=false}
   let any=false;const now=tnow(),carding=document.body.classList.contains('tcardon')||document.body.classList.contains('bgrev');
   for(const k in TL){const S=TL[k];if(!S.items?.length)continue;let T;
     if(carding&&S.card)T=[{w:'c',m:1}];
@@ -982,6 +1058,9 @@ function tlFrame0(){
     else T=[{w:'u',m:1}];
     const tg=T.map(o=>{const c=tlCanvas(o.w);c.used=true;return {x:c.x,m:o.m}});
     tlDraw(S,tg,dpr,W,H);for(const o of tg)o.x.globalAlpha=1;if(S.items.length)any=true}
+  for(const o of 'uoc'){const c=tlCv[o];if(c?.x.gl)c.x.flush()}
+  if(tlGLok&&!GPU.forced){const w=performance.now()-tf0;tlGLslow=w>14?tlGLslow+1:Math.max(0,tlGLslow-1);
+    if(tlGLslow>90){tlGLok=false;for(const k in tlCv){tlCv[k].cv.remove();delete tlCv[k]}}}   // ~1.5s of slow frames in a row: this GPU is struggling
   if(any)tlRaf=requestAnimationFrame(tlFrame);
   else for(const o of 'uoc'){const c=tlCanvas(o);c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}
 }
@@ -1574,7 +1653,11 @@ function startScreen(msg,btns,ready){
   S.style.backgroundImage=first?`linear-gradient(#09080cb3,#09080cee),url("${url(first)}")`:'';
   buildToc(ready);
 }
-function buildToc(show){
+function gpuUI(){const s=$('#gpusel');if(!s)return;s.value=gpuModeNow();
+  $('#gpunote').textContent=(s.value?'':`Auto is using the ${tlGLok?'graphics card':'processor'} on this device. `)+'If effects stutter or look wrong, try the other option.'}
+$('#gpusel').onchange=e=>{setGpuMode(e.target.value);gpuUI()};$('#gpusel').addEventListener('keydown',e=>e.stopPropagation(),true);
+$('#rset').addEventListener('click',e=>e.stopPropagation());
+function buildToc(show){gpuUI();
   const T=$('#toc'),L=$('#tocl');L.innerHTML='';const ids=order();let any=false;
   ids.forEach((id,i)=>{const p=pages[id];
     if(hasT(p.section)){const d=document.createElement('button');d.className='top';d.textContent=(p.section.label?p.section.label+' · ':'')+p.section.title;d.onclick=e=>{e.stopPropagation();jump(i)};L.append(d);any=true}
