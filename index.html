@@ -172,6 +172,16 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 #flib{position:fixed;inset:0;z-index:72;background:#0d0c12;display:none;overflow:auto;padding:16px}#flib.on{display:block}
 #flib header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:-16px;background:#0d0c12;padding:10px 0;z-index:2}
 #flib .act{background:#ffffff2e;border-color:#fff8}
+#crop{position:fixed;inset:0;z-index:74;background:#0d0c12;display:none;overflow:auto;padding:16px}#crop.on{display:block}
+#crop header{display:flex;gap:10px;align-items:center;position:sticky;top:-16px;background:#0d0c12;padding:10px 0;z-index:3}#crop h2{margin:0;font-size:18px;overflow-wrap:anywhere}
+.crb{display:grid;gap:10px;justify-items:start;max-width:1100px}
+.crw{position:relative;display:inline-block;overflow:hidden;line-height:0;user-select:none;touch-action:none;max-width:100%}
+.crm{display:block;max-width:min(100%,1100px);max-height:58vh;width:auto;height:auto}
+.crr{position:absolute;box-shadow:0 0 0 9999px #000a;outline:1.5px solid #fff;cursor:move;touch-action:none}
+.crh{position:absolute;width:18px;height:18px;border:3px solid #fff;box-sizing:border-box}.crh.nw{left:0;top:0;cursor:nwse-resize;border-width:3px 0 0 3px}.crh.ne{right:0;top:0;cursor:nesw-resize;border-width:3px 3px 0 0}.crh.sw{left:0;bottom:0;cursor:nesw-resize;border-width:0 0 3px 3px}.crh.se{right:0;bottom:0;cursor:nwse-resize;border-width:0 3px 3px 0}
+.crwave{width:min(1100px,100%);height:120px;border-radius:8px;cursor:ew-resize;touch-action:none}
+.crsl{width:min(900px,75vw)}
+.crf{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #ffffff1c;max-width:1100px}
 .flg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px}
 .flc{display:flex;flex-direction:column;gap:6px;background:#17151e;border:1px solid #ffffff1c;border-radius:10px;padding:10px;min-height:280px}
 .flp{height:140px;border-radius:7px;overflow:hidden;background:#0008 repeating-conic-gradient(#ffffff08 0 25%,transparent 0 50%) 0 0/16px 16px;display:grid;place-items:center}
@@ -234,7 +244,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 <div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button></div>
 <aside id="panel"></aside>
 <div id="menu"></div>
-<div id="cse"></div><div id="flib"></div>
+<div id="cse"></div><div id="flib"></div><div id="crop"></div>
 <div id="start"><div class="mwrap"><h1 id="stitle">Loading…</h1><p id="smsg">Opening the story</p><div id="sbtns"></div><p id="shint" hidden></p><details id="toc" hidden><summary>Chapters ▾</summary><div id="tocl"></div></details></div></div>
 <div id="tcard"></div>
 <div id="login"><form><h2>Writer sign-in</h2>
@@ -635,12 +645,171 @@ function renderFiles(){
       const pages_=[...new Set(a.uses.map(u=>u.page))];
       const row=document.createElement('div');row.className='row';row.style.marginTop='auto';
       if(pages_.length){const go=document.createElement('button');go.className='ghost';go.textContent='Go to page '+pages_[0];go.onclick=()=>{closeFiles();turn(pages_[0]-1,0)};row.append(go)}
+      const cr=document.createElement('button');cr.className='ghost';cr.textContent=a.kind==='image'?'✂ Crop':'✂ Trim';cr.onclick=()=>{flStopAudio();openCrop(a)};row.append(cr);
       const armed=flArm===a.id,del=document.createElement('button');del.className='ghost';del.style.color='#ff8a8a';
       del.textContent=armed?(pages_.length?`Tap again: remove from ${pages_.length} page${pages_.length>1?'s':''}`:'Tap again to delete'):'Delete';
       del.onclick=()=>{if(!armed){flArm=a.id;draw();setTimeout(()=>{if(flArm===a.id){flArm=null;draw()}},4000);return}flArm=null;deleteAsset(a,pages_.length).then(renderFiles)};
       row.append(del);c.append(pv,kd,nm,us,row);grid.append(c)}};
   draw();
 }
+/* ---------- crop / trim: make a shorter or smaller copy of a file ----------
+   Pictures: drag a box to crop. Sounds: drag the start and end on the waveform. Videos: pick start and end
+   (and optionally crop the picture). The result is saved as a new file, and can replace the original everywhere. */
+const CR_ASP=[['free','Free'],['orig','Original'],['16:9','16:9'],['9:16','9:16'],['4:3','4:3'],['1:1','Square']];
+function rectUI(wrap,media,natW,natH){
+  const R={x:0,y:0,w:1,h:1,asp:'free'},box=document.createElement('div');box.className='crr';
+  for(const h of ['nw','ne','sw','se']){const d=document.createElement('i');d.dataset.h=h;d.className='crh '+h;box.append(d)}
+  wrap.append(box);
+  const ratio=()=>{if(R.asp==='free')return null;if(R.asp==='orig')return natW/natH;const [a,b]=R.asp.split(':').map(Number);return a/b};
+  const fit=()=>{const k=ratio();if(k){const want=k*natH/natW;   // w/h in fractions
+      if(R.w/R.h>want)R.w=R.h*want;else R.h=R.w/want}
+    R.w=clamp(R.w,.02,1);R.h=clamp(R.h,.02,1);R.x=clamp(R.x,0,1-R.w);R.y=clamp(R.y,0,1-R.h)};
+  const draw=()=>{Object.assign(box.style,{left:R.x*100+'%',top:R.y*100+'%',width:R.w*100+'%',height:R.h*100+'%'});R.onchange?.()};
+  box.onpointerdown=e=>{e.preventDefault();const r=wrap.getBoundingClientRect(),h=e.target.dataset.h,s={...R},x0=e.clientX,y0=e.clientY;box.setPointerCapture(e.pointerId);
+    box.onpointermove=m=>{const dx=(m.clientX-x0)/r.width,dy=(m.clientY-y0)/r.height;
+      if(!h){R.x=clamp(s.x+dx,0,1-R.w);R.y=clamp(s.y+dy,0,1-R.h)}
+      else{let L=s.x,T=s.y,Rr=s.x+s.w,B=s.y+s.h;if(h.includes('w'))L=clamp(s.x+dx,0,Rr-.02);if(h.includes('e'))Rr=clamp(s.x+s.w+dx,L+.02,1);
+        if(h.includes('n'))T=clamp(s.y+dy,0,B-.02);if(h.includes('s'))B=clamp(s.y+s.h+dy,T+.02,1);
+        R.x=L;R.y=T;R.w=Rr-L;R.h=B-T;const k=ratio();if(k){const want=k*natH/natW;R.h=R.w/want;if(h.includes('n'))R.y=B-R.h;if(R.y<0||R.y+R.h>1){R.h=Math.min(R.h,h.includes('n')?B:1-R.y);R.w=R.h*want;if(h.includes('w'))R.x=Rr-R.w;if(h.includes('n'))R.y=B-R.h}}}
+      draw()};
+    box.onpointerup=()=>{box.onpointermove=null}};
+  R.set=(o)=>{Object.assign(R,o);fit();draw()};R.draw=draw;draw();return R}
+function cropRectRow(R,natW,natH,P){
+  const row=document.createElement('div');row.className='row';row.style.flexWrap='wrap';
+  const sel=document.createElement('select');sel.innerHTML=CR_ASP.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');sel.onchange=()=>R.set({asp:sel.value});
+  const mk=(k,dim)=>{const l=document.createElement('label');l.className='row';l.style.margin='0';l.innerHTML=`<span class="note" style="margin:0">${k}</span><input class="inp" type="number" min="0" step="1" style="width:84px">`;
+    const n=l.querySelector('input');n.onchange=()=>{const v=clamp(num(n.value,0)/dim,0,1);const o={};o[{X:'x',Y:'y',W:'w',H:'h'}[k]]=v;R.set(o)};return [l,n,dim,{X:'x',Y:'y',W:'w',H:'h'}[k]]};
+  const f=[mk('X',natW),mk('Y',natH),mk('W',natW),mk('H',natH)];
+  const reset=document.createElement('button');reset.className='ghost';reset.textContent='Whole picture';reset.onclick=()=>{sel.value='free';R.set({x:0,y:0,w:1,h:1,asp:'free'})};
+  R.onchange=()=>{for(const [,n,dim,k] of f)if(document.activeElement!==n)n.value=Math.round(R[k]*dim)};R.draw();
+  row.append(Object.assign(document.createElement('span'),{className:'note',textContent:'Shape',style:'margin:0'}),sel,...f.map(x=>x[0]),reset);P.append(row)}
+function fmtT(t){t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return (m?m+':'+(s<10?'0':''):'')+s.toFixed(2)}
+let crStop=null;
+function closeCrop(){crStop?.();crStop=null;$('#crop').classList.remove('on');$('#crop').innerHTML=''}
+async function openCrop(a){
+  const C=$('#crop');closeCrop();C.classList.add('on');
+  const uses=fileUses(a.id),nP=new Set(uses.map(u=>u.page)).size;
+  C.innerHTML=`<header><h2>${a.kind==='image'?'Crop':a.kind==='audio'?'Trim':'Trim / crop'} · ${esc(a.name)}</h2><span style="flex:1"></span><button class="ghost" id="crx">Cancel</button></header><div class="crb"></div>
+    <div class="crf"><label class="chk"><input type="checkbox" id="crrep"${nP?' checked':''}${nP?'':' disabled'}> Use the new file everywhere the original is used${nP?` (${nP} page${nP>1?'s':''})`:' (it isn\u2019t used yet)'}</label>
+    <span style="flex:1"></span><span class="note" id="crst" style="margin:0"></span><button class="big" id="crgo" style="padding:9px 20px">Save as new file</button></div>
+    <div class="note">The original file is kept, so nothing is lost. Delete it from the file library afterwards if you no longer need it.</div>`;
+  C.querySelector('#crx').onclick=closeCrop;
+  const B=C.querySelector('.crb'),st=C.querySelector('#crst'),go=C.querySelector('#crgo');let make=null;
+  try{
+    if(a.kind==='image')make=await cropImageUI(a,B);
+    else if(a.kind==='audio')make=await trimAudioUI(a,B,st);
+    else make=await trimVideoUI(a,B,st);
+  }catch(e){B.innerHTML=`<p class="note">Couldn't open this file: ${esc(e.message||String(e))}</p>`;go.disabled=true;return}
+  go.onclick=async()=>{go.disabled=true;C.querySelector('#crx').disabled=true;
+    try{const r=await make();if(!r){go.disabled=false;C.querySelector('#crx').disabled=false;return}
+      st.textContent='Saving…';prog(.3);
+      const path=await storeAsset(a.kind,r.blob,r.ext,a.name+' ('+r.tag+')',a.name+' ('+r.tag+')');
+      if(path&&C.querySelector('#crrep').checked)swapAsset(a.id,path);
+      closeCrop();if($('#flib').classList.contains('on'))renderFiles();else renderPanel()}
+    catch(e){toast('Could not save the new file. '+(e.message||e),8000);st.textContent='';go.disabled=false;C.querySelector('#crx').disabled=false}
+    finally{prog(null)}};
+}
+// points every use of one file at another (backgrounds, sound lists, cutscenes, per-sound volumes…)
+function swapAsset(from,to){
+  histCommit();const q=JSON.stringify(from).slice(1,-1),re=new RegExp('"'+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'"','g');let n=0;
+  for(const pid of order()){const p=pages[pid];if(!p)continue;const t=JSON.stringify(p);if(!re.test(t))continue;re.lastIndex=0;pages[pid]={...JSON.parse(t.replace(re,JSON.stringify(to))),id:pid};savePage(pid,{});n++}
+  refreshBg();applyMusic(cur,false);applyAmb(cur);applyText(cur);applyFx(cur,false);histCommit();
+  toast(`✓ The new file is now used on ${n} page${n===1?'':'s'}. Ctrl+Z undoes that.`,4000,'ok')}
+async function cropImageUI(a,B){
+  const im=xo(new Image());im.src=url(a.id);await im.decode();const W=im.naturalWidth,H=im.naturalHeight;
+  const wrap=document.createElement('div');wrap.className='crw';im.className='crm';wrap.append(im);B.append(wrap);
+  const R=rectUI(wrap,im,W,H);cropRectRow(R,W,H,B);
+  if(/\.gif$/i.test(a.id))B.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Cropping a GIF makes a still picture (its first frame).'}));
+  return async()=>{const sx=Math.round(R.x*W),sy=Math.round(R.y*H),sw=Math.max(1,Math.round(R.w*W)),sh=Math.max(1,Math.round(R.h*H));
+    const c=document.createElement('canvas');c.width=sw;c.height=sh;c.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
+    const ext0=(a.id.split('.').pop()||'').toLowerCase(),type=/jpe?g$/.test(ext0)?'image/jpeg':ext0==='webp'?'image/webp':'image/png';
+    const blob=await new Promise(r=>c.toBlob(r,type,.92));if(!blob)throw new Error('the browser could not make the picture');
+    return {blob,ext:type==='image/jpeg'?'jpg':type==='image/webp'?'webp':'png',tag:`${sw}×${sh}`}}}
+// start/end controls shared by sounds and videos
+function rangeRow(dur,S,P,onSet){
+  const row=document.createElement('div');row.className='row crt';
+  const mk=(lab,k)=>{const l=document.createElement('label');l.className='row';l.style.margin='0';l.innerHTML=`<span class="note" style="margin:0">${lab} (s)</span><input class="inp" type="number" min="0" step="0.01" style="width:96px">`;
+    const n=l.querySelector('input');n.onchange=()=>{S[k]=clamp(num(n.value,0),0,dur);if(S.e-S.s<.05){if(k==='s')S.s=Math.max(0,S.e-.05);else S.e=Math.min(dur,S.s+.05)}onSet()};return [l,n]};
+  const [ls,ns]=mk('Start','s'),[le,ne]=mk('End','e'),len=Object.assign(document.createElement('span'),{className:'note',style:'margin:0'});
+  row.append(ls,le,len);P.append(row);
+  return ()=>{ns.value=S.s.toFixed(2);ne.value=S.e.toFixed(2);len.textContent=`Length ${fmtT(S.e-S.s)} of ${fmtT(dur)}`}}
+async function trimAudioUI(a,B,st){
+  st.textContent='Reading the sound…';
+  const ab=await (await fetch(url(a.id))).arrayBuffer();const buf=await new OfflineAudioContext(2,44100,44100).decodeAudioData(ab);st.textContent='';
+  const dur=buf.duration,S={s:0,e:dur};
+  const cv=document.createElement('canvas');cv.className='crwave';B.append(cv);
+  const peaks=(()=>{const N=1000,d=buf.getChannelData(0),d2=buf.numberOfChannels>1?buf.getChannelData(1):d,step=Math.max(1,Math.floor(d.length/N)),o=new Float32Array(N);
+    for(let i=0;i<N;i++){let m=0;for(let j=i*step,e=Math.min(d.length,j+step);j<e;j+=4){const v=Math.max(Math.abs(d[j]),Math.abs(d2[j]));if(v>m)m=v}o[i]=m}return o})();
+  let ph=-1;
+  const draw=()=>{const r=cv.getBoundingClientRect(),W=cv.width=Math.round(r.width*2),H=cv.height=240,x=cv.getContext('2d');
+    x.fillStyle='#0008';x.fillRect(0,0,W,H);const a0=S.s/dur*W,a1=S.e/dur*W;x.fillStyle='#ffffff14';x.fillRect(a0,0,a1-a0,H);
+    for(let i=0;i<peaks.length;i++){const px=i/peaks.length*W,h=Math.max(1,peaks[i]*H*.9);x.fillStyle=px>=a0&&px<=a1?'#9be7ff':'#ffffff40';x.fillRect(px,(H-h)/2,Math.max(1,W/peaks.length-.5),h)}
+    x.fillStyle='#fff';x.fillRect(a0-2,0,4,H);x.fillRect(a1-2,0,4,H);
+    if(ph>=0){x.fillStyle='#ffb454';x.fillRect(ph/dur*W-1,0,2,H)}};
+  cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),t=(e.clientX-r.left)/r.width*dur,k=Math.abs(t-S.s)<Math.abs(t-S.e)?'s':'e';cv.setPointerCapture(e.pointerId);
+    const mv=m=>{const t=clamp((m.clientX-r.left)/r.width*dur,0,dur);if(k==='s')S.s=Math.min(t,S.e-.05);else S.e=Math.max(t,S.s+.05);upd()};mv(e);cv.onpointermove=mv;cv.onpointerup=()=>{cv.onpointermove=null}};
+  const sync=rangeRow(dur,S,B,()=>upd());
+  const fadeRow=document.createElement('div');fadeRow.className='row';fadeRow.innerHTML=`<label class="row" style="margin:0"><span class="note" style="margin:0">Fade in (s)</span><input class="inp" id="crfi" type="number" min="0" step="0.05" value="0" style="width:80px"></label><label class="row" style="margin:0"><span class="note" style="margin:0">Fade out (s)</span><input class="inp" id="crfo" type="number" min="0" step="0.05" value="0" style="width:80px"></label>`;
+  const pv=document.createElement('button');pv.className='ghost';pv.textContent='▶ Play selection';const lp=document.createElement('label');lp.className='chk';lp.innerHTML='<input type="checkbox"> Loop preview';
+  fadeRow.prepend(pv,lp);B.append(fadeRow,Object.assign(document.createElement('div'),{className:'note',textContent:'Drag on the waveform to move the nearest edge. Saved as an MP3. A tiny fade is always added at both ends so it doesn\u2019t click.'}));
+  const upd=()=>{sync();draw()};addEventListener('resize',draw);upd();
+  let ctx=null,src=null,raf=0;
+  const stop=()=>{try{src?.stop()}catch(e){}src=null;cancelAnimationFrame(raf);ph=-1;pv.textContent='▶ Play selection';draw()};
+  pv.onclick=()=>{if(src){stop();return}ctx=ctx||new AudioContext();ctx.resume();src=ctx.createBufferSource();src.buffer=buf;const g=ctx.createGain();g.gain.value=Math.min(1,rVol);src.connect(g).connect(ctx.destination);
+    const loop=lp.querySelector('input').checked;src.loop=loop;src.loopStart=S.s;src.loopEnd=S.e;const t0=ctx.currentTime,L=S.e-S.s,s0=S.s;src.start(0,S.s,loop?undefined:L);src.onended=()=>{if(!loop)stop()};pv.textContent='■ Stop';
+    const tk=()=>{ph=s0+((ctx.currentTime-t0)%(loop?L:1e9));draw();raf=requestAnimationFrame(tk)};tk()};
+  crStop=()=>{stop();removeEventListener('resize',draw);ctx?.close?.()};
+  return async()=>{stop();st.textContent='Making the MP3…';
+    const sr=buf.sampleRate,a0=Math.floor(S.s*sr),a1=Math.max(a0+1,Math.floor(S.e*sr)),n=a1-a0,ch=buf.numberOfChannels;
+    const out=new AudioBuffer({length:n,numberOfChannels:ch,sampleRate:sr});
+    const fi=Math.max(.004,num($('#crfi').value,0))*sr,fo=Math.max(.004,num($('#crfo').value,0))*sr;
+    for(let c=0;c<ch;c++){const d=buf.getChannelData(c).slice(a0,a1);for(let i=0;i<n;i++){if(i<fi)d[i]*=i/fi;if(n-1-i<fo)d[i]*=(n-1-i)/fo}out.copyToChannel(d,c)}
+    return {blob:await mp3From(out),ext:'mp3',tag:`${fmtT(S.s)}–${fmtT(S.e)}`}}}
+async function trimVideoUI(a,B,st){
+  const v=xo(document.createElement('video'));v.src=url(a.id);v.playsInline=true;v.preload='auto';v.muted=true;
+  await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error('this browser can\u2019t play it'))});
+  const dur=v.duration,W=v.videoWidth,H=v.videoHeight,S={s:0,e:Math.min(dur,dur)};
+  const wrap=document.createElement('div');wrap.className='crw';v.className='crm';wrap.append(v);B.append(wrap);
+  const R=rectUI(wrap,v,W,H);
+  const sl=document.createElement('input');sl.type='range';sl.className='crsl';sl.min=0;sl.max=dur;sl.step=.01;sl.value=0;sl.oninput=()=>{v.currentTime=+sl.value};
+  v.ontimeupdate=()=>{if(document.activeElement!==sl)sl.value=v.currentTime;tlab.textContent=fmtT(v.currentTime)};
+  const tlab=Object.assign(document.createElement('span'),{className:'note',style:'margin:0;min-width:60px'});
+  const r1=document.createElement('div');r1.className='row';r1.append(sl,tlab);B.append(r1);
+  const sync=rangeRow(dur,S,B,()=>sync());
+  const bt=(t,f)=>{const x=document.createElement('button');x.className='ghost';x.textContent=t;x.onclick=f;return x};
+  const pv=bt('▶ Play selection',()=>{if(!v.paused&&playing){halt();return}playing=true;v.muted=!snd.querySelector('input').checked;v.currentTime=S.s;v.play();pv.textContent='■ Stop'});
+  let playing=false;const halt=()=>{playing=false;v.pause();pv.textContent='▶ Play selection'};
+  v.addEventListener('timeupdate',()=>{if(playing&&v.currentTime>=S.e){if(lp.querySelector('input').checked)v.currentTime=S.s;else halt()}});
+  const lp=document.createElement('label');lp.className='chk';lp.innerHTML='<input type="checkbox" checked> Loop preview';
+  const snd=document.createElement('label');snd.className='chk';snd.innerHTML='<input type="checkbox" checked> Keep the sound';
+  const r2=document.createElement('div');r2.className='row';r2.append(bt('Start here',()=>{S.s=Math.min(v.currentTime,S.e-.05);sync()}),bt('End here',()=>{S.e=Math.max(v.currentTime,S.s+.05);sync()}),pv,lp,snd);B.append(r2);
+  cropRectRow(R,W,H,B);sync();
+  B.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Drag the box on the video to crop the picture as well (optional). Making the new video plays the selection once at normal speed, so a 5-second clip takes about 5 seconds. Keep this tab open while it works.'}));
+  crStop=()=>{halt();v.removeAttribute('src');v.load()};
+  return async()=>{halt();
+    const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+    const mime=window.MediaRecorder&&types.find(t=>MediaRecorder.isTypeSupported(t));if(!mime)throw new Error('this browser can\u2019t record video. Try Chrome or Edge.');
+    let sx=Math.round(R.x*W),sy=Math.round(R.y*H),sw=Math.max(2,Math.round(R.w*W)),sh=Math.max(2,Math.round(R.h*H));
+    const k=Math.min(1,1920/Math.max(sw,sh)),cw=Math.round(sw*k/2)*2,ch=Math.round(sh*k/2)*2;
+    const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');
+    const stream=c.captureStream(30);let actx=null;
+    const v2=xo(document.createElement('video'));v2.src=url(a.id);v2.playsInline=true;v2.preload='auto';
+    if(snd.querySelector('input').checked){actx=new AudioContext();await actx.resume();const sn=actx.createMediaElementSource(v2),d=actx.createMediaStreamDestination();sn.connect(d);d.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}
+    else v2.muted=true;
+    await new Promise((ok,no)=>{v2.onloadeddata=ok;v2.onerror=()=>no(new Error('could not read the video'))});
+    v2.currentTime=S.s;await new Promise(ok=>{v2.onseeked=ok});x.drawImage(v2,sx,sy,sw,sh,0,0,cw,ch);
+    const chunks=[],rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(clamp(cw*ch*30*.12,1.5e6,10e6))});
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};const done=new Promise(ok=>rec.onstop=ok);
+    let fin=false;const end=()=>{if(fin)return;fin=true;v2.pause();if(rec.state!=='inactive')rec.stop()};
+    const frame=()=>{if(fin)return;x.drawImage(v2,sx,sy,sw,sh,0,0,cw,ch);const p=(v2.currentTime-S.s)/(S.e-S.s);st.textContent=`Making the video… ${Math.round(clamp(p,0,1)*100)}%`;prog(clamp(p,0,1)*.3);
+      if(v2.currentTime>=S.e||v2.ended){end();return}
+      if(v2.requestVideoFrameCallback)v2.requestVideoFrameCallback(frame);else requestAnimationFrame(frame)};
+    rec.start(250);await v2.play();frame();v2.onended=end;
+    const guard=setInterval(()=>{if(v2.currentTime>=S.e)end()},50);
+    await done;clearInterval(guard);actx?.close();
+    const blob=new Blob(chunks,{type:mime.split(';')[0]});if(!blob.size)throw new Error('nothing was recorded');
+    return {blob,ext:mime.startsWith('video/mp4')?'mp4':'webm',tag:`${fmtT(S.s)}–${fmtT(S.e)}`}}}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#crop')?.classList.contains('on')){e.stopImmediatePropagation();closeCrop()}},true);
 async function deleteAsset(a,nPages){
   flStopAudio();histCommit();
   for(const pid of order()){const q=pages[pid];if(!q||!JSON.stringify(q).includes('"'+a.id+'"'))continue;const c=scrubAsset(JSON.parse(JSON.stringify(q)),a.id);pages[pid]={...c,id:pid};savePage(pid,{})}
@@ -1592,6 +1761,9 @@ async function prepAudio(file,ext){
   toast('Converting '+file.name+' to MP3…',600000);
   let buf;try{buf=await new OfflineAudioContext(2,44100,44100).decodeAudioData(await file.arrayBuffer())}
   catch(e){throw new Error('This browser can\'t read that audio file. Convert it to MP3 and try again.')}
+  return {blob:await mp3From(buf),ext:'mp3'};
+}
+async function mp3From(buf){
   await loadScript('vendor/lame.min.js');
   const ch=Math.min(2,buf.numberOfChannels),enc=new lamejs.Mp3Encoder(ch,44100,192),parts=[];
   const L=buf.getChannelData(0),R=ch>1?buf.getChannelData(1):null,B=1152*40;
@@ -1602,7 +1774,7 @@ async function prepAudio(file,ext){
     if(k%20===0){prog(.05+.3*i/L.length);await sleep(0)}
   }
   const end=enc.flush();if(end.length)parts.push(new Uint8Array(end));
-  return {blob:new Blob(parts,{type:'audio/mpeg'}),ext:'mp3'};
+  return new Blob(parts,{type:'audio/mpeg'});
 }
 async function upload(kind){
   if(!editor){toast('Only the author can upload.');return null}
@@ -1613,9 +1785,19 @@ async function upload(kind){
   let path=null;prog(.05);
   try{
     const {blob:out,ext}=kind==='image'?await prepImage(file,ext0):kind==='audio'?await prepAudio(file,ext0):{blob:file,ext:ext0};
+    path=await storeAsset(kind,out,ext,name,file.name);
+    if(path&&ext!==ext0)toast('Uploaded '+file.name+` (converted to ${ext.toUpperCase()})`,3500);
+    return path;
+  }catch(e){if(path)delete localUrls[path];toast('Upload failed. '+e.message,8000);return null}
+  finally{prog(null)}
+}
+// saves a ready file (an upload, or a cropped/trimmed copy) into the story's files
+async function storeAsset(kind,out,ext,name,label){
+  let path=null;
+  try{
     if(out.size>95*1024*1024)throw new Error('GitHub only accepts files under 100 MB.');
     path='assets/'+uid()+'-'+(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'file')+'.'+ext;
-    toast('Uploading '+file.name+'…',600000);
+    toast('Uploading '+label+'…',600000);
     localUrls[path]=URL.createObjectURL(out);prog(.4);
     let waiting=false;
     const park=async()=>{
@@ -1625,14 +1807,13 @@ async function upload(kind){
       waiting=true;
     };
     if(!navigator.onLine)await park();
-    else{try{await commit([{path,b64:b64(await out.arrayBuffer())}],`Add ${kind}: ${file.name}`)}catch(e){if(e instanceof TypeError)await park();else throw e}}
+    else{try{await commit([{path,b64:b64(await out.arrayBuffer())}],`Add ${kind}: ${label}`)}catch(e){if(e instanceof TypeError)await park();else throw e}}
     if(!waiting&&offAll()&&'caches' in window)caches.open('media-v1').then(c=>c.put(assetAbs(path),new Response(out,{headers:{'Content-Type':out.type||'application/octet-stream','Content-Length':String(out.size)}}))).catch(()=>{});
     meta.lib=[...(meta.lib||[]),{id:path,name,kind}];
     if(kind==='font'){const used=new Set((meta.fonts||[]).map(f=>f.name));let fn=safeName(name)||'Font',k=2;while(used.has(fn))fn=safeName(name)+' '+k++;meta.fonts=[...(meta.fonts||[]),{id:path,name:fn}]}
     saveMeta();loadFonts();
-    toast(waiting?`Saved ${file.name} on this device. You can use it now; it will upload when you reconnect.`:'Uploaded '+file.name+(ext!==ext0?` (converted to ${ext.toUpperCase()})`:''),waiting?6000:3500);return path;
-  }catch(e){if(path)delete localUrls[path];toast('Upload failed. '+e.message,8000);return null}
-  finally{prog(null)}
+    toast(waiting?`Saved ${label} on this device. You can use it now; it will upload when you reconnect.`:'Uploaded '+label,waiting?6000:3500);return path;
+  }catch(e){if(path)delete localUrls[path];throw e}
 }
 
 /* ---------- context menu (fonts / sizes) ---------- */
