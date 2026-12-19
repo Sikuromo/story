@@ -81,7 +81,10 @@ body.writing #box{overflow:auto}
 #box.spill{overflow:auto}
 body.writing #text{display:none}
 #flash,#flashB{position:fixed;inset:-40px;z-index:60;background:#000 center/cover no-repeat;opacity:0;pointer-events:none;will-change:opacity;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)))}
-#flashB{filter:blur(var(--blur))}
+#flash{filter:brightness(calc(.72 * var(--bgbh,1)))}
+#flashB{filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)))}
+/* the reveal shows the page's brightness from the start (darkening as a black layer, like the normal background) */
+#flash::after,#flashB::after{content:'';position:absolute;inset:0;background:#000;opacity:var(--bgdim,0)}
 .undercard #flash,.undercard #flashB{z-index:54}
 #cut{position:fixed;inset:0;z-index:40;display:none;overflow:hidden}
 #cut.on{display:block}
@@ -1014,7 +1017,7 @@ async function bgLoad(id){preBlur(id);try{const im=new Image();im.src=url(id);aw
 // the blurred copy (#flashB) uses the pre-blurred picture when there is one, so the title card / reveal fade
 // isn't a full-screen live blur on every frame (same trick as the page background)
 function flashSet(id){for(const el of [$('#flash'),$('#flashB')]){el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0';el.style.backgroundImage=`url("${url(id)}")`}
-  const B=$('#flashB');B.dataset.fid=id||'';B.style.filter='';preBlur(id,true).then(u=>{if(u&&B.dataset.fid===id){B.style.backgroundImage=`url("${u}")`;B.style.filter='none'}})}
+  const B=$('#flashB');B.dataset.fid=id||'';B.style.filter='';preBlur(id,true).then(u=>{if(u&&B.dataset.fid===id){B.style.backgroundImage=`url("${u}")`;B.style.filter='brightness(calc(.72 * var(--bgbh,1)))'}})}
 // used while a title card is up: the blurred image fades in with the card, and comes into focus as the card fades out
 function bgPrep(id){
   const link={};document.body.classList.add('undercard');flashSet(id);{const s=$('#stage');s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition=''}
@@ -1749,7 +1752,8 @@ async function turn(i,dir){
     if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol)}
     soundsHold(i);applyText(i);applyBright(i);
     const play=!writing&&p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id));
-    const bg=effBg(i),quickBg=writing||!dir&&!started;
+    // a pitch-black background has nothing to reveal, so it switches straight away
+    const bg=effBg(i),quickBg=writing||!dir&&!started||effBright(i)<=.02;
     // a title card always shows the page's background behind it, even when the picture is the same as the last page's
     const link=dir>0&&bg&&!quickBg&&cardDue(p)?bgPrep(bg):null;
     if(dir>0)await maybeCard(p,link);
@@ -1866,7 +1870,7 @@ async function begin(i){
     if(play){const hide=(p.cut.backdrop||'black')==='black';if(bg)await bgReveal(bg,true,link);else setPageColors(null);showText();
       if(hide){s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition=''}else s.style.opacity='1';
       await playCut(p.cut);markSeen(p.id);s.style.opacity='1'}   // the page fades in only once the cutscene is over
-    else{if(bg){await bgReveal(bg,false,link)}else setPageColors(null);showText();s.style.opacity='1'}
+    else{if(bg){await bgReveal(bg,effBright(i)<=.02,link)}else setPageColors(null);showText();s.style.opacity='1'}
     soundsGo(i);navLockStart(i,1);
   }finally{busy=false}
 }
