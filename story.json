@@ -51,6 +51,11 @@
     "id": "assets/63u7swd1i2lk-boy-pillar-reflection-v3.png",
     "name": "boy-pillar-reflection-v3",
     "kind": "image"
+   },
+   {
+    "id": "assets/8uhw5po2b8cn-metro-hallway.jpg",
+    "name": "metro hallway",
+    "kind": "image"
    }
   ],
   "fonts": [],
@@ -66,7 +71,16 @@
    "o9aren1x1n0h",
    "cqi5qcoe2qe6",
    "8qnzboub3n8p",
-   "tpc0vgea4bis"
+   "tpc0vgea4bis",
+   "bwt6yho5wwkb",
+   "twbmaw4ty4g3",
+   "trdbz0lo1ovk",
+   "1teu9m493bad",
+   "0lkqg2vt4hkv",
+   "13jbfuxt5kei",
+   "nsjaa9ow6vc7",
+   "t9rhyo127z4n",
+   "5b3zjtlj2qsj"
   ],
   "title": "The Book of Clément Hermón",
   "flip": null,
@@ -673,7 +687,7 @@
   },
   "o9aren1x1n0h": {
    "id": "o9aren1x1n0h",
-   "text": "As I hid, my reflection in the pillar caught my eye, albeit warped from the state of the metal. A younger boy with black hair, pale skin, and a frail frame stared back at me. After a bit, my attention returned to the earlier voice.\n\nRosa: “You know I have practice that I need to do before we sleep, right? Come on, you promised you'd let me teach you today, so I can't start without you!\"\n\nShe cupped her hands around her mouth as she called out, walking over some trash as she looked around.\n\n*If she isn’t going to start without me, then she'll just have to find me first!*\n\nShe was about to sigh again, before she stopped midway- it seems she’s thought of something.\n\nRosa: “...If you come out now, I’ll tell you another story about The SAW~.”\n\nShe paused briefly, as I quietly chuckled a little more.\n\n*To think she'd speak about someone called \"The SAW\" as though he were nothing more than a bedtime story…*\n\nAs I humorously mulled over this juxtaposition, she continued,\n\nRosa: “...or would you rather be *snatched* away by the monsters from within?”",
+   "text": "As I hid, my reflection in the pillar caught my eye, albeit warped from the state of the metal. A younger boy with black hair, pale skin, and a frail frame stared back at me. After a bit, my attention returned to the earlier voice.\n\nRosa: “You know I have practice that I need to do before we sleep, right? Come on, you promised you'd let me teach you today, so I can't start without you!\"\n\nShe cupped her hands around her mouth as she called out, walking over some trash as she looked around.\n\n*If she isn’t going to start without me, then she'll just have to find me first!*\n\nAfter receiving no response, she was beginning to sigh again, but ended up stopping midway- it seems she’s thought of something.\n\nRosa: “...If you come out now, I’ll tell you another story about The SAW~.”\n\nShe paused briefly, as I quietly chuckled a little more.\n\n*To think she'd speak about someone called \"The SAW\" as though he were nothing more than a bedtime story…*\n\nAs I humorously mulled over this juxtaposition, she continued,\n\nRosa: “...or would you rather be *snatched* away by the monsters from within?”",
    "cont": null,
    "cut": {
     "items": [
@@ -685,7 +699,7 @@
       "y": 50,
       "w": 100,
       "fi": 0.6,
-      "fo": 0.6,
+      "fo": 0,
       "s0": 1,
       "s1": 1,
       "asset": "assets/63u7swd1i2lk-boy-pillar-reflection-v3.png"
@@ -700,42 +714,100 @@
      {
       "type": "camera",
       "t": 0,
-      "d": 10,
+      "d": 30,
       "preset": "wobble",
       "amt": 0.1,
       "spd": 0.5
      },
      {
       "type": "text",
-      "t": 0.6,
-      "d": 9.4,
+      "t": 1,
+      "d": 29.4,
       "text": "As I hid, my reflection in the pillar caught my eye, albeit warped from the state of the metal. A younger boy with black hair, pale skin, and a frail frame stared back at me. After a bit, my attention returned to the earlier voice.\n",
       "x": 50,
       "y": 85,
       "size": 32,
-      "speed": 55,
+      "speed": 41,
       "color": "#ffffff",
       "align": "center",
       "blip": true,
       "fo": 0.5
      }
     ],
-    "backdrop": "none"
-   }
+    "backdrop": "none",
+    "clickEnd": true,
+    "clickAfter": 10
+   },
+   "sfx": "none"
   },
   "cqi5qcoe2qe6": {
    "id": "cqi5qcoe2qe6",
    "text": "I snorted at that second part-\n\nClement: “Gah!”\n\nI quickly ducked back behind the pillar as I pressed my palms against my mouth, realizing that I’d just given away where I was.\n\n*Maybe she didn’t notice? We are in an open part of the metro, so there’s a chance that she didn’t-*\n\nRosa: “Found you!”\n\nShe leaped at me from behind before I’d even realized she was there. I turned around, barely getting a glimpse of her before-\n\nClement: “AHAHAHAHA- NO ROSA STOP PLEASE, I’M SOR- HAHAHAHA-”\n\nShe was relentless, tickling me in all of my weak spots. In between my laughter, I caught glimpses of her grinning cheekily.\n\n*Tsk, she’s enjoying this!*\n\nClement: “HAHAHA- GET OFF OF ME, PLEA- AHAHAHAHA!”\n\nMy laughter echoed throughout the desolate, empty room as I helplessly squirmed around, trying to get out of her grasp.",
-   "cont": null
+   "cont": null,
+   "sfx": "assets/n0dwk6zh3aax-page-flip.mp3",
+   "sfxVol": 0.3
   },
   "8qnzboub3n8p": {
    "id": "8qnzboub3n8p",
-   "text": "Rosa: “Sooooo, will you come back to the house without giving me trouble?~”\n\nClement: “I PROMISE! I PROMISE! PLEASE- HAHAHAHA!”\n\nBy this point, tears began to trek down my face because of how hard I was laughing.\n\nRosa: “Hmm?~ What do you promise?~”\n\nClement: “HAHAHA- I PROMISE I’LL- I PROMISE I’LL COME BACK TO THE HOUSE WITHOUT TROUBLE!\"\n\nThe instant that she retracted her arms, I collapsed onto the floor, heaving and panting. As I wiped the tears from my eyes, she chuckled.\n\nClement: “Haa…haa…geez, do you always have to, haa…tickle me like that? It’s, haa, not fair at all!”\n\nShe pretended to ponder my whining for no more than a second, before putting on a serious expression and saying,\n\nRosa: “As the older sister, it’s my duty to keep my younger brother safe, by any means necessary!\"\n\nShe proudly put her fists on her hips as she declared this, beaming a smile as she stood triumphantly.",
+   "text": "Rosa: “Sooooo, will you come back to the house without giving me trouble?~”\n\nClement: “I PROMISE! I PROMISE! PLEASE- HAHAHAHA!”\n\nBy this point, tears began to trek down my face because of how hard I was laughing.\n\nRosa: “Hmm?~ What do you promise?~”\n\nClement: “HAHAHA- I PROMISE I’LL- I PROMISE I’LL COME BACK TO THE HOUSE WITHOUT TROUBLE!\"\n\nThe instant that I'd finished saying \"trouble\", she retracted her arms. I collapsed onto the floor, heaving and panting. As I wiped the tears from my eyes, she chuckled.\n\nClement: “Haa…haa…geez, do you always have to, haa…tickle me like that? It’s, haa, not fair at all!”\n\nShe pretended to mull over my whiny complaints for no more than a second, before wearing a serious expression and saying,\n\nRosa: “As the older sister, it’s my duty to keep my younger brother safe, by any means necessary!\"\n\nShe proudly put her fists on her hips as she declared this, beaming a smile as she stood triumphantly.",
    "cont": null
   },
   "tpc0vgea4bis": {
    "id": "tpc0vgea4bis",
-   "text": "Rosa: “...or, at least, that’s what dad would tell me to say…”\n\nHer “serious” composure dissipated immediately with that last comment.\n\nClement: “-Pfft.”\n\nRosa: “-Snrk.”\n\n“Bahahahahaha!”\n\nOur hearty laughter filled the vast, quiet room. As we laughed, she offered me a hand to pull me back up to my feet.\n\nRosa: “Think you stand up on your own after *facing my wrath*?” She asked in a fake-grandiose tone.\n\nI brushed her hand out of the way and stuck out my tongue at her as I stood up.\n\nClement: “Heh, you're not as powerful as you think, sis.” I mocked jokingly.\n\nRosa: \"Oh yeah?~ Is that you asking for round 2?~\" She teasingly threatened as she started to raise her hands back up.\n\nClement: \"Round 2 can start, if you...\" I got into a running stance, \"catch me first!\" I declared as I blasted past her.\n\n---",
+   "text": "Rosa: “...or, at least, that’s what dad would tell me to say…”\n\nHer “serious” composure dissipated immediately with that last comment.\n\nClement: “-Pfft.”\n\nRosa: “-Snrk.”\n\n“Bahahahahaha!”\n\nOur hearty laughter filled the vast, quiet room. As we laughed, she offered me a hand to pull me back up to my feet.\n\nRosa: “Think you can stand up on your own after *facing my wrath*?” She mockingly asked in a fake-grandiose tone.\n\nI brushed her hand out of the way and stuck out my tongue at her as I stood up.\n\nClement: “Heh, you're not as powerful as you think, sis.” I mocked jokingly.\n\nRosa: \"Oh? Would you like to test that theory?~\" She teasingly threatened as she started to raise her hands back up.\n\nClement: \"Well, only if you...\" I got into a running stance, \"catch me first!\" I declared as I blasted past her.\n\n---",
+   "cont": null
+  },
+  "bwt6yho5wwkb": {
+   "id": "bwt6yho5wwkb",
+   "text": "The halls of the metro are incredibly tight and narrow, barely enough for a single person to walk forward comfortably. Due to this, I had to walk behind Rosa like a sheep being guided by its shepherd. This wasn’t new to me, but it still bothered me to this day; I’d much prefer walking alongside my sister instead of practically walking in her shadow.\n\nYou could tell how far away you were from civilization based on the level of trash that there was. The less trash cluttering the floors, the closer you were. This was a general rule of thumb that my father and sister drilled into me for if I ever lost my way. As of now, there's still a moderate level of trash strewn about, though not nearly as much as the earlier corridors.\n\nThere was a silence between us as we walked forward, much unlike the joyful banter from earlier. It wasn't a sad or awkward silence though, it was one we were used to, a comfortable silence. At the moment, the only sounds that could be heard was the sound of our shoes echoing against the narrow walls of each hallway, along with that familiar humming of electricity.\n\nAs I was lost in thought, a voice cut through the silence.\n\nRosa: “You know, you’ve gotten a lot better.”\n\nThe sudden prompt caught me off-guard.\n\nClement: “-Huh, what?”\n\nRosa: “Your skill with hiding, I mean. Just three years ago, I could find you no matter where you went…wow, to think you’d only been 4 years old when you’d started playing those sorts of-",
+   "bg": "assets/8uhw5po2b8cn-metro-hallway.jpg",
+   "pstyle": {
+    "mode": "auto",
+    "c1": "#324e49",
+    "c2": "#374341",
+    "angle": 132,
+    "alpha": 1,
+    "ink": "auto"
+   }
+  },
+  "twbmaw4ty4g3": {
+   "id": "twbmaw4ty4g3",
+   "text": "pranks on me.”\n\nAs she monologued, her stride remained uninterrupted. Since I was behind her, I couldn’t make out what facial expression she wore as she spoke.\n\n*Ah, I’m actually 8 now? I’m forgot she even keeps track of something as hard to know as our ages...though, I guess it makes sense because of when I was born...*\n\nFather often mentions how strange the way that me and Rosa speak is. He typically says something along the lines of , “for children, you two have quite a way with words.” I’m not sure why he acts like it’s strange, because according to my sister, before I was born my family had resided in Graumeer, a city known for their “poshness” (as Rosa puts it), so it only stands to reason that she either picked it up from my father or directly from Graumeer, and as for me I likely picked it up from both Rosa and Father. Though, I suppose he has a point, in that the way that other metro-dwellers talk is somewhat different from how I do, though the only difference comes from vocabulary; otherwise, all of us speak similarly.\n\nBefore I could get too lost in my thoughts, she continued.\n\nRosa: “But now, you conceal your presence exceptionally well…I don’t think even Father could find you if you really didn’t want to be found.”\n\nShe chuckled sheepishly.\n\nRosa: “...That’s a bit of a scary thought, to be completely honest.”",
+   "cont": " "
+  },
+  "trdbz0lo1ovk": {
+   "id": "trdbz0lo1ovk",
+   "text": "I wasn’t sure what to say. I couldn’t tell if she was complimenting me, making small talk, confiding in me, or trying to tell me something without saying so directly. Could it have been a bit of all of those? Since I didn't know what to make of her words, I responded with a simple acknowledgement, “Yeah”. After a brief pause, she continued.\n\nRosa: “...Why did you...start hiding, anyways?\"\n\nShe asked, with a hint of hesitance in her voice. After she finished her question, a loud *crunch* filled the hallway. She hadn’t seemed to be paying attention and had stepped on a piece of trash, though she paid it no mind. As I opened my mouth to reply, she cleared her throat and continued,\n\nRosa: \"I, uh...all that I can recall, is that one day, while we were getting food, you were by my side one second, and then poof, gone the next second, just like that...\"\n\nShe let her words hang in the air for a moment. By this point, although she was trying to make her tone sound as casual as possible, I could tell that she was putting up a front. She even went as far as to keep the tempo of her footsteps the exact same, though for what reason she was doing this I could not tell. Not wanting to interrupt her monologue, I stayed silent.\n\nRosa: \"I...remember, heh, panicking and getting ready to search all over for you, only to find you in just a couple of minutes, haha...since I hadn't had any time to let my anxiety wear off, I think scolded you pretty harshly...s-sorry about that...\"\n\nWe went through one of the many doors and rounded a corner as she thought over what to say next.",
+   "cont": null
+  },
+  "1teu9m493bad": {
+   "id": "1teu9m493bad",
+   "text": "I responded by telling her that it was fine and that I barely remembered it anyways. I don't know if that relieved any of her guilt. She continued.\n\nRosa: \"I-...\"\n\nThat hesitance from earlier returned, with interest, because she went quiet for even longer. Although I felt the urge to ask if everything was okay,  I was careful not to break the silence myself. For a while, the only sounds I could hear were our footsteps; any other noise that could’ve been present was drowned out by how hard I was focusing on what she’d say next.\n\nThis was, until-\n\nRosa: \"I...can I level with you?\"\n\nShe spoke, though her dignified cadence was no more, which snapped me out of my trance.\n\n*Rosa’s been acting very strangely ever since we started walking…I guess she has a lot on her mind*. I couldn’t think of any other way to rationalize her behavior.\n\nOnce she took my silence as an answer, she continued.\n\nRosa: \"I try not to show it, but every time you pull that disappearing stunt, I get extremely anxious... A-And, every time I find you, I get the urge to...to ask you to never hide again, but, at the same time...i-it's clearly a talent that you have, so I'm scared of stunting your potential, but, on the other hand...\"",
+   "cont": " "
+  },
+  "0lkqg2vt4hkv": {
+   "id": "0lkqg2vt4hkv",
+   "text": "Though she seemed fine just a minute ago, the moment she'd started rambling, her shoulders began moving in a strange way. She was...shaking?\n\nRosa: \"O-On the other hand, I'm afraid that one day…”\n\nShe stopped dead in her tracks before finishing her sentence.\n\nRosa: “I won't find you.\"\n\nA brief pause. She seemed to be contemplating whether or not to continue.\n\nRosa: \"That, one day, you'll just...run off...li-\" she seemed to want to add more, but cut herself off. Her shivering intensified.\n\n*That's my sign to comfort her* I thought, as I began to approach her.\n\nClement: \"It's okay, sister, I'm right here. I'm not-\"\n\nAs I was just two steps away from her, she whipped around. That wasn't what made me stop though. What made me stop, was that I could partially make out my dumbfounded reflection across her cheeks. I saw...tears. She was crying. This baffled me, as throughout our entire life together, I'd never seen her cry before. I...never took her as the type to cry, she was always too busy acting like a grown-up-\n\n*Wait...*",
+   "cont": null
+  },
+  "13jbfuxt5kei": {
+   "id": "13jbfuxt5kei",
+   "text": "A realization struck me.\n\n*How haven't I realized it until now?!*\n\nClement: \"Is this about h-\"\n\nRosa: \"WHY DO YOU KEEP HIDING FROM ME?! AM I THAT INSUFFERABLE TO BE AROUND??\"\n\nHer shrill voice overtook mine, cracking under the weight of what sounded like anguish. It echoed all the way to the end of the corridor. Caught off guard, I threw my hands up defensively, scrambling to find the words to respond.\n\nClement: \"N-No! It's not like that, I-\"\n\n*I…I’m scared.*\n\nRosa: \"THEN WHY DO YOU KEEP LEAVING ME?!\"\n\nShe shouted, her already-shrill voice reaching a pitch I didn’t know was possible from her.\n\nClement: \"I...I don't-\"\n\nThe words got caught in my throat as my vision blurred.\n\n*I don’t want to stay here right now…*",
+   "cont": null
+  },
+  "nsjaa9ow6vc7": {
+   "id": "nsjaa9ow6vc7",
+   "text": "Rosa: \"ANSWER ME-...”\n\nSuddenly, she looked into my eyes. Something must’ve caught her attention, because her demeanor seemed hesitant all of a sudden.\n\nRosa: “-already...\"\n\nThe fire in her voice quickly died down, leaving me even more confused. She seemed to falter, as though only now realizing what she was insinuating. In her realization, she tried to backpedal a bit.\n\nRosa: \"H-hey, Clement? ...I...I didn't mean all that...\"\n\nThis time, she was the one who approached me. She cautiously reached out a hand, though my tear-blurred vision made it difficult to see clearly. I sniffled.\n\nShe carefully started an apology, but-\n\nRosa: \"...Clement? I-I'm sor-\"\n\n-the moment her hand was about to reach my shoulder, I shoved it away.\n\nClement: \"I-\"\n\n*I want to run.*\n\nI choked down a sob, then shouted,",
+   "cont": null
+  },
+  "t9rhyo127z4n": {
+   "id": "t9rhyo127z4n",
+   "text": "Clement: \"I-**I'M NOT MOTHER, YOU IDIOT!** I DON'T KNOW WHY SHE LEFT EITHER- **I’VE NEVER EVEN MET HER!** SO WHY DO YOU KEEP TRYING SO HARD TO KEEP THIS UP?!”\n\nI gritted my teeth.\n\nClement: “**WHY DO YOU KEEP TRYING TO BE HER?!**\"\n\nThat final comment left her stunned, her face agasp in shock and regret; she looked hurt. Before she could process what I’d just said, before *I* could even process what I just said, I-",
+   "cont": null
+  },
+  "5b3zjtlj2qsj": {
+   "id": "5b3zjtlj2qsj",
+   "text": "Rosa: \"WAIT! CLEMENT!\"\n\nThe wind rushed past me as I shoved past her, tears streaming down my face. Then I heard a thud.\n\n*She must've fallen from the impact,* I thought to myself. I didn't look back. I kept running, but I didn’t feel any farther away from this weird conglomeration of emotions. As I ran, the last thing I heard was-\n\nRosa: \"PLEASE, COME BACK!\"\n\n---",
    "cont": null
   }
  }
