@@ -877,7 +877,7 @@
     "ovBlend": "screen"
    },
    "music": {
-    "mode": "play",
+    "mode": "stop",
     "loop": true,
     "resume": true,
     "xfade": true,
