@@ -19,6 +19,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 #bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0b0a0e}
+.bgl.lo{filter:brightness(calc(.72 * var(--bgbh,1)))}
+.bglc,.bgsrc{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .bgl.pre{filter:blur(0px) brightness(calc(.72 * var(--bgbh,1)))}   /* picture already blurred once: no per-frame blur */
 #stage{will-change:opacity}
 .bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter 1.5s ease,transform 1.5s ease}
@@ -31,7 +33,7 @@ button{cursor:pointer}
 #bgov{background:center/cover no-repeat}#bgov video{width:100%;height:100%;object-fit:cover}
 #bgvig{background:radial-gradient(ellipse at center,transparent var(--vigs,45%),#000 100%)}
 #bggrain{inset:-50%;background-size:180px 180px;mix-blend-mode:overlay}
-#bgfog{inset:0;background-size:900px 600px;mix-blend-mode:screen}
+#bgfog{inset:-600px 0 0 -900px;background-size:900px 600px;mix-blend-mode:screen;will-change:transform}
 #bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);transition:opacity 1.5s ease;will-change:opacity;pointer-events:none}
 .bgl.on{opacity:1}
 .flay{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
@@ -523,7 +525,7 @@ function applyBgFx(i){
   const gr=set('bggrain',v.grain*.6,v.grain?{backgroundImage:`url(${noiseTile()})`}:null);gr.getAnimations().forEach(a=>a.cancel());
   if(v.grain)gr.animate([0,1,2,3,4,5,6].map(()=>({transform:`translate(${(Math.random()*30-15).toFixed(1)}%,${(Math.random()*30-15).toFixed(1)}%)`})),{duration:600,iterations:Infinity,easing:'steps(7)'});
   const fg=set('bgfog',v.fog,v.fog?{backgroundImage:`url(${fogTile()})`}:null);fg.getAnimations().forEach(a=>a.cancel());
-  if(v.fog)fg.animate([{backgroundPosition:'0 0'},{backgroundPosition:'900px 60px'}],{duration:Math.max(2,900/Math.max(.5,v.fogSpeed))*1000,iterations:Infinity});
+  if(v.fog)fg.animate([{transform:'translate(0,0)'},{transform:'translate(900px,60px)'}],{duration:Math.max(2,900/Math.max(.5,v.fogSpeed))*1000,iterations:Infinity});
   // overlay file (image, GIF or looping video) on top of the background
   const ov=$('#bgov');ov.querySelector('video')?.remove();ov.style.backgroundImage='none';ov.style.mixBlendMode=v.ovBlend;ov.style.opacity=v.ov&&url(v.ov)?String(v.ovAmt):'0';
   if(v.ov&&url(v.ov)){if(isVid(v.ov))bgVideo(ov,v.ov,()=>Math.max(0,Math.round(num(v.ovLoops,0))));else ov.style.backgroundImage=`url("${url(v.ov)}")`}
@@ -585,8 +587,8 @@ function bgVideo(el,id,max){el.querySelector('video')?.remove();if(!isVid(id))re
    anything moves on screen (snow, the page fading in). So each picture is blurred once into a smaller copy, and
    that copy is shown with no blur filter. Videos and GIFs move, so they keep the live blur. */
 const preBl={};
-function preBlur(id){
-  const bl=num(meta?.blur,6);if(!id||id==='-'||isVid(id)||/\.gif$/i.test(id)||bl<=0||!url(id))return Promise.resolve(null);
+function preBlur(id,gifOk){
+  const bl=num(meta?.blur,6);if(!id||id==='-'||isVid(id)||(!gifOk&&/\.gif$/i.test(id))||bl<=0||!url(id))return Promise.resolve(null);
   const W=innerWidth+80,H=innerHeight+80,k=id+'|'+bl+'|'+Math.round(W/200)+'|'+Math.round(H/200);
   return preBl[k]||(preBl[k]=(async()=>{const im=xo(new Image());im.src=url(id);await im.decode();
     const sc=Math.max(W/im.naturalWidth,H/im.naturalHeight),q=bl>=3?.5:1,cw=Math.max(2,Math.round(im.naturalWidth*sc*q)),ch=Math.max(2,Math.round(im.naturalHeight*sc*q));
@@ -658,12 +660,28 @@ function scrubAsset(o,id){
   return o}
 // swap a layer between the live blur and the pre-blurred copy without the 1.5s filter transition kicking in
 function bglSet(el,img,pre){el.style.transition=el.style.transform||!zAnim?'opacity 1.2s':'opacity 1.2s,transform 1.5s ease';el.style.transform='';el.classList.toggle('pre',pre);el.style.backgroundImage=img;void el.offsetWidth;el.style.transition=''}
+/* Videos and GIFs move, so they can't be blurred ahead of time. Instead each new frame is copied into a small
+   canvas (a quarter of the size: 1/16 of the pixels) and blurred there, and that canvas is stretched over the
+   screen. Same look, a fraction of the work of blurring the full-size picture every frame. */
+function loBlur(el,id){
+  let src=el.querySelector('video');
+  if(!src){src=xo(new Image());src.className='bgsrc';src.src=url(id);el.append(src)}
+  const c=document.createElement('canvas');c.className='bglc';el.append(c);const x=c.getContext('2d');let last=0;
+  const tick=t=>{if(!c.isConnected||el.dataset.bid!==id)return;requestAnimationFrame(tick);if(document.hidden||t-last<33)return;last=t;
+    const bl=num(meta?.blur,6),w=Math.max(2,Math.round((innerWidth+80)/4)),h=Math.max(2,Math.round((innerHeight+80)/4));
+    if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+    const iw=src.videoWidth||src.naturalWidth,ih=src.videoHeight||src.naturalHeight;if(!iw||!ih)return;
+    const sc=Math.max(w/iw,h/ih),dw=iw*sc,dh=ih*sc;x.filter=`blur(${(bl/4).toFixed(2)}px)`;x.drawImage(src,(w-dw)/2,(h-dh)/2,dw,dh)};
+  requestAnimationFrame(tick)}
 function setBgLayer(id){
   const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
   // looping videos play in the layer itself (muted); GIFs animate as images
-  bglSet(on,id&&!isVid(id)?`url("${url(id)}")`:'none',false);on.dataset.bid=id||'';
+  const lo=!!id&&(isVid(id)||/\.gif$/i.test(id))&&num(meta?.blur,6)>0;
+  on.querySelectorAll('.bglc,.bgsrc').forEach(e=>e.remove());on.classList.toggle('lo',lo);
+  bglSet(on,id&&!isVid(id)&&!lo?`url("${url(id)}")`:'none',false);on.dataset.bid=id||'';
   preBlur(id).then(u=>{if(u&&on.dataset.bid===id)bglSet(on,`url("${u}")`,true)});bgVideo(on,id,()=>Math.max(0,Math.round(num(effective(cur,'bgfx',x=>!!x)?.v?.vidLoops,0))));on.classList.add('on');off.classList.remove('on');curBg=id;
-  setTimeout(()=>{if(!off.classList.contains('on'))off.querySelector('video')?.remove()},1400);
+  if(lo)loBlur(on,id);
+  setTimeout(()=>{if(!off.classList.contains('on')){off.querySelector('video')?.remove();off.querySelectorAll('.bglc,.bgsrc').forEach(e=>e.remove())}},1400);
 }
 /* A new background shows over everything: it fades in blurred, comes into focus, then softens back into the
    blurred backdrop while the page blurs in. Only opacity is animated (a sharp copy crossfades over a pre-blurred
@@ -673,7 +691,7 @@ async function bgLoad(id){preBlur(id);try{const im=new Image();im.src=url(id);aw
 // the blurred copy (#flashB) uses the pre-blurred picture when there is one, so the title card / reveal fade
 // isn't a full-screen live blur on every frame (same trick as the page background)
 function flashSet(id){for(const el of [$('#flash'),$('#flashB')]){el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0';el.style.backgroundImage=`url("${url(id)}")`}
-  const B=$('#flashB');B.dataset.fid=id||'';B.style.filter='';preBlur(id).then(u=>{if(u&&B.dataset.fid===id){B.style.backgroundImage=`url("${u}")`;B.style.filter='none'}})}
+  const B=$('#flashB');B.dataset.fid=id||'';B.style.filter='';preBlur(id,true).then(u=>{if(u&&B.dataset.fid===id){B.style.backgroundImage=`url("${u}")`;B.style.filter='none'}})}
 // used while a title card is up: the blurred image fades in with the card, and comes into focus as the card fades out
 function bgPrep(id){
   const link={};document.body.classList.add('undercard');flashSet(id);{const s=$('#stage');s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition=''}
