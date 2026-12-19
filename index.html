@@ -491,7 +491,7 @@ function warpStart(v){
     for(const el of document.querySelectorAll('.bgl'))el.classList.toggle('wglon',el===L&&!vid)};
   WG.raf=requestAnimationFrame(tick);return true;
 }
-let grainUrl=null,fogUrl=null,warpRaf=0,bgfxKey='';
+let grainUrl=null,fogUrl=null,warpRaf=0,bgfxKey='',bgxHideT=0;
 function noiseTile(){if(grainUrl)return grainUrl;const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d'),d=x.createImageData(180,180);for(let k=0;k<d.data.length;k+=4){const v=Math.random()*255;d.data[k]=d.data[k+1]=d.data[k+2]=v;d.data[k+3]=255}x.putImageData(d,0,0);return grainUrl=c.toDataURL()}
 function fogTile(){if(fogUrl)return fogUrl;const c=document.createElement('canvas');c.width=900;c.height=600;const x=c.getContext('2d');
   for(let k=0;k<70;k++){const px=Math.random()*900,py=Math.random()*600,r=60+Math.random()*160;
@@ -499,6 +499,8 @@ function fogTile(){if(fogUrl)return fogUrl;const c=document.createElement('canva
 const BGFX_DEF={sat:1,contrast:1,hue:0,sepia:0,tint:'#ff7a00',tintAmt:0,tintBlend:'color',vig:0,vigSize:45,grain:0,fog:0,fogSpeed:20,warp:0,warpSpeed:.3,warpSize:.008,zoom:0,zoomSpeed:20,drift:0,shake:0,shakeSpeed:8,flicker:0,flickerSpeed:6,pulse:0,pulseSpeed:4,ov:null,ovAmt:.6,ovBlend:'screen',vidLoops:0,ovLoops:0};
 function applyBgFx(i){
   const v={...BGFX_DEF,...(effective(i,'bgfx',x=>!!x)?.v||{})},key=JSON.stringify(v);if(key===bgfxKey)return;bgfxKey=key;
+  for(const el of document.querySelectorAll('.bgx'))el.style.display='';void $('#bg').offsetWidth;   // back in place (so fades still run) before changing them
+  clearTimeout(bgxHideT);bgxHideT=setTimeout(()=>{for(const el of document.querySelectorAll('.bgx'))if(!(+el.style.opacity>0)&&!el.getAnimations().length)el.style.display='none'},1200);
   const W=$('#bgw'),B=$('#bg'),set=(id,op,css)=>{const el=$('#'+id);el.style.opacity=String(op);if(css)Object.assign(el.style,css);return el};
   const fl=[];if(v.sat!==1)fl.push(`saturate(${v.sat})`);if(v.contrast!==1)fl.push(`contrast(${v.contrast})`);if(v.hue)fl.push(`hue-rotate(${v.hue}deg)`);if(v.sepia)fl.push(`sepia(${v.sepia})`);const glw=v.warp>0&&warpStart(v);if(!glw)warpStop();if(v.warp>0&&!glw)fl.push('url(#warpf)');
   W.style.filter=fl.join(' ');
@@ -668,7 +670,7 @@ function tlItem(cfg,ph,size){
     shake:cfg.shake?clamp(num(cfg.shakeAmt,3),0,40):0,shPer:6/clamp(num(cfg.shakeRate,8),.5,60)*1000,shPh:Math.random()}}
 // every text/particle layer draws into one of two shared canvases (behind the page, or over it) in one loop,
 // so adding layers doesn't add more full-screen surfaces for the browser to stack every frame
-let tlRaf=0,tlLiteUntil=0,tlOdd=false;const tlCv={};
+let tlRaf=0,tlLiteUntil=0,tlOdd=false,tlQ=1,tlLastF=0,tlFT=[];const tlCv={};
 function tlRun(){if(!tlRaf)tlRaf=requestAnimationFrame(tlFrame)}
 // three surfaces: behind the page, over the page, and over a section/chapter card
 function tlCanvas(w){let c=tlCv[w];if(!c){const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';
@@ -695,8 +697,9 @@ fxbSync();
 function tlFrame(){
   tlRaf=0;if(document.hidden)return;
   // while the page itself is fading in, effects redraw every other frame so the page fade gets the time it needs
-  if(performance.now()<tlLiteUntil&&(tlOdd=!tlOdd)){tlRaf=requestAnimationFrame(tlFrame);return}
-  const dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight,cw=Math.round(W*dpr),ch=Math.round(H*dpr);
+  // if this computer can't keep up (frames slower than ~40fps for a second), effects are drawn at a lower resolution
+  {const t=performance.now();if(tlLastF&&t-tlLastF<200){tlFT.push(t-tlLastF);if(tlFT.length>=60){const avg=tlFT.reduce((a,b)=>a+b)/tlFT.length;tlFT=[];if(avg>25&&tlQ>.5)tlQ=Math.max(.5,tlQ*.75)}}tlLastF=t}
+  const dpr=Math.min(2,devicePixelRatio||1)*tlQ,W=innerWidth,H=innerHeight,cw=Math.round(W*dpr),ch=Math.round(H*dpr);
   for(const o of 'uoc'){const c=tlCanvas(o);if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}if(c.used){c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}c.used=false}
   let any=false;const now=tnow(),carding=document.body.classList.contains('tcardon')||document.body.classList.contains('bgrev');
   for(const k in TL){const S=TL[k];if(!S.items?.length)continue;let T;
