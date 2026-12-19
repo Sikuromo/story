@@ -23,7 +23,7 @@ button{cursor:pointer}
 .bglc,.bgsrc{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .bgl.pre{filter:blur(0px) brightness(calc(.72 * var(--bgbh,1)))}   /* picture already blurred once: no per-frame blur */
 #stage{will-change:opacity}
-.bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter 1.5s ease,transform 1.5s ease}
+.bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter var(--bgft,1.5s) ease,transform 1.5s ease}
 /* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
 #bgw{position:absolute;inset:0;transform-origin:50% 50%}
 .bgl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -34,7 +34,7 @@ button{cursor:pointer}
 #bgvig{background:radial-gradient(ellipse at center,transparent var(--vigs,45%),#000 100%)}
 #bggrain{inset:-50%;background-size:180px 180px;mix-blend-mode:overlay}
 #bgfog{inset:-600px 0 0 -900px;background-size:900px 600px;mix-blend-mode:screen;will-change:transform}
-#bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);transition:opacity 1.5s ease;will-change:opacity;pointer-events:none}
+#bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);transition:opacity var(--bgft,1.5s) ease;will-change:opacity;pointer-events:none}
 .bgl.on{opacity:1}
 .flay{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 .flay.over{z-index:4}
@@ -456,7 +456,7 @@ function applyPageStyle(i){
   else if(v.mode==='solid')r.setProperty('--pgbg',v.c1||'#222');else if(v.mode==='gradient')r.setProperty('--pgbg',`linear-gradient(${num(v.angle,172)}deg,${v.c1||'#2a2530'},${v.c2||'#1a1820'})`);else r.removeProperty('--pgbg');
   // the change belongs to the later of the two pages, so turning back past a "snap" page snaps too
   const bnd=pgPrev>=0&&Math.abs(pgPrev-i)===1?Math.max(pgPrev,i):i;pgPrev=i;
-  r.setProperty('--pgat',pageAt(bnd)?.pgFade===false?'0s':'1s');r.setProperty('--pga',String(a));   // snap or fade, set by the page being turned to
+  r.setProperty('--pgat',pageAt(bnd)?.pgFade===false?'0s':clamp(num(pageAt(bnd)?.pgFadeS,1),.1,10)+'s');r.setProperty('--pga',String(a));   // snap or fade, set by the page being turned to
   if(a<1)r.setProperty('--pgsh',`0 0 0 1px rgba(255,255,255,${(.12*a).toFixed(3)}),0 24px 70px rgba(0,0,0,${(.9*a).toFixed(3)}),0 0 140px rgba(0,0,0,${(.5*a).toFixed(3)})`);else r.removeProperty('--pgsh');
   const ink=v.ink&&v.ink!=='auto'?v.ink:null;if(ink!==pInk){pInk=ink;if(pInk)r.setProperty('--ink',pInk);else setPageColors(curBg)}
   const bf=effective(i,'bgfill',x=>!!x)?.v;
@@ -577,14 +577,15 @@ function applyBright(i){
   applyPageStyle(i);
   // a page can snap straight to its brightness (e.g. a sudden dark scene) instead of fading
   const snap=pageAt(i)?.bgFade===false,els=snap?[$('#bgdim'),...document.querySelectorAll('.bgl')]:[];
+  document.documentElement.style.setProperty('--bgft',clamp(num(pageAt(i)?.bgFadeS,1.5),.1,10)+'s');
   if(snap){for(const el of els)el.style.transition='none';requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const el of els)el.style.transition=''}))}
   // size/stretch changes jump straight to the new size unless the page asks for the zoom animation;
   // when the picture also changes, the outgoing one keeps its old size while it fades out
   const zs=document.documentElement.style,zOld=['--bgs','--bgx','--bgy'].map(k=>zs.getPropertyValue(k)||'1').join(),zNew=[effScale(i),effSx(i),effSy(i)].map(String).join();
   zAnim=pageAt(i)?.bgZoomAnim===true;
   if(!snap&&zOld!==zNew&&!zAnim){const L=[...document.querySelectorAll('.bgl')],other=effBg(i)!==curBg;
-    for(const el of L){if(other&&+getComputedStyle(el).opacity>0)el.style.transform=getComputedStyle(el).transform;el.style.transition='opacity 1.2s,filter 1.5s ease'}
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const el of L)if(el.style.transition==='opacity 1.2s, filter 1.5s ease')el.style.transition=''}))}
+    for(const el of L){if(other&&+getComputedStyle(el).opacity>0)el.style.transform=getComputedStyle(el).transform;el.style.transition='opacity 1.2s,filter var(--bgft,1.5s) ease';el.dataset.nz='1'}
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const el of L)if(el.dataset.nz){delete el.dataset.nz;el.style.transition=''}}))}
   setBgVars(i);if(snap)for(const el of els)void el.offsetWidth;
 }
 function setBgVars(i){const r=document.documentElement.style,bb=effBright(i);r.setProperty('--bgb',String(bb));r.setProperty('--bgbh',String(Math.max(1,bb)));r.setProperty('--bgdim',String(Math.max(0,1-bb)));r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
@@ -2573,7 +2574,8 @@ function renderPanel(){
      if(o.mode!=='auto'&&o.mode!=='autog'){const g=document.createElement('div');g.className='grid2';g.append(colIn(o.mode==='gradient'?'From':'Colour',o.c1,v=>set({c1:v})));if(o.mode==='gradient')g.append(colIn('To',o.c2,v=>set({c2:v})));P.append(g);
        if(o.mode==='gradient')P.append(nrow('Gradient angle',o.angle,0,360,1,'°',v=>set({angle:v})))}
      P.append(nrow('Page opacity',o.alpha,0,100,1,'%',v=>set({alpha:v}),100),note('Lower it to see the background through the page. The text stays fully visible.'));
-     {const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.pgFade!==false?' checked':''}> Fade page opacity when turning to this page (off: snaps instantly, both ways)`;fc.querySelector('input').onchange=e=>savePage(p.id,{pgFade:e.target.checked?null:false});P.append(fc)}
+     {const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.pgFade!==false?' checked':''}> Fade page opacity when turning to this page (off: snaps instantly, both ways)`;fc.querySelector('input').onchange=e=>{savePage(p.id,{pgFade:e.target.checked?null:false});renderPanel()};P.append(fc);
+      if(p.pgFade!==false)P.append(nrow('Fade speed',num(p.pgFadeS,1),.1,10,.1,'s',v=>{savePage(p.id,{pgFadeS:v===1?null:v});applyPageStyle(cur)}))}
      P.append(selRow('Text colour',[['auto','Automatic'],['custom','Custom']],o.ink&&o.ink!=='auto'?'custom':'auto',v=>set({ink:v==='custom'?(o.ink&&o.ink!=='auto'?o.ink:'#f2ede4'):'auto'},true)));
      if(o.ink&&o.ink!=='auto')P.append(colIn('Text colour',o.ink,v=>set({ink:v})))}
     {const lk=document.createElement('label');lk.className='chk';lk.innerHTML=`<input type="checkbox"${p.fxLock?' checked':''}> 🔒 Lock settings from this page on`;
@@ -2596,7 +2598,8 @@ function renderPanel(){
      nr.append(Object.assign(document.createElement('span'),{className:'note',style:'flex:1',textContent:own?'Set on this page. Later pages follow it until one sets its own.':eb?`Following page ${eb.j+1}. Move the slider to change it from here on.`:'Move the slider to change it from this page on.'}));
      if(own)nr.append(b('Follow earlier pages',()=>{savePage(p.id,{[k]:null});applyBright(cur);renderPanel()}));
      P.append(nr);
-     if(k==='bgBright'){const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.bgFade!==false?' checked':''}> Fade brightness when turning to this page`;fc.querySelector('input').onchange=e=>savePage(p.id,{bgFade:e.target.checked?null:false});P.append(fc)}
+     if(k==='bgBright'){const fc=document.createElement('label');fc.className='chk';fc.innerHTML=`<input type="checkbox"${p.bgFade!==false?' checked':''}> Fade brightness when turning to this page`;fc.querySelector('input').onchange=e=>{savePage(p.id,{bgFade:e.target.checked?null:false});renderPanel()};P.append(fc);
+       if(p.bgFade!==false)P.append(nrow('Fade speed',num(p.bgFadeS,1.5),.1,10,.1,'s',v=>{savePage(p.id,{bgFadeS:v===1.5?null:v});applyBright(cur)}))}
      if(k==='bgSy'){const zc=document.createElement('label');zc.className='chk';zc.innerHTML=`<input type="checkbox"${p.bgZoomAnim===true?' checked':''}> Animate size and stretch changes when turning to this page (zoom in/out)`;zc.querySelector('input').onchange=e=>savePage(p.id,{bgZoomAnim:e.target.checked||null});P.append(zc)}}
     // ---- solid colour / gradient behind the picture ----
     sec('bg.fill','Colour / gradient','bg');
