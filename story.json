@@ -968,7 +968,8 @@
     "still": "{\"mode\":\"off\"}",
     "tx_zaeqiaj79oaw": "{\"mode\":\"on\",\"images\":[],\"rate\":51.9,\"speed\":205,\"speedVar\":0.1,\"dir\":120,\"spread\":0,\"sway\":82,\"swayRate\":0.25,\"curve\":0,\"spin\":15,\"size\":8,\"sizeVar\":0.25,\"opacity\":0,\"flicker\":0.15,\"life\":5.5,\"origin\":\"edges\",\"face\":false,\"shakeRate\":8,\"shakeAmt\":3,\"sinkDelay\":8,\"sinkFade\":12.3,\"pcolor\":\"#ffffff\",\"hueVar\":0,\"soft\":1,\"glow\":0,\"over\":false,\"look\":\"flake\",\"sink\":true,\"shake\":false}"
    },
-   "pgFade": false
+   "pgFade": false,
+   "bgFade": false
   },
   "kig5oxgmx6ld": {
    "id": "kig5oxgmx6ld",
