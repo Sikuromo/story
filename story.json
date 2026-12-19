@@ -567,7 +567,7 @@
    "bgBright": 2,
    "bgFade": false,
    "pstyle": {
-    "mode": "gradient",
+    "mode": "auto",
     "c1": "#2a2530",
     "c2": "#141218",
     "angle": 172,
