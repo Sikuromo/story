@@ -568,12 +568,13 @@
    "bgBright": 0.85,
    "bgFade": false,
    "pstyle": {
-    "mode": "autog",
+    "mode": "auto",
     "c1": "#2a2530",
     "c2": "#141218",
     "angle": 172,
     "alpha": 1,
-    "ink": "auto"
+    "ink": "auto",
+    "vivid": 0.52
    },
    "pgFade": false,
    "section": null,
