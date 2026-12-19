@@ -23,7 +23,7 @@ button{cursor:pointer}
 .bglc,.bgsrc{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .bgl.pre{filter:blur(0px) brightness(calc(.72 * var(--bgbh,1)))}   /* picture already blurred once: no per-frame blur */
 #stage{will-change:opacity}
-.bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,filter var(--bgft,1.5s) ease,transform 1.5s ease}
+.bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,transform 1.5s ease}
 /* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
 #bgw{position:absolute;inset:0;transform-origin:50% 50%}
 .bgl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -34,7 +34,7 @@ button{cursor:pointer}
 #bgvig{background:radial-gradient(ellipse at center,transparent var(--vigs,45%),#000 100%)}
 #bggrain{inset:-50%;background-size:180px 180px;mix-blend-mode:overlay}
 #bgfog{inset:-600px 0 0 -900px;background-size:900px 600px;mix-blend-mode:screen;will-change:transform}
-#bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);transition:opacity var(--bgft,1.5s) ease;will-change:opacity;pointer-events:none}
+#bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);will-change:opacity;pointer-events:none}
 .bgl.on{opacity:1}
 .flay{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 .flay.over{z-index:4}
@@ -454,14 +454,14 @@ function applyMusic(i,turned){
 let curBg=null,bgFlip=false;const palCache={};
 const effNum=(i,k,lo,hi)=>{const e=effective(i,k,v=>typeof v==='number');return e?clamp(e.v,lo,hi):1};
 const effBright=i=>effNum(i,'bgBright',0,2),effScale=i=>effNum(i,'bgScale',.5,3),effSx=i=>effNum(i,'bgSx',.5,3),effSy=i=>effNum(i,'bgSy',.5,3);
-let pInk=null,pgPrev=-1;
+let pInk=null,pgPrev=-1,pgBnd=0;
 function applyPageStyle(i){
   const r=document.documentElement.style,v=effective(i,'pstyle',x=>!!x)?.v||{},a=clamp(num(v.alpha,1),0,1);
   if(v.mode==='autog'){const bg=effBg(i),ang=num(v.angle,172),viv=clamp(num(v.vivid,.6),0,1);
     autoGrad(bg,ang,viv).then(g=>{if(cur!==i&&effBg(cur)!==bg)return;if(g)r.setProperty('--pgbg',g);else r.removeProperty('--pgbg')})}
   else if(v.mode==='solid')r.setProperty('--pgbg',v.c1||'#222');else if(v.mode==='gradient')r.setProperty('--pgbg',`linear-gradient(${num(v.angle,172)}deg,${v.c1||'#2a2530'},${v.c2||'#1a1820'})`);else r.removeProperty('--pgbg');
   // the change belongs to the later of the two pages, so turning back past a "snap" page snaps too
-  const bnd=pgPrev>=0&&Math.abs(pgPrev-i)===1?Math.max(pgPrev,i):i;pgPrev=i;
+  const bnd=pgPrev>=0&&Math.abs(pgPrev-i)===1?Math.max(pgPrev,i):i;pgPrev=i;pgBnd=bnd;
   r.setProperty('--pgat',pageAt(bnd)?.pgFade===false?'0s':clamp(num(pageAt(bnd)?.pgFadeS,1),.1,10)+'s');r.setProperty('--pga',String(a));   // snap or fade, set by the page being turned to
 
   const ink=v.ink&&v.ink!=='auto'?v.ink:null;if(ink!==pInk){pInk=ink;if(pInk)r.setProperty('--ink',pInk);else setPageColors(curBg)}
@@ -582,19 +582,29 @@ let zAnim=false;
 function applyBright(i){
   applyPageStyle(i);
   // a page can snap straight to its brightness (e.g. a sudden dark scene) instead of fading
-  const snap=pageAt(i)?.bgFade===false,els=snap?[$('#bgdim'),...document.querySelectorAll('.bgl')]:[];
-  document.documentElement.style.setProperty('--bgft',clamp(num(pageAt(i)?.bgFadeS,1.5),.1,10)+'s');
-  if(snap){for(const el of els)el.style.transition='none';requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const el of els)el.style.transition=''}))}
+  // like the page opacity, the change belongs to the later of the two pages (so going back uses the same speed)
+  const bp=pageAt(pgBnd)||pageAt(i),snap=bp?.bgFade===false;
   // size/stretch changes jump straight to the new size unless the page asks for the zoom animation;
   // when the picture also changes, the outgoing one keeps its old size while it fades out
   const zs=document.documentElement.style,zOld=['--bgs','--bgx','--bgy'].map(k=>zs.getPropertyValue(k)||'1').join(),zNew=[effScale(i),effSx(i),effSy(i)].map(String).join();
   zAnim=pageAt(i)?.bgZoomAnim===true;
   if(!snap&&zOld!==zNew&&!zAnim){const L=[...document.querySelectorAll('.bgl')],other=effBg(i)!==curBg;
-    for(const el of L){if(other&&+getComputedStyle(el).opacity>0)el.style.transform=getComputedStyle(el).transform;el.style.transition='opacity 1.2s,filter var(--bgft,1.5s) ease';el.dataset.nz='1'}
+    for(const el of L){if(other&&+getComputedStyle(el).opacity>0)el.style.transform=getComputedStyle(el).transform;el.style.transition='opacity 1.2s';el.dataset.nz='1'}
     requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const el of L)if(el.dataset.nz){delete el.dataset.nz;el.style.transition=''}}))}
-  setBgVars(i);if(snap)for(const el of els)void el.offsetWidth;
+  setBgVars(i);setBright(effBright(i),snap?0:clamp(num(bp?.bgFadeS,1.5),.1,10)*1000);
 }
-function setBgVars(i){const r=document.documentElement.style,bb=effBright(i);r.setProperty('--bgb',String(bb));r.setProperty('--bgbh',String(Math.max(1,bb)));r.setProperty('--bgdim',String(Math.max(0,1-bb)));r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
+/* Brightness changes are played frame by frame with the same "ease" curve and duration as the page-opacity fade,
+   and as ONE number: above 100% it brightens the picture, below 100% a black layer darkens it. Done as two separate
+   CSS fades, a change like 200% → 0% darkened much faster than the page faded, so the two looked out of step. */
+let brNow=null,brRaf=0;
+function cssEase(x){   // cubic-bezier(.25,.1,.25,1), the CSS "ease" curve
+  let lo=0,hi=1,t=x;for(let k=0;k<20;k++){t=(lo+hi)/2;const bx=3*.25*t*(1-t)*(1-t)+3*.25*t*t*(1-t)+t*t*t;if(bx<x)lo=t;else hi=t}
+  return 3*.1*t*(1-t)*(1-t)+3*1*t*t*(1-t)+t*t*t}
+function brApply(v){const r=document.documentElement.style;brNow=v;r.setProperty('--bgb',String(v));r.setProperty('--bgbh',String(Math.max(1,v)));r.setProperty('--bgdim',String(Math.max(0,1-v)))}
+function setBright(b,dur){cancelAnimationFrame(brRaf);
+  if(brNow==null||dur<=0||Math.abs(b-brNow)<.001){brApply(b);return}
+  const b0=brNow,t0=performance.now(),step=t=>{const k=Math.min(1,(t-t0)/dur);brApply(b0+(b-b0)*cssEase(k));if(k<1)brRaf=requestAnimationFrame(step)};brRaf=requestAnimationFrame(step)}
+function setBgVars(i){const r=document.documentElement.style;r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
 function effBg(i){const e=effective(i,'bg',v=>!!v);return e&&e.v!=='-'?e.v:null}
 async function palette(id){
   if(isVid(id))return null;
@@ -2598,7 +2608,7 @@ function renderPanel(){
     for(const [k,label,max,cssv,eff] of [['bgBright','Brightness',2,'--bgb',effBright],['bgScale','Size',3,'--bgs',effScale],['bgSx','Stretch sideways',3,'--bgx',effSx],['bgSy','Stretch up/down',3,'--bgy',effSy]]){
      const minHalf=k!=='bgBright';
      const own=typeof p[k]==='number',eb=effective(cur,k,v=>typeof v==='number');
-     const sl=volSlider(label,eff(cur),max,v=>{savePage(p.id,{[k]:minHalf?Math.max(.5,v):v});applyBright(cur);renderPanel()},v=>{const r=document.documentElement.style;if(k==='bgBright'){r.setProperty('--bgbh',String(Math.max(1,v)));r.setProperty('--bgdim',String(Math.max(0,1-v)))}else r.setProperty(cssv,String(minHalf?Math.max(.5,v):v))});
+     const sl=volSlider(label,eff(cur),max,v=>{savePage(p.id,{[k]:minHalf?Math.max(.5,v):v});applyBright(cur);renderPanel()},v=>{const r=document.documentElement.style;if(k==='bgBright'){cancelAnimationFrame(brRaf);brApply(v)}else r.setProperty(cssv,String(minHalf?Math.max(.5,v):v))});
      if(minHalf)sl.querySelector('input').min='50';
      P.append(sl);
      const nr=document.createElement('div');nr.className='row';
