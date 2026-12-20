@@ -584,7 +584,8 @@
    "chapter": {
     "title": "The Creation of Hell",
     "label": ""
-   }
+   },
+   "vcenter": true
   },
   "zhelo1vsrdx3": {
    "id": "zhelo1vsrdx3",
