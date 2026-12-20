@@ -843,8 +843,29 @@
     "phrases": [],
     "rate": 0.6,
     "speed": 70,
-    "size": 24,
-    "color": "#ffffff"
+    "size": 48,
+    "color": "#e0262f",
+    "font": "@bold",
+    "angled": true,
+    "typed": true,
+    "typeSpeed": 18,
+    "opacity": 1,
+    "scat": true,
+    "scX": 3,
+    "scY": 7,
+    "ts": {
+     "so": true,
+     "sw": 3,
+     "sp": "out",
+     "sc": "#000000",
+     "sa": 1,
+     "sh": true,
+     "shc": "#000000",
+     "sha": 0.9,
+     "ang": 90,
+     "dist": 3,
+     "blur": 14
+    }
    },
    "still": {
     "mode": "off"
