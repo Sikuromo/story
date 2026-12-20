@@ -329,6 +329,7 @@ function loadFonts(){
   document.documentElement.style.setProperty('--font',fontCss(meta?.font));
   document.documentElement.style.setProperty('--fs',num(meta?.textSize,19)+'px');
   document.documentElement.style.setProperty('--blur',(meta?.blur??6)+'px');
+  tsApply($('#text'),meta?.pts);
 }
 
 /* ---------- audio ---------- */
@@ -1096,12 +1097,35 @@ const glyphs=new Map();let tlMeas=null;
 const FONTS_IN=[['@serif','Serif (classic)','serif'],['@sans','Sans-serif (clean)','Inter,sans-serif'],['@bold','Bold display','Oswald,sans-serif'],['@mono','Typewriter','"Courier New",monospace']];
 function fontCss(name,fb='serif'){if(!name)return fb;const b=FONTS_IN.find(x=>x[0]===name);return b?b[2]:`'${safeName(name)}',${fb}`}
 function fontOpts(cur,dflt='Default'){return [['',dflt],...FONTS_IN.map(x=>[x[0],x[1]]),...(meta?.fonts||[]).map(f=>[f.name,f.name])].map(([v,l])=>`<option value="${esc(v)}"${(cur||'')===v?' selected':''}>${esc(l)}</option>`).join('')}
-function tlFont(cfg,size){return `${size}px ${fontCss(cfg.font)}`}
-function glyph(ch,font,size,color){
-  const dpr=Math.min(2,devicePixelRatio||1),key=ch+'|'+font+'|'+color+'|'+dpr;let g=glyphs.get(key);if(g)return g;
-  const pad=Math.ceil(14),c=document.createElement('canvas'),x=c.getContext('2d');x.font=font;const w=Math.max(1,x.measureText(ch).width);
+function tlFont(cfg,size){return `${cfg.font==='@bold'?'700 ':''}${size}px ${fontCss(cfg.font)}`}
+/* Text outline and shadow, like a layer style in Photoshop/Premiere: a stroke (size, outside/centre/inside,
+   colour, opacity) and a drop shadow (colour, opacity, angle, distance, size). No style = the usual soft shadow. */
+const TS_DEF={so:false,sw:3,sp:'out',sc:'#000000',sa:1,sh:true,shc:'#000000',sha:.67,ang:90,dist:2,blur:10};
+const tsOf=ts=>({...TS_DEF,...(ts||{})});
+const tsKey=ts=>ts?JSON.stringify(tsOf(ts)):'';
+function rgba(hex,a){const n=parseInt(String(hex||'#000000').slice(1,7),16)||0;return `rgba(${n>>16&255},${n>>8&255},${n&255},${clamp(num(a,1),0,1)})`}
+function tsShadow(t){const r=num(t.ang,90)*Math.PI/180,d=num(t.dist,0);return [+(Math.cos(r)*d).toFixed(2),+(Math.sin(r)*d).toFixed(2)]}
+// CSS for page text, title cards and cutscene text (HTML text can't stroke only inside, so inside uses a thin centred stroke)
+function tsApply(el,ts,fallbackShadow){
+  if(!ts){el.style.webkitTextStroke='';el.style.paintOrder='';el.style.textShadow=fallbackShadow??'';return}
+  const t=tsOf(ts),w=clamp(num(t.sw,3),0,40);
+  if(t.so&&w>0){el.style.webkitTextStroke=`${t.sp==='out'?w*2:w}px ${rgba(t.sc,t.sa)}`;el.style.paintOrder=t.sp==='out'?'stroke fill':'normal'}else{el.style.webkitTextStroke='';el.style.paintOrder=''}
+  if(t.sh&&num(t.sha,0)>0){const [dx,dy]=tsShadow(t);el.style.textShadow=`${dx}px ${dy}px ${clamp(num(t.blur,0),0,80)}px ${rgba(t.shc,t.sha)}`}else el.style.textShadow='none'}
+function glyph(ch,font,size,color,ts){
+  const dpr=Math.min(2,devicePixelRatio||1),tk=tsKey(ts),key=ch+'|'+font+'|'+color+'|'+dpr+'|'+tk;let g=glyphs.get(key);if(g)return g;
+  const t=tsOf(ts),sw=t.so?clamp(num(t.sw,3),0,40):0,[sx,sy]=tsShadow(t),bl=t.sh?clamp(num(t.blur,0),0,80):0;
+  const pad=Math.ceil(14+sw+(t.sh?Math.max(Math.abs(sx),Math.abs(sy))+Math.max(0,bl-10):0)),c=document.createElement('canvas'),x=c.getContext('2d');x.font=font;const w=Math.max(1,x.measureText(ch).width);
   c.width=Math.ceil((w+pad*2)*dpr);c.height=Math.ceil((size*1.5+pad*2)*dpr);const y=c.getContext('2d');y.scale(dpr,dpr);y.font=font;y.textBaseline='top';
-  y.shadowColor='rgba(0,0,0,.67)';y.shadowBlur=10;y.shadowOffsetY=2;y.fillStyle=color;y.fillText(ch,pad,pad+size*.15);
+  const ty=pad+size*.15;
+  if(!sw){if(t.sh&&num(t.sha,0)>0){y.shadowColor=rgba(t.shc,t.sha);y.shadowBlur=bl;y.shadowOffsetX=sx;y.shadowOffsetY=sy}y.fillStyle=color;y.fillText(ch,pad,ty)}
+  else{// the letter with its stroke is drawn on its own first, then dropped in with the shadow (so the stroke casts a shadow too)
+    const b=document.createElement('canvas');b.width=c.width;b.height=c.height;const z=b.getContext('2d');z.scale(dpr,dpr);z.font=font;z.textBaseline='top';z.lineJoin='round';z.miterLimit=2;
+    const stroke=lw=>{z.globalAlpha=clamp(num(t.sa,1),0,1);z.strokeStyle=t.sc||'#000';z.lineWidth=lw;z.strokeText(ch,pad,ty);z.globalAlpha=1};
+    z.fillStyle=color;
+    if(t.sp==='out'){stroke(sw*2);z.globalCompositeOperation='destination-out';z.fillText(ch,pad,ty);z.globalCompositeOperation='source-over';z.fillText(ch,pad,ty)}
+    else if(t.sp==='in'){z.fillText(ch,pad,ty);z.globalCompositeOperation='source-atop';stroke(sw*2);z.globalCompositeOperation='source-over'}
+    else{z.fillText(ch,pad,ty);stroke(sw)}
+    y.setTransform(1,0,0,1,0,0);if(t.sh&&num(t.sha,0)>0){y.shadowColor=rgba(t.shc,t.sha);y.shadowBlur=bl*dpr;y.shadowOffsetX=sx*dpr;y.shadowOffsetY=sy*dpr}y.drawImage(b,0,0)}
   g={c,pad,w:c.width/dpr,h:c.height/dpr};
   if(glyphs.size>3000)glyphs.clear();
   if(!document.fonts||document.fonts.check(font))glyphs.set(key,g);else c.tmp=true;return g}
@@ -1109,7 +1133,7 @@ function tlItem(cfg,ph,size){
   const font=tlFont(cfg,size);tlMeas=tlMeas||document.createElement('canvas').getContext('2d');tlMeas.font=font;
   const xs=[...ph].map((ch,k,a)=>({ch,x:tlMeas.measureText(a.slice(0,k).join('')).width,ph:Math.random()}));
   const lr=6/clamp(num(cfg.lRate,10),.5,60)*1000;
-  return {font,size,color:cfg.color||'#ffffff',chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6)})),w:tlMeas.measureText(ph).width,h:size*1.3,
+  return {font,size,ts:cfg.ts||null,color:cfg.color||'#ffffff',chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6)})),w:tlMeas.measureText(ph).width,h:size*1.3,
     typed:!!cfg.typed,cps:clamp(num(cfg.typeSpeed,12),1,60),shakeL:cfg.shakeL?clamp(num(cfg.lAmt,1.5),0,20):0,
     shake:cfg.shake?clamp(num(cfg.shakeAmt,3),0,40):0,shPer:6/clamp(num(cfg.shakeRate,8),.5,60)*1000,shPh:Math.random()}}
 // every text/particle layer draws into one of two shared canvases (behind the page, or over it) in one loop,
@@ -1241,7 +1265,7 @@ function tlDraw(S,tg,dpr,W,H){
     for(const T of tg){if(T.m<=0)continue;const x=T.x;
       x.setTransform(dpr,0,0,dpr,0,0);x.globalAlpha=a*T.m;x.translate(px+it.w/2+20,py+it.h/2+20);if(it.rot)x.rotate(it.rot*Math.PI/180);
       if(sh)x.translate(sh[0],sh[1]);
-      for(let k=0;k<it.chars.length&&k<shown;k++){const c=it.chars[k];if(c.ch===' ')continue;const g=glyph(c.ch,it.font,it.size,it.color);
+      for(let k=0;k<it.chars.length&&k<shown;k++){const c=it.chars[k];if(c.ch===' ')continue;const g=glyph(c.ch,it.font,it.size,it.color,it.ts);
         let dx=0,dy=0;if(it.shakeL)[dx,dy]=shakeAt(SHL,it.shakeL,c.per,c.ph,t);
         x.drawImage(g.c,-it.w/2+c.x-g.pad+dx,-it.h/2-g.pad+dy,g.w,g.h)}}
     return true});
@@ -1511,6 +1535,7 @@ function letters(el,text,font){
   el.innerHTML='';const spans=[];
   for(const ch of text){const s=document.createElement('span');s.textContent=ch;el.appendChild(s);spans.push(s)}
   if(font)el.style.fontFamily=fontCss(font,el.classList.contains('boss')?'Oswald,sans-serif':'serif');
+  if(font==='@bold')el.style.fontWeight='700';
   return spans;
 }
 // how long a cutscene takes to fade in: its own fade plus the fade-ins of whatever it shows straight away
@@ -1560,7 +1585,7 @@ function playCut(c){
         if(ok){fxL.push(S);at(t,()=>runLayer(S,cfg,F.kind));if(num(it.d,0)>0)at(t+num(it.d,0),()=>runLayer(S,null,F.kind))}}
       if(it.type==='text'){
         const el=document.createElement('div');el.className='ctx';el.style.left=num(it.x,50)+'%';el.style.top=num(it.y,80)+'%';
-        el.style.fontSize=num(it.size,32)+'px';el.style.color=it.color||'#ffffff';el.style.fontFamily='serif';
+        el.style.fontSize=num(it.size,32)+'px';el.style.color=it.color||'#ffffff';el.style.fontFamily='serif';tsApply(el,it.ts);
         const al=it.align||'center';el.style.textAlign=al;el.style.transform=`translate(${al==='center'?-50:al==='right'?-100:0}%,-50%)`;el.style.maxWidth='90vw';
         const spans=letters(el,String(it.text||''),it.font);tx.appendChild(el);
         const sp=clamp(num(it.speed,30),1,300),tt=typeTimes(String(it.text||''),sp,it.pause===false?0:num(it.pz,1)),dd=num(it.d,0)||tt.end+2;
@@ -1571,7 +1596,7 @@ function playCut(c){
       if(it.type==='boss'){
         const sp=clamp(num(it.speed,18),1,200),st=num(it.stagger,.6),hold=num(it.hold,1),base=num(it.size,64);
         bossLines(it).forEach((line,k)=>{
-          const el=document.createElement('div');el.className='boss';el.style.color=it.color||'#e0262f';
+          const el=document.createElement('div');el.className='boss';el.style.color=it.color||'#e0262f';tsApply(el,it.ts);
           el.style.fontSize=(base*(0.7+Math.random()*0.6))+'px';el.style.transform=`rotate(${(Math.random()*14-7).toFixed(1)}deg)`;
           const spans=letters(el,line,it.font);tx.appendChild(el);
           const w=el.offsetWidth/innerWidth*100,h=el.offsetHeight/innerHeight*100;
@@ -1740,7 +1765,7 @@ function secChap(i){const s=effective(i,'section',hasT),c=effective(i,'chapter',
 let skipCard=null;
 function titleCard(sec,chap,link){return new Promise(res=>{
   const T=$('#tcard');T.innerHTML='';T.style.display='grid';document.body.classList.add('tcardon');tlRun();T.style.background=link?'#060509a8':'';T.getAnimations().forEach(a=>a.cancel());
-  const box=document.createElement('div');T.append(box);
+  const box=document.createElement('div');T.append(box);tsApply(box,meta?.tts);
   const mk=(o,cls)=>{const d=document.createElement('div');d.className=cls;if(o.label){const l=document.createElement('div');l.className='tl1';l.textContent=o.label;d.append(l)}const h=document.createElement('div');h.className='tl2';h.textContent=o.title;d.append(h);box.append(d);return d};
   const parts=[];if(sec)parts.push(mk(sec,'tcs'));if(chap)parts.push(mk(chap,sec?'tcc':'tcs'));
   let done=false,tm;
@@ -2573,13 +2598,32 @@ function partSettingsUI(P,f,setF,K,b,o={}){
   chk('shake','Shaky (each one shakes around)',true);
   if(f.shake)P.append(rng('Shake speed','shakeRate',1,40,1,v=>v+'/s'),rng('Shake strength','shakeAmt',.5,20,.5,v=>v+' px'));
 }
+// "Outline & shadow" settings box, shared by every kind of text. onSave gets the new style (null = back to the usual look)
+function textStyleUI(ts,onSave,title='Outline & shadow'){
+  const d=document.createElement('details');d.className='psec sub';const sm=document.createElement('summary');sm.textContent=title+(ts?' · custom':'');const P=document.createElement('div');P.className='psb';d.append(sm,P);
+  const t=tsOf(ts),save=(patch,re)=>{Object.assign(t,patch);onSave({...t});if(re){const n=textStyleUI(t,onSave,title);n.open=true;d.replaceWith(n)}};
+  const sl=(label,k,min,max,step,unit,M=1)=>{const l=document.createElement('label');l.className='vol vnum';const v=+(num(t[k],0)*M).toFixed(3);
+    l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><span class="nb"><input class="inp" type="number" min="${min}" max="${max}" step="${step}" value="${v}"><i>${esc(unit)}</i></span>`;
+    const r=l.querySelector('input[type=range]'),n=l.querySelector('input[type=number]');r.oninput=()=>{n.value=r.value};r.onchange=()=>save({[k]:+r.value/M});n.onchange=()=>{const x=clamp(+n.value||0,min,max);n.value=x;r.value=x;save({[k]:x/M})};return l};
+  const ck=(label,k)=>{const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox"${t[k]?' checked':''}> ${esc(label)}`;l.querySelector('input').onchange=e=>save({[k]:e.target.checked},true);return l};
+  const col=(label,k)=>{const l=field(label,`<input class="inp" type="color" value="${esc(t[k]||'#000000')}" style="height:32px;padding:2px;width:100%">`);l.querySelector('input').onchange=e=>save({[k]:e.target.value});return l};
+  P.append(ck('Stroke (outline)','so'));
+  if(t.so){const g=document.createElement('div');g.className='grid2';const pos=field('Position',`<select style="width:100%">${[['out','Outside'],['mid','Centre'],['in','Inside']].map(([v,l])=>`<option value="${v}"${t.sp===v?' selected':''}>${l}</option>`).join('')}</select>`);
+    pos.querySelector('select').onchange=e=>save({sp:e.target.value});g.append(pos,col('Stroke colour','sc'));P.append(sl('Size','sw',0,20,.5,'px'),g,sl('Opacity','sa',0,100,1,'%',100))}
+  P.append(ck('Drop shadow','sh'));
+  if(t.sh)P.append(col('Shadow colour','shc'),sl('Opacity','sha',0,100,1,'%',100),sl('Angle','ang',0,360,1,'°'),sl('Distance','dist',0,40,.5,'px'),sl('Size (softness)','blur',0,60,.5,'px'));
+  if(ts){const b=document.createElement('button');b.className='ghost';b.textContent='Back to the usual look';b.onclick=()=>{onSave(null);const n=textStyleUI(null,onSave,title);n.open=true;d.replaceWith(n)};P.append(b)}
+  return d}
 // all the floating/still text settings; used by the page panel and by cutscene items (o.cut: no page-only options)
 function textSettingsUI(P,f,setF,K,rr,o={}){
       const ta=field('Words / phrases, one per line',`<textarea class="inp">${esc((f.phrases||[]).join('\n'))}</textarea>`);
       ta.querySelector('textarea').onchange=e=>setF({phrases:e.target.value.split('\n').map(s=>s.trim()).filter(Boolean)});P.append(ta);
       const g=document.createElement('div');g.className='grid2';
       const c=field('Colour',`<input class="inp" type="color" value="${esc(f.color||'#ffffff')}" style="height:36px;padding:2px">`);c.querySelector('input').onchange=e=>setF({color:e.target.value});g.append(c);
-      P.append(g);
+      const fo=field('Font',`<select style="width:100%">${fontOpts(f.font)}</select>`);fo.querySelector('select').onchange=e=>setF({font:e.target.value});g.append(fo);
+      P.append(g,textStyleUI(f.ts,v=>setF({ts:v})));
+      {const dr=document.createElement('button');dr.className='ghost';dr.textContent='⚡ Dramatic text look';dr.title='Big bold red words, tilted, typed letter by letter with a heavy outline (the cutscene Dramatic text look)';
+       dr.onclick=()=>{setF({font:'@bold',color:'#e0262f',size:Math.max(48,num(f.size,24)),angled:true,typed:true,typeSpeed:18,opacity:1,ts:{...TS_DEF,so:true,sw:3,sp:'out',sc:'#000000',sa:1,sh:true,sha:.9,dist:3,blur:14}});rr()};P.append(dr)}
       const rng=(label,k,d,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=num(f[k],d);
         l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
         const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
@@ -2876,6 +2920,7 @@ function renderPanel(){
   const fd=document.createElement('label');fd.innerHTML='<div class="note">Default text font</div>';
   const fsel=document.createElement('select');fsel.innerHTML=fontOpts(meta.font,'Serif');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
+  P.append(textStyleUI(meta.pts,v=>{meta.pts=v;saveMeta();loadFonts()},'Page text: outline & shadow'),textStyleUI(meta.tts,v=>{meta.tts=v;saveMeta()},'Title cards: outline & shadow'));
   const g=document.createElement('div');g.className='grid2';
   for(const [k,l,d,st] of [['textSize','Text size (px)',19,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1],['bgHold','New image: pause before page (s)',0.4,0.1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts();if(k==='textSize')reflowAll(true)};g.append(x)}
   P.append(g);
@@ -2938,9 +2983,9 @@ const FIELDS={
   video:[['asset','video','Video'],['t','n','Start (s)'],['d','n','Duration (0 = full)',it=>!it.inf],['inf','chk0','Never ends (loops until the cutscene ends)'],['fit','sel:cover,contain','Fit'],['vol','vol1','Volume'],['fi','n','Fade in (s)'],['fo','n','Fade out (s)',it=>!it.inf]],
   camera:CAM_FIELDS(),
   text:[['text','area','Text'],['t','n','Start (s)'],['d','n','On screen (0 = auto)',it=>!it.inf],['inf','chk0','Never ends (stays until the cutscene ends)'],['x','n','X %'],['y','n','Y %'],['size','n','Size (px)'],['speed','n','Letters / sec'],['color','color','Colour'],['font','font','Font'],['align','sel:center,left,right','Align'],['fo','n','Fade out (s)',it=>!it.inf],
-    ['pause','chk','Pause at punctuation'],['pz','n','Pause length (1 = normal)',it=>it.pause!==false],...BLIP_FIELDS(it=>it.blip!==false)],
+    ['pause','chk','Pause at punctuation'],['pz','n','Pause length (1 = normal)',it=>it.pause!==false],...BLIP_FIELDS(it=>it.blip!==false),['ts','ts','Outline & shadow']],
   boss:[['text','area','Lines (one per line)'],['t','n','Start (s)'],['size','n','Size (px)'],['typed','chk','Letter by letter'],['speed','n','Letters / sec',it=>it.typed!==false],['hold','n','Hold before fading (s)',it=>!it.inf],['inf','chk0','Never fades (stays until the cutscene ends)'],['stagger','n','Gap between lines (s)'],['color','color','Colour'],['font','font','Font'],
-    ...BLIP_FIELDS(it=>!!it.blip,true)],
+    ...BLIP_FIELDS(it=>!!it.blip,true),['ts','ts','Outline & shadow']],
 };
 // typing sound: built-in beep or your own sound file (played with a slight pitch variation each time)
 function BLIP_FIELDS(show,off){return [['blip',off?'chk0':'chk','Typing sound'],['bsnd','audio','Typing sound file (empty = built-in beep)',show],['bvol','vol','Typing sound volume',it=>show(it)&&!!it.bsnd],['bevery','n','Sound every … letters',show,()=>2]]}
@@ -3030,6 +3075,7 @@ function cseFields(it,list,save,rr){
       if(show&&!show(it))continue;
       const set=v=>{it[key]=v;save()};
       if(['audio','image','video'].includes(kind)){const l=document.createElement('div');l.className='full';l.innerHTML=`<div class="note" style="margin:0">${esc(label)}</div>`;l.append(assetPicker(kind,it[key]||'',[['','Choose…']],v=>{set(v);if(kind==='video'&&v){const vv=document.createElement('video');vv.preload='metadata';vv.src=url(v);vv.onloadedmetadata=()=>{it._len=vv.duration;drawTimeline()}}rr()}));g.append(l);continue}
+      if(kind==='ts'){const d=textStyleUI(it[key],v=>{it[key]=v;save()},label);d.classList.add('full');g.append(d);continue}
       if(kind==='vol'||kind==='vol1'){const sl=volSlider(label,it[key],kind==='vol'?1.5:1,v=>set(v));sl.classList.add('full');g.append(sl);continue}
       let html;
       if(kind==='n'){   // slider + exact number box (the box can go past the slider's range)
