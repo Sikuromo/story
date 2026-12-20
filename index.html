@@ -1501,6 +1501,8 @@ function letters(el,text,font){
   if(font)el.style.fontFamily=`'${safeName(font)}',${el.classList.contains('boss')?'Oswald,sans-serif':'serif'}`;
   return spans;
 }
+// how long a cutscene takes to fade in: its own fade plus the fade-ins of whatever it shows straight away
+function cutIntro(c){let m=650;for(const it of c?.items||[]){const t=num(it.t,0);if(t<.35&&['image','video','text','boss'].includes(it.type))m=Math.max(m,(t+Math.max(0,num(it.fi,.5)))*1000+80)}return Math.min(m,4000)}
 function playCut(c){
   return new Promise(resolve=>{
     const cut=$('#cut'),stage=$('#cstage'),tx=$('#ctext'),cam=$('#cam');
@@ -1508,7 +1510,8 @@ function playCut(c){
     stage.innerHTML='';tx.innerHTML='';for(const id of ['cam','camT','camS','camW','camF','cfl']){const el=$('#'+id);el.getAnimations().forEach(a=>a.cancel());el.style.transform='';el.style.filter='';el.style.opacity=''}
     cut.className='on '+(c.backdrop||'black');document.body.classList.add('cutting');
     $('#skip').style.display=c.skip===false?'none':'';
-    cut.animate([{opacity:0},{opacity:1}],{duration:600,easing:'ease-out'});   // eases in (e.g. after a title card) instead of popping up$('#cclick').classList.remove('on');
+    cut.animate([{opacity:0},{opacity:1}],{duration:600,easing:'ease-out'});   // eases in (e.g. after a title card) instead of popping up
+    $('#cclick').classList.remove('on');
     const timers=[],media=[],fxL=[];let done=false;let waitVideos=[];
     const at=(s,f)=>timers.push(setTimeout(f,s*1000));
     let offClick=null;
@@ -1779,7 +1782,9 @@ async function turn(i,dir){
         st.style.transition='opacity .5s';st.style.opacity='0';const cp=playCut(p.cut);
         await sleep(650);if(link||bg!==prevBg)await bgReveal(bg,true,link);st.style.opacity='0';$('#box').scrollTop=0;showText();
         await cp;markSeen(p.id);st.style.transition='';st.style.opacity='1'}
-      else{if(link||bg!==prevBg)await bgReveal(bg,true,link);$('#box').scrollTop=0;showText();await playCut(p.cut);markSeen(p.id)}}
+      else{   // see-through cutscene: it fades in over the OLD page first; the page turns underneath once its fades are done
+        const cp=playCut(p.cut);await sleep(cutIntro(p.cut));
+        if(link||bg!==prevBg)await bgReveal(bg,true,link);$('#box').scrollTop=0;showText();await cp;markSeen(p.id)}}
     else{if(link||bg!==prevBg)await bgReveal(bg,quickBg,link);$('#box').scrollTop=0;showText()}
     soundsGo(i);navLockStart(i,dir);
   }finally{busy=false}
@@ -1882,8 +1887,9 @@ async function begin(i){
     const link=bg&&card?bgPrep(bg):null;   // the title card always shows the page's background behind it
     if(card){await titleCard(sc,cc,link);if(hasT(p.section)||hasT(p.chapter))markSeen('tc-'+p.id)}
     if(play){const hide=(p.cut.backdrop||'black')==='black';if(bg)await bgReveal(bg,true,link);else setPageColors(null);showText();
-      if(hide){s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition=''}else s.style.opacity='1';
-      await playCut(p.cut);markSeen(p.id);s.style.opacity='1'}   // the page fades in only once the cutscene is over
+      if(hide){s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition='';await playCut(p.cut)}
+      else{const cp=playCut(p.cut);await sleep(cutIntro(p.cut));s.style.opacity='1';await cp}
+      markSeen(p.id);s.style.opacity='1'}   // the page fades in only once the cutscene is over
     else{if(bg){await bgReveal(bg,effBright(i)<=.02,link)}else setPageColors(null);showText();s.style.opacity='1'}
     soundsGo(i);navLockStart(i,1);
   }finally{busy=false}
