@@ -341,7 +341,13 @@ let rVol=(()=>{try{const v=parseFloat(localStorage.getItem('story-vol'));return 
 function audioInit(){
   if(AC){AC.resume();return}
   try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=rVol;master.connect(AC.destination);
-  musicBus=AC.createGain();musicBus.connect(master);sfxBus=AC.createGain();sfxBus.connect(master);AC.resume()}catch(e){AC=null}
+  musicBus=AC.createGain();musicBus.connect(master);sfxBus=AC.createGain();sfxBus.connect(master);AC.resume();
+  /* keep the sound output awake: with no music playing (a quiet chapter), the browser/Windows put the audio device
+     to sleep after a few seconds of silence, and waking it delayed the next page-turn sound. A constant signal far
+     below hearing (1/100000 of full scale) keeps it open, so short sounds start the instant they're played. */
+  try{const k=AC.createConstantSource?AC.createConstantSource():null;if(k){k.offset.value=1e-5;k.connect(AC.destination);k.start()}else{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=40;g.gain.value=1e-5;o.connect(g).connect(AC.destination);o.start()}}catch(e){}
+  const wake=()=>{if(AC&&AC.state!=='running'&&AC.state!=='closed')AC.resume()};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)}catch(e){AC=null}
 }
 function ramp(g,v,s){if(!AC)return;const t=AC.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);if(s>0)g.gain.linearRampToValueAtTime(v,t+s);else g.gain.setValueAtTime(v,t)}
 function elTrack(id,bus,loop){
