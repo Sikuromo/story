@@ -439,7 +439,10 @@ function stopTrack(tr,fade){
   setTimeout(()=>{tr.el.pause();tr.el.removeAttribute('src');try{tr.g.disconnect()}catch(e){}},fade*1000+80);
 }
 const vol1=c=>clamp(num(c?.vol,1),0,1.5),vol2=c=>clamp(num(c?.second?.vol,1),0,1.5);
-const SONG_FADE=2;   // seconds for fade in / fade out / loop fades
+const SONG_FADE=2;   // default seconds for fade in / fade out / loop fades
+// per song: fadeInS = how long the fade in takes (also the fade back up after a loop), fadeOutS = how long the fade out takes
+// (end of the song, before a loop, and when the music stops or changes without a crossfade)
+const fdIn=c=>clamp(num(c?.fadeInS,SONG_FADE),0,30),fdOut=c=>clamp(num(c?.fadeOutS,SONG_FADE),0,30);
 // fades a looping song down just before it loops and back up after, and fades a non-looping song out before it ends
 // max: how many times it plays in total (0 = forever); on its last play the loop is switched off so it ends normally
 function songFades(tr,st,vol,loops,cfg,max=0){
@@ -447,11 +450,12 @@ function songFades(tr,st,vol,loops,cfg,max=0){
   tr.el.addEventListener('timeupdate',()=>{
     if(M.cur!==st||st.stopping)return;
     const d=tr.el.duration,t=tr.el.currentTime;
-    if(loops&&t<last-1){tr.n++;if(max&&tr.n>=max){tr.el.loop=false;loops=false;ramp(tr.g,vol(),cfg.fadeLoop!==false?SONG_FADE:0);down=false;last=t;return}}
-    if(isFinite(d)&&d>SONG_FADE*2.5){
+    if(loops&&t<last-1){tr.n++;if(max&&tr.n>=max){tr.el.loop=false;loops=false;ramp(tr.g,vol(),cfg.fadeLoop!==false?fdIn(cfg):0);down=false;last=t;return}}
+    const fo=fdOut(cfg);
+    if(isFinite(d)&&d>Math.max(1,fo)*1.5){
       const on=loops?cfg.fadeLoop!==false:cfg.fadeOut!==false;
-      if(on&&!down&&d-t<=SONG_FADE){down=true;ramp(tr.g,0,Math.max(.1,d-t))}
-      if(loops&&t<last-1){down=false;ramp(tr.g,vol(),cfg.fadeLoop!==false?SONG_FADE:0)}
+      if(on&&!down&&fo>0&&d-t<=fo){down=true;ramp(tr.g,0,Math.max(.1,d-t))}
+      if(loops&&t<last-1){down=false;ramp(tr.g,vol(),cfg.fadeLoop!==false?fdIn(cfg):0)}
     }
     last=t;
   });
@@ -466,7 +470,8 @@ function applyMusic(i,turned){
   const useX=cfg?cfg.xfade!==false:true;
   const delay=cfg&&turned&&e.j===i?num(cfg.delay,0):0;
   // the old song fades out (crossfade length if crossfading, else the song fade) unless its 'fade out' is off
-  const outT=old?.cfg?.fadeOut===false?(cfg&&useX?xf:0):(useX?xf:SONG_FADE);
+  const stopS=!cfg&&e?.v?.mode==='stop'&&e.v.stopS!=null?clamp(num(e.v.stopS,SONG_FADE),0,30):null;   // a 'stop the music' page can set its own fade
+  const outT=stopS!=null?stopS:old?.cfg?.fadeOut===false?(cfg&&useX?xf:0):(useX?xf:fdOut(old?.cfg));
   if(old){old.stopping=true;stopTrack(old.tr,outT);stopTrack(old.sec,outT)}
   M.cur=cfg?{key,cfg,tr:null,sec:null,pending:true}:null;
   if(!cfg)return;
@@ -479,7 +484,7 @@ function applyMusic(i,turned){
     const p=cfg.resume!==false?M.pos[cfg.song]:0;
     if(p>0)tr.el.addEventListener('loadedmetadata',()=>{if(!isFinite(tr.el.duration)||p<tr.el.duration-1)tr.el.currentTime=p},{once:true});
     tr.el.play().catch(()=>{});
-    ramp(tr.g,vol1(cfg),useX&&!delay&&old?xf:(cfg.fadeIn!==false?SONG_FADE:0));
+    ramp(tr.g,vol1(cfg),useX&&!delay&&old?xf:(cfg.fadeIn!==false?fdIn(cfg):0));
     if(!hasSec)songFades(tr,st,()=>vol1(cfg),cfg.loop!==false,cfg,pm);
     else if(pm>1){tr.n=1;let lt=0;tr.el.addEventListener('timeupdate',()=>{const t=tr.el.currentTime;if(t<lt-1){tr.n++;if(tr.n>=pm)tr.el.loop=false}lt=t})}
     if(hasSec){
@@ -2661,6 +2666,11 @@ function maxLoopsUI(box,plays,onSave){
   c.innerHTML=`<input type="checkbox"${n?' checked':''}> Max loops`;c.querySelector('input').onchange=e=>onSave(e.target.checked?3:0,true);box.append(c);
   if(n){const f=field('Times it plays in total',`<input class="inp" type="number" min="1" step="1" value="${n}">`);
     f.querySelector('input').onchange=e=>{const v=Math.max(1,Math.round(+e.target.value||1));e.target.value=v;onSave(v,false)};box.append(f)}}
+// a seconds slider (0-30) with a box for the exact number
+function secSlider(label,v,onSet){const l=document.createElement('label');l.className='vol vnum';v=+num(v,0).toFixed(2);
+  l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="0" max="30" step="0.1" value="${v}"><span class="nb"><input class="inp" type="number" min="0" max="30" step="0.1" value="${v}"><i>s</i></span>`;
+  const r=l.querySelector('input[type=range]'),n=l.querySelector('input[type=number]');
+  r.oninput=()=>n.value=r.value;r.onchange=()=>onSet(+r.value);n.onchange=()=>{const x=clamp(+n.value||0,0,30);n.value=x;r.value=x;onSet(x)};return l}
 // "wait before starting" toggle, with a slider and a box to type the exact number of seconds
 function delayUI(P,f,setF){
   const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${f.delayOn?' checked':''}> Delay before it starts`;
@@ -2922,8 +2932,9 @@ function renderPanel(){
     const ms=document.createElement('select');ms.innerHTML=[['keep','Keep whatever is playing'],['play','Play a song'],['stop','Stop the music']].map(([v,l])=>`<option value="${v}"${m.mode===v?' selected':''}>${l}</option>`).join('');
     const setM=patch=>{savePage(p.id,{music:{...m,...patch}});applyMusic(cur,false);renderPanel()};
     ms.onchange=()=>setM({mode:ms.value});P.append(ms);
+    if(m.mode==='stop')P.append(secSlider('Fade out takes',m.stopS!=null?clamp(num(m.stopS,2),0,30):fdOut(effective(Math.max(0,cur-1),'music',x=>x&&x.mode==='play')?.v),v=>setM({stopS:v})));
     if(m.mode==='play'){
-      P.append(assetPicker('audio',m.song||'',[['','Choose a song…']],v=>{const pv=cur>0&&effective(cur-1,'music',x=>x&&(x.mode==='play'||x.mode==='stop'));const same=pv&&pv.v.mode==='play'&&pv.v.song===v;setM(same?{song:v,fadeIn:pv.v.fadeIn,fadeOut:pv.v.fadeOut,fadeLoop:pv.v.fadeLoop}:{song:v})}));
+      P.append(assetPicker('audio',m.song||'',[['','Choose a song…']],v=>{const pv=cur>0&&effective(cur-1,'music',x=>x&&(x.mode==='play'||x.mode==='stop'));const same=pv&&pv.v.mode==='play'&&pv.v.song===v;setM(same?{song:v,fadeIn:pv.v.fadeIn,fadeOut:pv.v.fadeOut,fadeLoop:pv.v.fadeLoop,fadeInS:pv.v.fadeInS,fadeOutS:pv.v.fadeOutS}:{song:v})}));
       const g=document.createElement('div');g.className='row';
       const dl=field('Start delay (seconds)',`<input class="inp" type="number" min="0" step="0.1" value="${num(m.delay,0)}">`);
       dl.querySelector('input').onchange=e=>setM({delay:Math.max(0,num(e.target.value,0))});g.append(dl);P.append(g);
@@ -2933,6 +2944,9 @@ function renderPanel(){
       const g2=document.createElement('div');g2.className='row';g2.append(ck('loop','Loop',!!m.second),ck('resume','Resume where it left off'),ck('xfade','Crossfade'));P.append(g2);
       if(m.loop!==false||m.second){maxLoopsUI(P,m.plays,v=>setM({plays:v||null}));if(m.second&&num(m.plays,0)>0)P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'With a secondary song: the first song plays this many times, then the secondary starts.'}))}
       const g4=document.createElement('div');g4.className='row';g4.append(ck('fadeIn','Fade in at start'),ck('fadeOut','Fade out at end'),ck('fadeLoop','Fade between loops'));P.append(g4);
+      if(m.fadeIn!==false||m.fadeLoop!==false)P.append(secSlider('Fade in takes',fdIn(m),v=>setM({fadeInS:v})));
+      if(m.fadeOut!==false||m.fadeLoop!==false)P.append(secSlider('Fade out takes',fdOut(m),v=>setM({fadeOutS:v})));
+      P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Fade out is also used when a later page stops the music or switches song without a crossfade. With Crossfade on, switching songs uses the story\'s crossfade length instead.'}));
       if(m.second){
         P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Secondary song: plays after the first one finishes once.'}));
         P.append(assetPicker('audio',m.second.song||'',[['','Choose secondary song…']],v=>setM({second:{...m.second,song:v}})));
