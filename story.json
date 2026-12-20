@@ -759,7 +759,7 @@
       "mw": 61
      }
     ],
-    "backdrop": "dim",
+    "backdrop": "none",
     "clickEnd": true,
     "clickAfter": 9
    },
