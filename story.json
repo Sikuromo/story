@@ -755,7 +755,8 @@
       "align": "center",
       "blip": true,
       "fo": 0.5,
-      "inf": true
+      "inf": true,
+      "mw": 29
      }
     ],
     "backdrop": "none",
