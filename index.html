@@ -34,6 +34,7 @@ button{cursor:pointer}
 #bgvig{background:radial-gradient(ellipse at center,transparent var(--vigs,45%),#000 100%)}
 #bggrain{inset:-50%;background-size:180px 180px;mix-blend-mode:overlay}
 #bgfog{inset:-600px 0 0 -900px;background-size:900px 600px;mix-blend-mode:screen;will-change:transform}
+.bgl.notr{transition:none!important}
 #bgdim{position:absolute;inset:0;background:#000;opacity:var(--bgdim,0);will-change:opacity;pointer-events:none}
 .bgl.on{opacity:1}
 .flay{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
@@ -1046,13 +1047,16 @@ function loBlur(el,id){
     const iw=src.videoWidth||src.naturalWidth,ih=src.videoHeight||src.naturalHeight;if(!iw||!ih)return;
     const sc=Math.max(w/iw,h/ih),dw=iw*sc,dh=ih*sc;x.filter=`blur(${(bl/4).toFixed(2)}px)`;x.drawImage(src,(w-dw)/2,(h-dh)/2,dw,dh)};
   requestAnimationFrame(tick)}
-function setBgLayer(id){
+// instant: the swap happens hidden under the full-screen reveal copy, so skip the 1.2s crossfade; otherwise the old
+// background is still half visible when the reveal copy fades away (a brief flicker of the previous page's lighting)
+function setBgLayer(id,instant){
   const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
   // looping videos play in the layer itself (muted); GIFs animate as images
   const lo=!!id&&(isVid(id)||/\.gif$/i.test(id))&&num(meta?.blur,6)>0;
   on.querySelectorAll('.bglc,.bgsrc').forEach(e=>e.remove());on.classList.toggle('lo',lo);
   bglSet(on,id&&!isVid(id)&&!lo?`url("${url(id)}")`:'none',false);on.dataset.bid=id||'';
-  preBlur(id).then(u=>{if(u&&on.dataset.bid===id)bglSet(on,`url("${u}")`,true)});bgVideo(on,id,()=>Math.max(0,Math.round(num(effective(cur,'bgfx',x=>!!x)?.v?.vidLoops,0))));on.classList.add('on');off.classList.remove('on');curBg=id;
+  preBlur(id).then(u=>{if(u&&on.dataset.bid===id)bglSet(on,`url("${u}")`,true)});bgVideo(on,id,()=>Math.max(0,Math.round(num(effective(cur,'bgfx',x=>!!x)?.v?.vidLoops,0))));if(instant){for(const e of [on,off])e.classList.add('notr');requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const e of [on,off])e.classList.remove('notr')}))}
+  on.classList.add('on');off.classList.remove('on');curBg=id;
   if(lo)loBlur(on,id);
   setTimeout(()=>{if(!off.classList.contains('on')){off.querySelector('video')?.remove();off.querySelectorAll('.bglc,.bgsrc').forEach(e=>e.remove())}},1400);
 }
@@ -1078,7 +1082,7 @@ async function bgReveal(id,quick,link){
   const F=$('#flash'),B=$('#flashB'),st=$('#stage'),pg=$('#page');
   if(quick||!id){
     if(link&&id){   // coming out of a title card: let its sharp image finish, then dissolve it away (into the page or a cutscene)
-      if(link.sharp)await link.sharp;setBgLayer(id);document.body.classList.remove('undercard');st.style.opacity='1';
+      if(link.sharp)await link.sharp;setBgLayer(id,true);document.body.classList.remove('undercard');st.style.opacity='1';
       for(const el of [F,B]){const o=getComputedStyle(el).opacity;el.getAnimations().forEach(a=>a.cancel());el.style.opacity=o;fadeEl(el,+o,0,600,'ease-in-out').then(()=>{el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0'})}
       return}
     if(link){flashSet(id);document.body.classList.remove('undercard');st.style.opacity='1'}setBgLayer(id);return}
@@ -1086,7 +1090,7 @@ async function bgReveal(id,quick,link){
   if(link&&link.sharp){await link.sharp}
   else{await bgLoad(id);document.body.classList.remove('undercard');flashSet(id);st.style.opacity='0';await fadeEl(B,0,1,650);await fadeEl(F,0,1,900,'ease-in-out')}
   B.getAnimations().forEach(a=>a.cancel());B.style.opacity='0';
-  setBgLayer(id);
+  setBgLayer(id,true);
   await sleep(clamp(num(meta?.bgHold,0.4),0,10)*1000);
   $('#box').scrollTop=0;showText();
   st.style.transition='opacity .7s ease';st.style.opacity='1';
