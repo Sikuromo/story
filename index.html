@@ -143,6 +143,19 @@ body.writing #text{display:none}
 #hud{position:fixed;left:12px;bottom:12px;z-index:30;display:flex;gap:8px}
 #hud #fxb.off{opacity:.55}
 #volw{position:relative}#volpop{position:absolute;left:0;bottom:50px;background:#000d;border:1px solid #fff3;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:10px;width:240px;color:#fff}
+#setw{position:relative}.xbadge{font:700 9.5px/1 Inter,sans-serif;letter-spacing:.08em;padding:3px 6px;border-radius:999px;background:#ffb45433;color:#ffcf8a;border:1px solid #ffb45466;vertical-align:1px;white-space:nowrap}#setpop{position:absolute;left:0;bottom:50px;background:#000e;border:1px solid #fff3;border-radius:12px;padding:12px 14px;display:none;flex-direction:column;gap:10px;width:290px;color:#fff;font:14px/1.4 Inter,sans-serif}
+#setpop.on{display:flex}#setpop h4{margin:0;font-size:12px;letter-spacing:.1em;opacity:.7;font-weight:600}#setpop label{display:flex;gap:8px;align-items:center;cursor:pointer}#setpop select{width:100%}#setpop .note{margin:0;font-size:12px;opacity:.7}
+/* Bionic Reading: the start of each word is emboldened. Drawn as a thin outline of the letters' own colour, so the
+   words keep their exact width and pages never re-flow or shrink; a page outline style falls back to real bold */
+#text.bionic .bio{-webkit-text-stroke:.055em currentColor;paint-order:stroke fill}#text.bionic.biow .bio{-webkit-text-stroke:inherit;font-weight:700}
+#notes{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:#0009}#notes.on{display:grid}
+#notes .nw{width:min(900px,94vw);height:min(640px,88vh);background:#15131a;border:1px solid #fff3;border-radius:14px;display:grid;grid-template-columns:200px 1fr;grid-template-rows:auto 1fr;overflow:hidden;color:#fff;font:14px/1.45 Inter,sans-serif;box-shadow:0 24px 80px #000c}
+#notes header{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid #fff2}#notes header h3{margin:0;flex:1;font-size:16px}
+#notes .tabs{overflow:auto;border-right:1px solid #fff2;padding:8px;display:flex;flex-direction:column;gap:4px}
+#notes .tabs button{text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:8px 10px;color:#fff;cursor:pointer}#notes .tabs button:hover{background:#ffffff10}#notes .tabs button.on{background:#ffffff1c;border-color:#fff3}
+#notes .tabs i{display:block;font-style:normal;font-size:11.5px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#notes .tabs .h{font-size:11px;letter-spacing:.1em;opacity:.55;margin:10px 4px 2px}
+#notes .body{display:flex;flex-direction:column;padding:12px;gap:8px;min-height:0}#notes textarea{flex:1;resize:none;background:#0006;color:#fff;border:1px solid #fff2;border-radius:10px;padding:12px;font:15px/1.55 Inter,sans-serif}
+#notes .seg{display:flex;gap:4px;background:#0006;border-radius:999px;padding:3px}#notes .seg button{border:0;border-radius:999px;padding:6px 12px;background:none;color:#fff;cursor:pointer}#notes .seg button.on{background:var(--acc)}
 #volpop.on{display:flex}#volpop input{flex:1;accent-color:#fff}#volpop b{font:600 12.5px Inter,sans-serif;min-width:38px;text-align:right}
 #volwarn{position:fixed;inset:0;z-index:95;display:none;place-items:center;background:#0008}#volwarn.on{display:grid}
 #volwarn>div{max-width:380px;margin:20px;background:#15131a;border:1px solid #fff3;border-radius:14px;padding:22px 24px;text-align:center;color:#fff;font:15px/1.5 Inter,sans-serif;box-shadow:0 20px 60px #000c}
@@ -254,13 +267,14 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 </main>
 <div id="flashB"></div><div id="flash"></div>
 <div id="cut"><div id="cam"><div id="camT"><div id="camS"><div id="camW"><div id="camWF"><div id="camF"><div id="cstage"></div></div></div></div></div></div></div><div id="cfl"></div><div id="cvig"></div><div id="ctext"></div><button id="skip">Skip ›</button><div id="cclick">Click to continue ▸</div></div>
-<div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="fsb" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24"><path id="fsp" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fxb" aria-label="Effects over the page" title="Effects over the page"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#fff"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="#fff"/><path id="fxx" d="M4 20L20 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><span id="volw"><button id="volb" aria-label="Volume" title="Volume"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path id="volw1" d="M16 9a4 4 0 010 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path id="volw2" d="M18.5 6.5a7.5 7.5 0 010 11" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><span id="volpop"><input type="range" min="0" max="100" step="1" aria-label="Volume"><b></b></span></span></div>
+<div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="fsb" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24"><path id="fsp" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fxb" aria-label="Effects over the page" title="Effects over the page"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#fff"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="#fff"/><path id="fxx" d="M4 20L20 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><span id="setw"><button id="setb" aria-label="Reading settings" title="Reading settings"><svg width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></g></svg></button><span id="setpop"></span></span><span id="volw"><button id="volb" aria-label="Volume" title="Volume"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path id="volw1" d="M16 9a4 4 0 010 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path id="volw2" d="M18.5 6.5a7.5 7.5 0 010 11" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><span id="volpop"><input type="range" min="0" max="100" step="1" aria-label="Volume"><b></b></span></span></div>
 <div id="volwarn" role="dialog"><div>🔊 Sound is really important in this story, so please make sure it's audible.<br><button class="big">OK</button></div></div>
-<div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button></div>
+<div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button><button id="nbtn" title="Your notes (general and per page)">🗒 Notes</button></div>
+<div id="notes" role="dialog" aria-label="Notes"></div>
 <aside id="panel"></aside>
 <div id="menu"></div>
 <div id="cse"></div><div id="flib"></div><div id="crop"></div>
-<div id="start"><div class="mwrap"><h1 id="stitle">Loading…</h1><p id="smsg">Opening the story</p><div id="sbtns"></div><p id="shint" hidden></p><details id="rset"><summary>Settings ▾</summary><div class="rsrow"><span>Effects drawn by</span><select id="gpusel"><option value="">Auto</option><option value="1">Graphics card</option><option value="0">Processor</option></select></div><p class="note" id="gpunote"></p></details><details id="toc" hidden><summary>Chapters ▾</summary><div id="tocl"></div></details></div></div>
+<div id="start"><div class="mwrap"><h1 id="stitle">Loading…</h1><p id="smsg">Opening the story</p><div id="sbtns"></div><p id="shint" hidden></p><details id="rset"><summary>Settings ▾</summary><div class="rsrow"><span>Effects drawn by</span><select id="gpusel"><option value="">Auto</option><option value="1">Graphics card</option><option value="0">Processor</option></select></div><p class="note" id="gpunote"></p><div class="rsrow" id="biorow"><label class="chk" style="margin:0"><input type="checkbox" id="biochk"> Bionic Reading (ADHD text) <span class="xbadge">EXPERIMENTAL</span></label></div></details><details id="toc" hidden><summary>Chapters ▾</summary><div id="tocl"></div></details></div></div>
 <div id="tcard"></div>
 <div id="login"><form><h2>Writer sign-in</h2>
 <p class="note">Paste a GitHub token that can write to this story's repository. It stays in this browser only.</p>
@@ -1229,7 +1243,23 @@ function volSync(){const p=$('#volpop'),r=p.querySelector('input');r.value=Math.
 let volWarned=false;
 function volWarn(){if(rVol>.2){volWarned=false;return}if(volWarned)return;volWarned=true;$('#volwarn').classList.add('on');$('#volwarn button').focus()}
 $('#volwarn button').onclick=()=>$('#volwarn').classList.remove('on');
-$('#volb').onclick=e=>{e.stopPropagation();$('#volpop').classList.toggle('on')};
+$('#volb').onclick=e=>{e.stopPropagation();$('#setpop').classList.remove('on');$('#volpop').classList.toggle('on')};
+// reading settings (gear): the same choices as the main menu's Settings, available while reading
+function setBio(v){bioOn=!!v;try{localStorage.setItem('story-bionic',bioOn?'1':'0')}catch(e){}const t=$('#text');t.innerHTML=render(pageAt(cur)?.text||'');bioApply();setUI();if(typeof fitPage==='function')fitPage()}
+function setUI(){const ok=bioAllowed(),c=$('#biochk');if(c){c.checked=bioOn&&ok;c.disabled=!ok;$('#biorow').title=ok?'':'The writer has turned this off for this story'}
+  const P=$('#setpop');if(!P.classList.contains('on'))return;
+  P.innerHTML=`<h4>READING SETTINGS</h4><label><input type="checkbox" id="sp_bio"${bioOn&&ok?' checked':''}${ok?'':' disabled'}> Bionic Reading (ADHD text) <span class="xbadge">EXPERIMENTAL</span></label>
+   <p class="note">${ok?'Bolds the start of each word in the page text to guide your eyes. Doesn\'t change the story\'s own bold text. Experimental: it may help some people read faster, but the research on it is mixed, so see if it works for you.':'The writer has turned Bionic Reading off for this story.'}</p>
+   <label><input type="checkbox" id="sp_over"${readerNoOver?'':' checked'}> Effects can show over the page</label>
+   <div><div class="note" style="margin-bottom:4px">Effects drawn by</div><select id="sp_gpu"><option value="">Auto</option><option value="1">Graphics card</option><option value="0">Processor</option></select></div>`;
+  P.querySelector('#sp_bio').onchange=e=>setBio(e.target.checked);
+  P.querySelector('#sp_over').onchange=e=>{if(readerNoOver===e.target.checked)$('#fxb').click()};
+  const g=P.querySelector('#sp_gpu');g.value=gpuModeNow();g.onchange=()=>{setGpuMode(g.value);gpuUI()};
+  for(const el of P.querySelectorAll('input,select'))el.addEventListener('keydown',e=>e.stopPropagation())}
+$('#setb').onclick=e=>{e.stopPropagation();$('#volpop').classList.remove('on');$('#setpop').classList.toggle('on');setUI()};
+$('#setpop').addEventListener('click',e=>e.stopPropagation());
+document.addEventListener('click',()=>$('#setpop').classList.remove('on'));
+$('#biochk').onchange=e=>setBio(e.target.checked);
 $('#volpop').addEventListener('click',e=>e.stopPropagation());
 document.addEventListener('click',()=>$('#volpop').classList.remove('on'));
 {const r=$('#volpop input');
@@ -1825,8 +1855,19 @@ async function maybeCard(p,link){
 }
 
 /* ---------- page rendering & turning ---------- */
+/* Bionic Reading (reader setting, page text only): the first part of every word not already bold is emboldened */
+const bioAllowed=()=>!meta?.noBionic;
+let bioOn=false;try{bioOn=localStorage.getItem('story-bionic')==='1'}catch(e){}
+function bionicWords(root){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement?.closest('strong,b,.redact,.bio')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}),list=[];
+  while(w.nextNode())list.push(w.currentNode);
+  for(const n of list){const t=n.nodeValue;if(!/\p{L}/u.test(t))continue;const f=document.createDocumentFragment();let last=0;
+    for(const m of t.matchAll(/\p{L}[\p{L}\p{M}\p{N}'’-]*/gu)){const wd=m[0],L=[...wd].length,k=L<=3?1:L===4?2:Math.ceil(L*.5),head=[...wd].slice(0,k).join('');
+      if(m.index>last)f.append(t.slice(last,m.index));const b=document.createElement('span');b.className='bio';b.textContent=head;f.append(b,wd.slice(head.length));last=m.index+wd.length}
+    if(last<t.length)f.append(t.slice(last));n.replaceWith(f)}}
+function bioApply(){const t=$('#text'),on=bioOn&&bioAllowed();t.classList.toggle('bionic',on);t.classList.toggle('biow',!!meta?.pts?.so);if(on&&!t.querySelector('.bio'))bionicWords(t)}
 function showText(){
-  const p=pageAt(cur);const t=$('#text');t.innerHTML=render(p?.text||'');$('#box').classList.toggle('vc',!!p?.vcenter);
+  const p=pageAt(cur);const t=$('#text');t.innerHTML=render(p?.text||'');bioApply();$('#box').classList.toggle('vc',!!p?.vcenter);
   const n=order().length;$('#pnum').textContent=n?`${cur+1} / ${n}`:'';
   const {s:se,c:ce}=secChap(cur),sb=$('#sect');sb.hidden=!(se||ce);sb.innerHTML='';if(se||ce){for(const [v,c] of [[se,ce?'s2':''],[ce,'']])if(v){const sp=document.createElement('span');sp.textContent=v.v.title;if(c)sp.className=c;sb.append(sp)}}
   $('#prev').disabled=cur<=0;$('#next').disabled=cur>=n-1;
@@ -1947,7 +1988,7 @@ function gpuUI(){const s=$('#gpusel');if(!s)return;s.value=gpuModeNow();
   $('#gpunote').textContent=(s.value?'':`Auto is using the ${tlGLok?'graphics card':'processor'} on this device. `)+'If effects stutter or look wrong, try the other option.'}
 $('#gpusel').onchange=e=>{setGpuMode(e.target.value);gpuUI()};$('#gpusel').addEventListener('keydown',e=>e.stopPropagation(),true);
 $('#rset').addEventListener('click',e=>e.stopPropagation());
-function buildToc(show){gpuUI();
+function buildToc(show){gpuUI();setUI();
   const T=$('#toc'),L=$('#tocl');L.innerHTML='';const ids=order();let any=false;
   ids.forEach((id,i)=>{const p=pages[id];
     if(hasT(p.section)){const d=document.createElement('button');d.className='top';d.textContent=(p.section.label?p.section.label+' · ':'')+p.section.title;d.onclick=e=>{e.stopPropagation();jump(i)};L.append(d);any=true}
@@ -2970,6 +3011,8 @@ function renderPanel(){
   const fd=document.createElement('label');fd.innerHTML='<div class="note">Default text font</div>';
   const fsel=document.createElement('select');fsel.innerHTML=fontOpts(meta.font,'Serif');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
+  {const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox"${meta.noBionic?'':' checked'}> Readers may turn on Bionic Reading (ADHD text) <span class="xbadge">EXPERIMENTAL</span>`;
+   l.querySelector('input').onchange=e=>{meta.noBionic=e.target.checked?null:true;saveMeta();bioApply();setUI();showText()};P.append(l)}
   P.append(textStyleUI(meta.pts,v=>{meta.pts=v;saveMeta();loadFonts()},'Page text: outline & shadow'),textStyleUI(meta.tts,v=>{meta.tts=v;saveMeta()},'Title cards: outline & shadow'));
   const g=document.createElement('div');g.className='grid2';
   for(const [k,l,d,st] of [['textSize','Text size (px)',19,1],['xf','Crossfade (s)',3,.5],['blur','Background blur (px)',6,1],['bgHold','New image: pause before page (s)',0.4,0.1]]){const x=field(l,`<input class="inp" type="number" step="${st}" value="${num(meta[k],d)}">`);x.querySelector('input').onchange=e=>{meta[k]=num(e.target.value,d);saveMeta();loadFonts();if(k==='textSize')reflowAll(true)};g.append(x)}
@@ -3148,6 +3191,49 @@ function cseFields(it,list,save,rr){
     }
     return g}
 $('#cbtn').onclick=openCse;
+
+/* ---------- writer's notes ----------
+   General notes plus a note per page, for the writer only. Kept on their own branch (writer-notes) of the repository,
+   which the website never serves, so readers don't download them; a copy is kept on this device too. */
+let NOTES={general:'',pages:{}},notesT=null,notesTab='general',notesLoaded=false;
+const notesKey=()=>'story-notes:'+GH.owner+'/'+GH.repo;
+async function notesLoad(){if(notesLoaded)return;
+  try{NOTES={general:'',pages:{},...JSON.parse(await gh('/contents/notes.json?ref=writer-notes',{accept:'application/vnd.github.raw+json',raw:true}))}}
+  catch(e){if(e.status!==404){try{NOTES={general:'',pages:{},...JSON.parse(localStorage.getItem(notesKey())||'{}')}}catch(x){}}}
+  notesLoaded=true}
+function notesSaveSoon(){try{localStorage.setItem(notesKey(),JSON.stringify(NOTES))}catch(e){}clearTimeout(notesT);$('#notes .nst')&&($('#notes .nst').textContent='Saving…');notesT=setTimeout(notesSave,1500)}
+function notesSave(){clearTimeout(notesT);const data=JSON.stringify(NOTES,null,1);
+  const run=async()=>{let head=null;try{head=(await gh('/git/ref/heads/writer-notes')).object.sha}catch(e){if(e.status!==404)throw e}
+    const bl=await gh('/git/blobs',{method:'POST',body:JSON.stringify({content:b64(new TextEncoder().encode(data)),encoding:'base64'})});
+    const t=await gh('/git/trees',{method:'POST',body:JSON.stringify({tree:[{path:'notes.json',mode:'100644',type:'blob',sha:bl.sha}]})});
+    const nc=await gh('/git/commits',{method:'POST',body:JSON.stringify({message:'Update notes',tree:t.sha,parents:head?[head]:[]})});
+    if(head)await gh('/git/refs/heads/writer-notes',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});
+    else await gh('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/writer-notes',sha:nc.sha})})};
+  const q=commitQ.catch(()=>{}).then(run);commitQ=q;
+  q.then(()=>{const e=$('#notes .nst');if(e)e.textContent='Saved'}).catch(()=>{const e=$('#notes .nst');if(e)e.textContent='Not saved yet (kept on this device), retrying…';notesT=setTimeout(notesSave,15000)})}
+async function openNotes(){const N=$('#notes');N.classList.add('on');N.innerHTML='<div class="nw"><header><h3>Notes</h3></header><div></div><div class="body"><p class="note">Loading…</p></div></div>';
+  await notesLoad();notesTab='general';renderNotes()}
+function renderNotes(){const N=$('#notes');if(!N.classList.contains('on'))return;const p=pageAt(cur),ids=order();
+  if(notesTab!=='general'&&!pages[notesTab])notesTab='general';
+  const label=id=>`Page ${ids.indexOf(id)+1}`,prev=t=>esc(String(t||'').split('\n').find(x=>x.trim())||'');
+  const withNotes=ids.filter(id=>(NOTES.pages[id]||'').trim()||id===notesTab);
+  N.innerHTML=`<div class="nw"><header><h3>Notes</h3><div class="seg"><button data-w="general"${notesTab==='general'?' class="on"':''}>General notes</button>${p?`<button data-w="${p.id}"${notesTab===p.id?' class="on"':''}>This page (${cur+1})</button>`:''}</div><span class="note nst" style="margin:0"></span><button class="ghost" data-x>Close</button></header>
+   <div class="tabs"><button data-w="general"${notesTab==='general'?' class="on"':''}>General notes<i>${prev(NOTES.general)||'&nbsp;'}</i></button>
+   <div class="h">PAGE NOTES</div>${withNotes.map(id=>`<button data-w="${id}"${notesTab===id?' class="on"':''}>${label(id)}<i>${prev(NOTES.pages[id])}</i></button>`).join('')||'<p class="note" style="margin:4px">No page notes yet. Pick "This page" above to add one.</p>'}</div>
+   <div class="body"><div class="note" style="margin:0">${notesTab==='general'?'General notes for the whole story':`Notes for page ${ids.indexOf(notesTab)+1}`} · only you can see these</div><textarea placeholder="${notesTab==='general'?'Ideas, to-dos, things to remember…':'e.g. find a door-creak sound for this page'}"></textarea>
+   ${notesTab!=='general'?`<div class="row"><button class="ghost" data-go>Go to page ${ids.indexOf(notesTab)+1}</button></div>`:''}</div></div>`;
+  const ta=N.querySelector('textarea');ta.value=notesTab==='general'?NOTES.general||'':NOTES.pages[notesTab]||'';
+  ta.oninput=()=>{if(notesTab==='general')NOTES.general=ta.value;else{if(ta.value)NOTES.pages[notesTab]=ta.value;else delete NOTES.pages[notesTab]}notesSaveSoon();
+    const b=N.querySelector(`.tabs button[data-w="${notesTab}"] i`);if(b)b.innerHTML=prev(ta.value)||'&nbsp;'};
+  ta.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeNotes()});
+  N.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{notesTab=b.dataset.w;renderNotes();N.querySelector('textarea').focus()});
+  N.querySelector('[data-x]').onclick=closeNotes;
+  const g=N.querySelector('[data-go]');if(g)g.onclick=()=>{const i=ids.indexOf(notesTab);if(i>=0)turn(i,0);closeNotes()};
+  ta.focus()}
+function closeNotes(){$('#notes').classList.remove('on');if(notesT)notesSave()}
+$('#nbtn').onclick=openNotes;
+$('#notes').addEventListener('click',e=>{if(e.target.id==='notes')closeNotes()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#notes').classList.contains('on'))closeNotes()});
 
 /* ---------- boot ---------- */
 async function loadStory(){
