@@ -233,7 +233,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 .cpvbox{position:relative;width:min(100%,calc(50vh * var(--car,1.7778)));aspect-ratio:var(--car,1.7778);background:#000;border-radius:8px;outline:1px solid #fff2;cursor:pointer;margin:0 auto}
 .cpvbox .cpvh{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;opacity:.45;pointer-events:none}
 .cbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}.cbar #cpp{min-width:86px}.cbar #ctime{font:600 14px/1 ui-monospace,monospace;min-width:110px}
-#cut.pv{z-index:71;transform-origin:0 0;pointer-events:none;border-radius:0}#cut.pv #skip,#cut.pv #cclick{display:none}#cut.pv.none,#cut.pv.dim{background:#1a1820}
+#cut.pv{z-index:71;transform-origin:0 0;pointer-events:none;border-radius:0}#cut.pv #skip,#cut.pv #cclick{display:none}.flpv{position:absolute;inset:0;pointer-events:none;overflow:hidden}#cut.pv.none,#cut.pv.dim{background:#1a1820}
 .pvuse{flex:none;padding:6px 9px;font-size:12px}
 @media(max-width:1000px){.cgrid{grid-template-columns:1fr}.cpvbox{width:min(100%,calc(32vh * var(--car,1.7778)))}}
 .tlr{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;height:24px;font-size:12px}
@@ -1135,6 +1135,9 @@ function applyText(i){
    hundreds of shaking, typing phrases cost about as much as a few. */
 // a clock that stops while the tab is hidden: tabbing back carries on exactly where it was
 let tlHidAt=0,tlOff=0;const tnow=()=>(tlHidAt||performance.now())-tlOff;
+// the cutscene editor's preview has its own effects clock, which stops while the preview is paused (effects freeze in place)
+let pvHold=0,pvOff=0;const pvNow=()=>(pvHold||tnow())-pvOff,fxNow=S=>S?.pv?pvNow():tnow();
+function pvFreeze(on){if(on){if(!pvHold)pvHold=tnow()}else if(pvHold){pvOff+=tnow()-pvHold;pvHold=0;tlRun()}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!tlHidAt)tlHidAt=performance.now()}else if(tlHidAt){tlOff+=performance.now()-tlHidAt;tlHidAt=0;for(const k in TL)tlRun(TL[k])}});
 const SHK=[[0,0],[-.8,.5],[.6,-.9],[-.4,-.3],[.9,.4],[-.2,.8]],SHL=[[0,0],[.7,-.6],[-.9,.3],[.3,.9],[-.5,-.8],[.8,.2]];
 function shakeAt(pts,amt,period,phase,t){const u=((t/period+phase)%1+1)%1*pts.length,i=u|0,f=u-i,a=pts[i],b=pts[(i+1)%pts.length];return [(a[0]+(b[0]-a[0])*f)*amt,(a[1]+(b[1]-a[1])*f)*amt]}
@@ -1252,7 +1255,7 @@ function glCtx(cv){
 function tlCanvas(w){let c=tlCv[w];if(!c){const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';
   let x=null;if(tlGLok){try{x=glCtx(cv)}catch(e){x=null}}
   if(x)cv.addEventListener('webglcontextlost',e=>{e.preventDefault();tlGLok=false;for(const k in tlCv){tlCv[k].cv.remove();delete tlCv[k]}tlRun()});
-  const id={u:'float',o:'flover',c:'flcard'}[w];let host=$('#'+id);if(!host){host=document.createElement('div');host.id=id;host.className='flay'+(w==='u'?'':' over');document.body.append(host)}host.append(cv);c=tlCv[w]={cv,x:x||cv.getContext('2d'),used:false}}return c}
+  const id={u:'float',o:'flover',c:'flcard',p:'flpv'}[w];let host=$('#'+id);if(!host){host=document.createElement('div');host.id=id;host.className='flay'+(w==='u'?'':' over');if(w==='p'){host.className='flpv';$('#cut').insertBefore(host,$('#ctext'))}else document.body.append(host)}host.append(cv);c=tlCv[w]={cv,x:x||cv.getContext('2d'),used:false}}return c}
 let readerNoOver=false;try{readerNoOver=localStorage.getItem('story-noover')==='1'}catch(e){}
 // reader button (bottom left): keep floating text and particles behind the page, never over the words
 // volume: a slider that pops up from the speaker button; at 20% or lower the reader is asked to keep it audible
@@ -1303,24 +1306,25 @@ function tlFrame0(){
   // surfaces are only made when something draws on them, and hidden while empty, so the browser isn't blending
   // up to three blank full-screen layers every frame (that cost was worst with the graphics card setting)
   const prep=c=>{if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}if(c.x.gl)c.x.begin();if(c.used){c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}c.was=c.used;c.used=false;c.on=false};
-  for(const o of 'uoc'){const c=tlCv[o];if(c)prep(c)}
+  const pf=!!pvHold;for(const o of 'uocp'){const c=tlCv[o];if(c&&!(o==='p'&&pf))prep(c)}
   let any=false;const now=tnow(),carding=document.body.classList.contains('tcardon')||document.body.classList.contains('bgrev');
   for(const k in TL){const S=TL[k];if(!S.items?.length)continue;let T;
-    if(carding&&S.card)T=[{w:'c',m:1}];
+    if(S.pv){if(pf)continue;T=[{w:'p',m:1}]}
+    else if(carding&&S.card)T=[{w:'c',m:1}];
     else if(S.over&&!readerNoOver){
       // sinking: after the delay, the layer crossfades from over the page to behind it
       const k2=S.sink?clamp((performance.now()-(S.sinkFrom??tlTurnReal)-S.sink.d*1000)/(S.sink.f*1000),0,1):0;T=k2>=1?[{w:'u',m:1}]:k2>0?[{w:'o',m:1-k2},{w:'u',m:k2}]:[{w:'o',m:1}]}
     else T=[{w:'u',m:1}];
     const tg=T.map(o=>{const nw=!tlCv[o.w],c=tlCanvas(o.w);if(nw)prep(c);c.used=true;c.on=true;return {x:c.x,m:o.m}});
     tlDraw(S,tg,dpr,W,H);for(const o of tg)o.x.globalAlpha=1;if(S.items.length)any=true}
-  for(const o of 'uoc'){const c=tlCv[o];if(!c)continue;if(c.x.gl)c.x.flush();const d=c.on?'':'none';if(c.cv.style.display!==d)c.cv.style.display=d}
+  for(const o of 'uocp'){const c=tlCv[o];if(!c||(o==='p'&&pf))continue;if(c.x.gl)c.x.flush();const d=c.on?'':'none';if(c.cv.style.display!==d)c.cv.style.display=d}
   if(tlGLok&&!GPU.forced){const w=performance.now()-tf0;tlGLslow=w>14?tlGLslow+1:Math.max(0,tlGLslow-1);
     if(tlGLslow>90){tlGLok=false;for(const k in tlCv){tlCv[k].cv.remove();delete tlCv[k]}}}   // ~1.5s of slow frames in a row: this GPU is struggling
   if(any)tlRaf=requestAnimationFrame(tlFrame);
-  else for(const o of 'uoc'){const c=tlCv[o];if(!c)continue;c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch);c.cv.style.display='none'}
+  else for(const o of 'uocp'){const c=tlCv[o];if(!c||(o==='p'&&pf))continue;c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch);c.cv.style.display='none'}
 }
 function tlDraw(S,tg,dpr,W,H){
-  const t=tnow();
+  const t=fxNow(S);
   S.items=S.items.filter(it=>{
     if(it.part)return drawPart(tg,it,t,dpr,W,H);
     const el=t-it.vis;let a=it.op;
@@ -1357,7 +1361,7 @@ function spawnFloat(cfg,startAt,S){
       rot=Math.atan2(to[1]-from[1],to[0]-from[0])*180/Math.PI;while(rot>90)rot-=180;while(rot<=-90)rot+=180;
       if(!cfg.typed||Math.abs(rot)<=55)break}
   } else {from=onEdge(edge,r());to=onEdge([1,0,3,2][edge],r())}
-  const dur=Math.hypot(to[0]-from[0],to[1]-from[1])/clamp(num(cfg.speed,70),5,800)*1000,t=tnow();
+  const dur=Math.hypot(to[0]-from[0],to[1]-from[1])/clamp(num(cfg.speed,70),5,800)*1000,t=fxNow(S);
   let done=0;
   if(startAt)done=dur*startAt*0.85;
   // letter by letter: new phrases appear already on screen (somewhere along their path), so the typing can be seen
@@ -1375,7 +1379,7 @@ function spawnStill(cfg,startAt,S){
   const W=innerWidth,H=innerHeight,w=it.w,h=it.h;
   const boxes=S.items.filter(o=>o.gone==null&&!o.dur).map(o=>[o.x+20,o.y+20,o.w,o.h]);
   let x=0,y=0;for(let k=0;k<10;k++){x=10+Math.random()*Math.max(1,W-w-20);y=10+Math.random()*Math.max(1,H-h-20);if(!boxes.some(([bx,by,bw,bh])=>x<bx+bw&&bx<x+w&&y<by+bh&&by<y+h))break}
-  const life=Math.max(1,num(cfg.life,4))*1000*(0.8+Math.random()*0.4),t=tnow();
+  const life=Math.max(1,num(cfg.life,4))*1000*(0.8+Math.random()*0.4),t=fxNow(S);
   Object.assign(it,{x:x-20,y:y-20,rot:cfg.angled?(Math.random()*2-1)*30:0,vis:t+tlStagger(startAt),fin:cfg.typed&&!startAt?1:900,hold:startAt?life*Math.random():life});
   S.items.push(it);
 }
@@ -1478,7 +1482,7 @@ function spawnPart(cfg,startAt,S){
   else{// start just off the screen, on the side(s) the heading comes from, spread out along them
     const vx=Math.cos(th),vy=Math.sin(th),wx=Math.abs(vx)*H,wy=Math.abs(vy)*W;
     if(R()*(wx+wy)<wx){x0=vx>0?-m:W+m;y0=R()*H}else{y0=vy>0?-m:H+m;x0=R()*W}}
-  const life=pc(cfg,'life'),t=tnow(),done=startAt?partOnScreen(cfg)*1000*startAt*.9:0;
+  const life=pc(cfg,'life'),t=fxNow(S),done=startAt?partOnScreen(cfg)*1000*startAt*.9:0;
   S.items.push({part:true,id,look,color,soft:Math.round(clamp(pc(cfg,'soft'),0,1)*10)/10,glow:Math.round(clamp(pc(cfg,'glow'),0,1)*10)/10,size,sp,th,curve,x0,y0,t0:t-done,vis:t+(startAt?R()*1800:0),fin:startAt?1500:600,
     hold:life>0?Math.max(300,(startAt?R():0.8+R()*0.4)*life*1000):Infinity,op:clamp(pc(cfg,'opacity'),0,1)*(0.75+R()*.25),
     sway:pc(cfg,'sway'),swf:Math.max(.01,pc(cfg,'swayRate'))*(0.7+R()*.6),swp:R()*6.28,spin:pc(cfg,'spin')*(R()<.5?-1:1)*(0.5+R()),rot0:(cfg.face?0:R()*360),
@@ -1508,7 +1512,7 @@ function runLayer(S,cfg,kind){
   if(cfg){S.over=!!cfg.over;S.sink=cfg.sink?{d:Math.max(0,num(cfg.sinkDelay,8)),f:Math.max(.1,num(cfg.sinkFade,3))}:null}
   const key=kind+JSON.stringify(cfg);if(key===S.key)return;S.key=key;
   // the text changed: phrases from before fade away quickly instead of finishing their trip
-  const t=tnow();for(const it of S.items||[])if(it.gone==null)it.gone=t;
+  const t=fxNow(S);for(const it of S.items||[])if(it.gone==null)it.gone=t;
   clearTimeout(S.T);S.T=null;S.bag=[];S.cfg=cfg;
   if(!cfg)return;
   if(cfg.delayOn&&num(cfg.delay,0)>0){const d=num(cfg.delay,0)*1000,pg=tlPage;let ref=tlTurnReal;
@@ -1525,7 +1529,7 @@ function layerGo(S,cfg,kind,seedIt){
   tlRun(S);
   // fast streams spawn a few at a time instead of running a timer hundreds of times a second
   const per=Math.max(1,Math.round(25/gap));
-  const tick=()=>{if(S.cfg!==cfg)return;if(!document.hidden){for(let k=0;k<per;k++)spawn(cfg,0,S);tlRun(S)}S.T=setTimeout(tick,gap*per*(0.6+Math.random()*0.8))};
+  const tick=()=>{if(S.cfg!==cfg)return;if(!document.hidden&&!(S.pv&&pvHold)){for(let k=0;k<per;k++)spawn(cfg,0,S);tlRun(S)}S.T=setTimeout(tick,gap*per*(0.6+Math.random()*0.8))};
   S.T=setTimeout(tick,gap*Math.random());
 }
 /* ---------- page sound effects ----------
@@ -1653,7 +1657,12 @@ function playCut(c,o={}){const pv=!!o.preview;
       setTimeout(()=>{cut.className='';cut.style.opacity='';cut.style.transition='';stage.innerHTML='';tx.innerHTML='';camClear();document.body.classList.remove('cutting');resolve()},500)};
     if(pv)cutPvStop=()=>{if(done)return;done=true;timers.forEach(clearTimeout);media.forEach(m=>{try{m.pause?.()}catch(e){}});stage.innerHTML='';tx.innerHTML='';camClear();cut.className='';cut.style.opacity='';resolve()};
     else cutAbort=()=>{media.forEach(m=>{if(m.g)ramp(m.g,0,.3)});finish()};
-    items.forEach((it,ci)=>{
+    // preview: floating effects keep running across replays (paused: left exactly as they are); ones that shouldn't be on
+    // screen at the playhead are cleared when it plays
+    {const T=Math.max(0,num(o.from,0));for(const k in TL)if(k.startsWith('cut_')){const S=TL[k];S.pv=pv;if(!pv||o.paused)continue;
+      const it=items[+k.slice(4)],on=it&&CUT_FX[it.type]&&it.cfg&&num(it.t,0)<=T&&!(num(it.d,0)>0&&num(it.t,0)+num(it.d,0)<=T);
+      if(!on)runLayer(S,null,'float')}}
+    items.forEach((it,ci)=>{if(pv&&CUT_FX[it.type])tlayer('cut_'+ci).pv=true;
       const t=num(it.t,0),d=Math.max(.05,num(it.d,2)),fi=Math.max(0,num(it.fi,.5)),fo=Math.max(0,num(it.fo,.5));
       if(it.type==='sfx'&&it.asset)at(t,()=>{const s=playSfx(it.asset,num(it.vol,1));if(s){media.push(s.el);s.el.pause&&0}});
       if(it.type==='image'&&it.asset){
@@ -1677,7 +1686,7 @@ function playCut(c,o={}){const pv=!!o.preview;
         });
       }
       if(it.type==='camera')at(t,()=>camMove(cam,it.preset,num(it.amt,1),d,num(it.spd,1),camOpts(it)));
-      if(CUT_FX[it.type]&&it.cfg&&!pv){const F=CUT_FX[it.type],S=tlayer('cut_'+ci),cfg={...it.cfg,mode:'on',over:true,sink:false,delayOn:false};S.card=false;
+      if(CUT_FX[it.type]&&it.cfg&&!(pv&&o.paused)){const F=CUT_FX[it.type],S=tlayer('cut_'+ci),cfg={...it.cfg,mode:'on',over:true,sink:false,delayOn:false};S.card=false;
         const ok=F.kind==='particle'?(pLook(cfg)!=='images'||(cfg.images||[]).some(id=>url(id))):(cfg.phrases||[]).length;
         if(ok){fxL.push(S);at(t,()=>runLayer(S,cfg,F.kind));if(num(it.d,0)>0)at(t+num(it.d,0),()=>runLayer(S,null,F.kind))}}
       if(it.type==='text'){
@@ -1694,11 +1703,13 @@ function playCut(c,o={}){const pv=!!o.preview;
       if(it.type==='boss'){
         const sp=clamp(num(it.speed,18),1,200),st=num(it.stagger,.6),hold=num(it.hold,1),base=num(it.size,64);
         bossLines(it).forEach((line,k)=>{
+          // the preview keeps each line's random size / tilt / spot the same between replays, so scrubbing doesn't shuffle them
+          let sd=(ci*7919+k*104729+1)>>>0;const rnd=pv?()=>{sd=(sd+0x6D2B79F5)>>>0;let z=sd;z=Math.imul(z^z>>>15,z|1);z^=z+Math.imul(z^z>>>7,z|61);return((z^z>>>14)>>>0)/4294967296}:Math.random;
           const el=document.createElement('div');el.className='boss';el.style.color=it.color||'#e0262f';tsApply(el,it.ts);
-          el.style.fontSize=(base*(0.7+Math.random()*0.6))+'px';el.style.transform=`rotate(${(Math.random()*14-7).toFixed(1)}deg)`;
+          el.style.fontSize=(base*(0.7+rnd()*0.6))+'px';el.style.transform=`rotate(${(rnd()*14-7).toFixed(1)}deg)`;
           const spans=letters(el,line,it.font,it);tx.appendChild(el);
           const w=el.offsetWidth/innerWidth*100,h=el.offsetHeight/innerHeight*100;
-          el.style.left=(Math.random()*Math.max(2,96-w)+2)+'%';el.style.top=(Math.random()*Math.max(2,92-h)+3)+'%';
+          el.style.left=(rnd()*Math.max(2,96-w)+2)+'%';el.style.top=(rnd()*Math.max(2,92-h)+3)+'%';
           const t0=t+k*st,lt=it.typed===false?0:1/sp,typed=spans.length*lt,be=clamp(Math.round(num(it.bevery,2)),1,10);let bn=0;
           if(it.typed===false)at(t0,()=>{spans.forEach(s=>s.style.opacity=1);el.animate([{opacity:0,transform:el.style.transform+' scale(1.25)'},{opacity:1,transform:el.style.transform}],{duration:220,easing:'ease-out'});if(it.blip)blip(it.bsnd,num(it.bvol,1))});
           else spans.forEach((s,i)=>at(t0+i*lt,()=>{s.style.opacity=1;if(it.blip&&s.textContent.trim()&&bn++%be===0)blip(it.bsnd,num(it.bvol,1))}));
@@ -3147,19 +3158,21 @@ function openCse(){const p=pageAt(cur);if(!p)return;csePage=p.id;cseItems=JSON.p
    The real cutscene player draws into a miniature of the screen over the preview box (scaled down, so it looks exactly
    as it will full-screen). Seeking replays it from the start, fast-forwarded to the playhead. */
 let pvT=0,pvPlay=false,pvT0=0,pvRaf=0,pvTm=0;
+function pvFxClear(){pvFreeze(false);for(const k in TL)if(k.startsWith('cut_')){const S=TL[k];runLayer(S,null,'float');S.items=[];S.pv=false}
+  const c=tlCv.p;if(c){c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,c.cv.width,c.cv.height);if(c.x.gl)c.x.flush();c.cv.style.display='none'}}
 const pvCut=()=>({...(pages[csePage]?.cut||{}),items:cseItems});
 function pvPlace(){const W=$('#cse'),box=W.querySelector('.cpvbox'),cut=$('#cut');if(!box||!cut.classList.contains('pv'))return;
   const r=box.getBoundingClientRect();cut.style.transform=`translate(${r.left}px,${r.top}px) scale(${r.width/innerWidth})`;
   const h=W.querySelector('header').getBoundingClientRect().bottom;   // hide whatever has scrolled up under the header
   cut.style.clipPath=r.top<h?`inset(${(h-r.top)/(r.width/innerWidth)}px 0 0 0)`:''}
-function pvRun(){clearTimeout(pvTm);cutPvStop?.();cutPvStop=null;if(!cseOn())return;
+function pvRun(){clearTimeout(pvTm);cutPvStop?.();cutPvStop=null;if(!cseOn())return;pvFreeze(!pvPlay);
   const c=pvCut(),L=sceneLen(c);pvT=clamp(pvT,0,L);if(pvPlay){pvT0=performance.now()-pvT*1000;audioInit()}
   const h=$('#cse .cpvh');if(h)h.style.display=c.items.length?'none':'';
   playCut(c,{preview:true,from:pvT,paused:!pvPlay});pvPlace();pvShow()}
 const pvSoon=()=>{clearTimeout(pvTm);pvTm=setTimeout(()=>{if(pvPlay)pvT=(performance.now()-pvT0)/1000;pvRun()},150)};
 function pvToggle(){const L=sceneLen(pvCut());if(!pvPlay&&pvT>=L-.02)pvT=0;else if(pvPlay)pvT=(performance.now()-pvT0)/1000;pvPlay=!pvPlay;pvRun()}
 function pvSeek(t){pvT=Math.max(0,t);pvRun()}
-function pvEnd(){cancelAnimationFrame(pvRaf);clearTimeout(pvTm);pvPlay=false;cutPvStop?.();cutPvStop=null;const c=$('#cut');c.style.transform='';c.style.clipPath=''}
+function pvEnd(){cancelAnimationFrame(pvRaf);clearTimeout(pvTm);pvPlay=false;cutPvStop?.();cutPvStop=null;pvFxClear();const c=$('#cut');c.style.transform='';c.style.clipPath=''}
 function pvShow(){const W=$('#cse'),L=Math.max(1,sceneLen(pvCut())),ph=W.querySelector('.tph'),r=W.querySelector('.ruler');
   if(ph&&r){const tl=W.querySelector('.tl').getBoundingClientRect(),rr=r.getBoundingClientRect();ph.style.left=(rr.left-tl.left+rr.width*clamp(pvT/L,0,1))+'px'}
   const tm=W.querySelector('#ctime');if(tm)tm.textContent=`${pvT.toFixed(2)} / ${sceneLen(pvCut()).toFixed(2)} s`;
@@ -3191,7 +3204,7 @@ function renderCse(){
   <div class="cgrid"><div class="cleft"><div class="cpvbox" title="Click to play / pause"><div class="cpvh">Add items to see the cutscene here</div></div>
   <div class="cbar"><button class="big" id="cpp" style="padding:8px 14px">▶ Play</button><button class="ghost" id="cstart" title="Back to the start">⏮</button><span id="ctime">0.00 s</span><span class="note" style="margin:0">Space plays / pauses. Click or drag the timeline to jump; the preview updates as you edit.</span></div>
   <div class="tl"></div></div>
-  <div class="cright"><div class="note">Length 0 = ends when the last item ends. Camera effects move the images and videos (text isn't moved), and different kinds of effect (pan, tilt, shake, wobble, blur, flash) combine when they overlap. Floating text / particles inside a cutscene only show in the full-screen preview.</div>
+  <div class="cright"><div class="note">Length 0 = ends when the last item ends. Camera effects move the images and videos (text isn't moved), and different kinds of effect (pan, tilt, shake, wobble, blur, flash) combine when they overlap. Floating text and particles freeze while the preview is paused or being dragged, and carry on when it plays.</div>
   <div class="row" id="copts"></div><div class="row" id="cadd"></div><div class="items"></div></div></div>`;
   {const o=W.querySelector('#copts'),setC=(patch,re)=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,...patch}});if(re){const y=W.scrollTop;renderCse();W.scrollTop=y}else drawTimeline()};
    const ck=(k,label,on,re)=>{const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox"${on?' checked':''}> ${label}`;l.querySelector('input').onchange=e=>setC({[k]:e.target.checked},re);o.append(l)};
@@ -3207,7 +3220,7 @@ function renderCse(){
   W.querySelector('#clen').onchange=e=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,len:Math.max(0,num(e.target.value,0))}});drawTimeline()};
   W.querySelector('#cundo').onclick=undo;W.querySelector('#credo').onclick=redo;
   W.querySelector('#cclose').onclick=()=>{pvEnd();W.classList.remove('on');renderPanel()};
-  W.querySelector('#cprev').onclick=async()=>{audioInit();pvPlay=false;cutPvStop?.();cutPvStop=null;W.classList.remove('on');await playCut({...(pages[csePage].cut||{}),items:cseItems});W.classList.add('on');pvRun()};
+  W.querySelector('#cprev').onclick=async()=>{audioInit();pvPlay=false;cutPvStop?.();cutPvStop=null;pvFxClear();W.classList.remove('on');await playCut({...(pages[csePage].cut||{}),items:cseItems});W.classList.add('on');pvRun()};
   W.querySelector('#cpp').onclick=pvToggle;W.querySelector('.cpvbox').onclick=pvToggle;W.querySelector('#cstart').onclick=()=>pvSeek(0);
   {const tl=W.querySelector('.tl'),tAt=e=>{const r=tl.querySelector('.ruler').getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*Math.max(1,sceneLen(pvCut()))};
    let drag=false,pend=null;
