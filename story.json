@@ -750,16 +750,6 @@
       "align": "center",
       "blip": true,
       "fo": 0.5
-     },
-     {
-      "type": "boss",
-      "t": 0,
-      "text": "Hello, I am diddy.\nI am ultra diddy.",
-      "size": 64,
-      "speed": 18,
-      "hold": 1,
-      "stagger": 2.25,
-      "color": "#e0262f"
      }
     ],
     "backdrop": "none",
