@@ -306,7 +306,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-20T11:41:13Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-20T11:52:11Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -3335,7 +3335,7 @@ $('#cbtn').onclick=openCse;
 {const fmt=t=>new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
  const V=$('#ver');V.textContent='Site version: '+fmt(BUILD);V.title='When this version of the site was published';
  const check=async()=>{if(!document.body.classList.contains('editor')||document.hidden)return;
-   try{const t=await (await fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD='2026-12-20T11:41:13Z']+)'/.exec(t);
+   try{const t=await (await fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'})).text(),m=/^const BUIL[D]='([^']+)'/m.exec(t);
      if(m&&m[1]>BUILD){V.classList.add('new');V.textContent=`Newer version out (${fmt(m[1])}) · click to refresh`;V.title='Refresh to load the new version of the site'}}catch(e){}};
  V.onclick=()=>{if(V.classList.contains('new'))location.reload()};setTimeout(check,5000);setInterval(check,60000)}
 
