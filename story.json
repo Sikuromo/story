@@ -752,7 +752,8 @@
       "color": "#ffffff",
       "align": "center",
       "blip": true,
-      "fo": 0.5
+      "fo": 0.5,
+      "inf": true
      }
     ],
     "backdrop": "none",
