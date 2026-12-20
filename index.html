@@ -147,7 +147,7 @@ body.writing #text{display:none}
 #setpop.on{display:flex}#setpop h4{margin:0;font-size:12px;letter-spacing:.1em;opacity:.7;font-weight:600}#setpop label{display:flex;gap:8px;align-items:center;cursor:pointer}#setpop select{width:100%}#setpop .note{margin:0;font-size:12px;opacity:.7}
 /* Bionic Reading: the start of each word in real bold, like standard bionic text (if that makes a full page run
    over, the text is made very slightly smaller to fit, see fitPage) */
-#text.bionic .bio{font-weight:700}
+#text.bionic{color:color-mix(in srgb,var(--ink) 72%,transparent)}#text.bionic .bio{font-weight:700;color:var(--ink)}#text.bionic span[style*="color"] .bio{color:inherit}#text.bionic strong{color:var(--ink)}
 #notes{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:#0009}#notes.on{display:grid}
 #notes .nw{width:min(900px,94vw);height:min(640px,88vh);background:#15131a;border:1px solid #fff3;border-radius:14px;display:grid;grid-template-columns:200px 1fr;grid-template-rows:auto 1fr;overflow:hidden;color:#fff;font:14px/1.45 Inter,sans-serif;box-shadow:0 24px 80px #000c}
 #notes header{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid #fff2}#notes header h3{margin:0;flex:1;font-size:16px}
