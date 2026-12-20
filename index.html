@@ -306,7 +306,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-20T11:52:11Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-20T12:02:41Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -1207,14 +1207,18 @@ function glyph(ch,font,size,color,ts){
 function scatXY(o){if(!o?.scat)return {sx:0,sy:0};const X=clamp(num(o.scX,4),0,200),Y=clamp(num(o.scY,8),0,200);return {sx:(Math.random()*2-1)*X,sy:(Math.random()*2-1)*Y}}
 // a font that finishes loading after phrases were laid out: lay their letters out again with the real letter widths
 if(document.fonts)document.fonts.addEventListener('loadingdone',()=>{if(!tlMeas)return;for(const k in TL)for(const it of TL[k].items||[]){if(!it.chars||!it.font)continue;
-  tlMeas.font=it.font;const g=it.gap||0;let txt='';it.chars.forEach((c,i)=>{c.x=tlMeas.measureText(txt).width+i*g;txt+=c.ch});it.w=tlMeas.measureText(txt).width+Math.max(0,it.chars.length-1)*g}});
+  tlMeas.font=it.font;const g=it.gap||0;let txt='',push=0,prev=null;it.chars.forEach((c,i)=>{if(prev!=null&&c.ch.trim()&&(c.sx||0)<prev)push+=prev-(c.sx||0);if(c.ch.trim())prev=c.sx||0;c.x=tlMeas.measureText(txt).width+i*g+push;txt+=c.ch});const l=it.chars[it.chars.length-1];it.w=l?l.x+tlMeas.measureText(l.ch).width:0}});
 function tlItem(cfg,ph,size){
   const font=tlFont(cfg,size);tlMeas=tlMeas||document.createElement('canvas').getContext('2d');tlMeas.font=font;
   // letters get a little extra room for an outside outline and for scattering, so neighbours don't pile into each other
-  const tq=tsOf(cfg.ts),sw=tq.so?clamp(num(tq.sw,3),0,40):0,gap=(tq.sp==='in'?0:tq.sp==='mid'?sw*.35:sw*.7)+(cfg.scat?clamp(num(cfg.scX,4),0,200)*.5:0);
-  const xs=[...ph].map((ch,k,a)=>({ch,x:tlMeas.measureText(a.slice(0,k).join('')).width+k*gap,ph:Math.random()}));
-  const lr=6/clamp(num(cfg.lRate,10),.5,60)*1000;
-  return {font,size,ts:cfg.ts||null,color:cfg.color||'#ffffff',gap,chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6),...scatXY(cfg)})),w:tlMeas.measureText(ph).width+Math.max(0,[...ph].length-1)*gap,h:size*1.3,
+  // scattered letters never move closer to the letter before them than their normal spacing: when one would, the rest
+  // of the phrase shifts along instead, so letters jitter without ever landing on top of each other
+  const tq=tsOf(cfg.ts),sw=tq.so?clamp(num(tq.sw,3),0,40):0,gap=tq.sp==='in'?0:tq.sp==='mid'?sw*.5:sw;
+  let push=0,prev=null;
+  const xs=[...ph].map((ch,k,a)=>{const sc=scatXY(cfg);if(prev!=null&&ch.trim()&&sc.sx<prev)push+=prev-sc.sx;if(ch.trim())prev=sc.sx;
+    return {ch,x:tlMeas.measureText(a.slice(0,k).join('')).width+k*gap+push,ph:Math.random(),...sc}});
+  const lr=6/clamp(num(cfg.lRate,10),.5,60)*1000,last=xs[xs.length-1];
+  return {font,size,ts:cfg.ts||null,color:cfg.color||'#ffffff',gap,chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6)})),w:last?last.x+tlMeas.measureText(last.ch).width:0,h:size*1.3,
     typed:!!cfg.typed,cps:clamp(num(cfg.typeSpeed,12),1,60),shakeL:cfg.shakeL?clamp(num(cfg.lAmt,1.5),0,20):0,
     shake:cfg.shake?clamp(num(cfg.shakeAmt,3),0,40):0,shPer:6/clamp(num(cfg.shakeRate,8),.5,60)*1000,shPh:Math.random()}}
 // every text/particle layer draws into one of two shared canvases (behind the page, or over it) in one loop,
