@@ -3219,9 +3219,9 @@ function renderNotes(){const N=$('#notes');if(!N.classList.contains('on'))return
   if(notesTab!=='general'&&!pages[notesTab])notesTab='general';
   const label=id=>`Page ${ids.indexOf(id)+1}`,prev=t=>esc(String(t||'').split('\n').find(x=>x.trim())||'');
   const withNotes=ids.filter(id=>(NOTES.pages[id]||'').trim()||id===notesTab);
-  N.innerHTML=`<div class="nw"><header><h3>Notes</h3><div class="seg"><button data-w="general"${notesTab==='general'?' class="on"':''}>General notes</button>${p?`<button data-w="${p.id}"${notesTab===p.id?' class="on"':''}>This page (${cur+1})</button>`:''}</div><span class="note nst" style="margin:0"></span><button class="ghost" data-x>Close</button></header>
+  N.innerHTML=`<div class="nw"><header><h3>Notes</h3><div class="seg"><button data-w="general"${notesTab==='general'?' class="on"':''}>General notes</button>${p?`<button data-w="${p.id}"${notesTab===p.id?' class="on"':''}>Page ${cur+1} notes</button>`:''}</div><span class="note nst" style="margin:0"></span><button class="ghost" data-x>Close</button></header>
    <div class="tabs"><button data-w="general"${notesTab==='general'?' class="on"':''}>General notes<i>${prev(NOTES.general)||'&nbsp;'}</i></button>
-   <div class="h">PAGE NOTES</div>${withNotes.map(id=>`<button data-w="${id}"${notesTab===id?' class="on"':''}>${label(id)}<i>${prev(NOTES.pages[id])}</i></button>`).join('')||'<p class="note" style="margin:4px">No page notes yet. Pick "This page" above to add one.</p>'}</div>
+   <div class="h">PAGE NOTES</div>${withNotes.map(id=>`<button data-w="${id}"${notesTab===id?' class="on"':''}>${label(id)} notes<i>${prev(NOTES.pages[id])}</i></button>`).join('')||`<p class="note" style="margin:4px">No page notes yet. Pick "Page ${cur+1} notes" above to add one.</p>`}</div>
    <div class="body"><div class="note" style="margin:0">${notesTab==='general'?'General notes for the whole story':`Notes for page ${ids.indexOf(notesTab)+1}`} · only you can see these</div><textarea placeholder="${notesTab==='general'?'Ideas, to-dos, things to remember…':'e.g. find a door-creak sound for this page'}"></textarea>
    ${notesTab!=='general'?`<div class="row"><button class="ghost" data-go>Go to page ${ids.indexOf(notesTab)+1}</button></div>`:''}</div></div>`;
   const ta=N.querySelector('textarea');ta.value=notesTab==='general'?NOTES.general||'':NOTES.pages[notesTab]||'';
