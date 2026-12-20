@@ -1201,11 +1201,16 @@ function glyph(ch,font,size,color,ts){
   if(!document.fonts||document.fonts.check(font))glyphs.set(key,g);else c.tmp=true;return g}
 // scattered letters (like boss lines in some games): every letter sits a little off its spot, at random, and stays there
 function scatXY(o){if(!o?.scat)return {sx:0,sy:0};const X=clamp(num(o.scX,4),0,200),Y=clamp(num(o.scY,8),0,200);return {sx:(Math.random()*2-1)*X,sy:(Math.random()*2-1)*Y}}
+// a font that finishes loading after phrases were laid out: lay their letters out again with the real letter widths
+if(document.fonts)document.fonts.addEventListener('loadingdone',()=>{if(!tlMeas)return;for(const k in TL)for(const it of TL[k].items||[]){if(!it.chars||!it.font)continue;
+  tlMeas.font=it.font;const g=it.gap||0;let txt='';it.chars.forEach((c,i)=>{c.x=tlMeas.measureText(txt).width+i*g;txt+=c.ch});it.w=tlMeas.measureText(txt).width+Math.max(0,it.chars.length-1)*g}});
 function tlItem(cfg,ph,size){
   const font=tlFont(cfg,size);tlMeas=tlMeas||document.createElement('canvas').getContext('2d');tlMeas.font=font;
-  const xs=[...ph].map((ch,k,a)=>({ch,x:tlMeas.measureText(a.slice(0,k).join('')).width,ph:Math.random()}));
+  // letters get a little extra room for an outside outline and for scattering, so neighbours don't pile into each other
+  const tq=tsOf(cfg.ts),sw=tq.so?clamp(num(tq.sw,3),0,40):0,gap=(tq.sp==='in'?0:tq.sp==='mid'?sw*.35:sw*.7)+(cfg.scat?clamp(num(cfg.scX,4),0,200)*.5:0);
+  const xs=[...ph].map((ch,k,a)=>({ch,x:tlMeas.measureText(a.slice(0,k).join('')).width+k*gap,ph:Math.random()}));
   const lr=6/clamp(num(cfg.lRate,10),.5,60)*1000;
-  return {font,size,ts:cfg.ts||null,color:cfg.color||'#ffffff',chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6),...scatXY(cfg)})),w:tlMeas.measureText(ph).width,h:size*1.3,
+  return {font,size,ts:cfg.ts||null,color:cfg.color||'#ffffff',gap,chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6),...scatXY(cfg)})),w:tlMeas.measureText(ph).width+Math.max(0,[...ph].length-1)*gap,h:size*1.3,
     typed:!!cfg.typed,cps:clamp(num(cfg.typeSpeed,12),1,60),shakeL:cfg.shakeL?clamp(num(cfg.lAmt,1.5),0,20):0,
     shake:cfg.shake?clamp(num(cfg.shakeAmt,3),0,40):0,shPer:6/clamp(num(cfg.shakeRate,8),.5,60)*1000,shPh:Math.random()}}
 // every text/particle layer draws into one of two shared canvases (behind the page, or over it) in one loop,
