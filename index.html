@@ -1137,11 +1137,13 @@ function glyph(ch,font,size,color,ts){
   g={c,pad,w:c.width/dpr,h:c.height/dpr};
   if(glyphs.size>3000)glyphs.clear();
   if(!document.fonts||document.fonts.check(font))glyphs.set(key,g);else c.tmp=true;return g}
+// scattered letters (like boss lines in some games): every letter sits a little off its spot, at random, and stays there
+function scatXY(o){if(!o?.scat)return {sx:0,sy:0};const X=clamp(num(o.scX,4),0,200),Y=clamp(num(o.scY,8),0,200);return {sx:(Math.random()*2-1)*X,sy:(Math.random()*2-1)*Y}}
 function tlItem(cfg,ph,size){
   const font=tlFont(cfg,size);tlMeas=tlMeas||document.createElement('canvas').getContext('2d');tlMeas.font=font;
   const xs=[...ph].map((ch,k,a)=>({ch,x:tlMeas.measureText(a.slice(0,k).join('')).width,ph:Math.random()}));
   const lr=6/clamp(num(cfg.lRate,10),.5,60)*1000;
-  return {font,size,ts:cfg.ts||null,color:cfg.color||'#ffffff',chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6)})),w:tlMeas.measureText(ph).width,h:size*1.3,
+  return {font,size,ts:cfg.ts||null,color:cfg.color||'#ffffff',chars:xs.map(c=>({...c,per:lr*(0.7+Math.random()*.6),...scatXY(cfg)})),w:tlMeas.measureText(ph).width,h:size*1.3,
     typed:!!cfg.typed,cps:clamp(num(cfg.typeSpeed,12),1,60),shakeL:cfg.shakeL?clamp(num(cfg.lAmt,1.5),0,20):0,
     shake:cfg.shake?clamp(num(cfg.shakeAmt,3),0,40):0,shPer:6/clamp(num(cfg.shakeRate,8),.5,60)*1000,shPh:Math.random()}}
 // every text/particle layer draws into one of two shared canvases (behind the page, or over it) in one loop,
@@ -1280,7 +1282,7 @@ function tlDraw(S,tg,dpr,W,H){
       x.setTransform(dpr,0,0,dpr,0,0);x.globalAlpha=a*T.m;x.translate(px+it.w/2+20,py+it.h/2+20);if(it.rot)x.rotate(it.rot*Math.PI/180);
       if(sh)x.translate(sh[0],sh[1]);
       for(let k=0;k<it.chars.length&&k<shown;k++){const c=it.chars[k];if(c.ch===' ')continue;const g=glyph(c.ch,it.font,it.size,it.color,it.ts);
-        let dx=0,dy=0;if(it.shakeL)[dx,dy]=shakeAt(SHL,it.shakeL,c.per,c.ph,t);
+        let dx=c.sx||0,dy=c.sy||0;if(it.shakeL){const q=shakeAt(SHL,it.shakeL,c.per,c.ph,t);dx+=q[0];dy+=q[1]}
         x.drawImage(g.c,-it.w/2+c.x-g.pad+dx,-it.h/2-g.pad+dy,g.w,g.h)}}
     return true});
 }
@@ -1565,9 +1567,9 @@ function itemEnd(it){
 }
 function sceneLen(c){return num(c?.len,0)||Math.max(0,...(c?.items||[]).map(itemEnd))}
 let cutAbort=null;
-function letters(el,text,font){
+function letters(el,text,font,it){
   el.innerHTML='';const spans=[];
-  for(const ch of text){const s=document.createElement('span');s.textContent=ch;el.appendChild(s);spans.push(s)}
+  for(const ch of text){const s=document.createElement('span');s.textContent=ch;if(it?.scat&&ch.trim()){const {sx,sy}=scatXY({scat:1,scX:it.scx,scY:it.scy});s.style.position='relative';s.style.left=sx.toFixed(1)+'px';s.style.top=sy.toFixed(1)+'px'}el.appendChild(s);spans.push(s)}
   if(font)el.style.fontFamily=fontCss(font,el.classList.contains('boss')?'Oswald,sans-serif':'serif');
   if(font==='@bold')el.style.fontWeight='700';
   return spans;
@@ -1621,7 +1623,7 @@ function playCut(c){
         const el=document.createElement('div');el.className='ctx';el.style.left=num(it.x,50)+'%';el.style.top=num(it.y,80)+'%';
         el.style.fontSize=num(it.size,32)+'px';el.style.color=it.color||'#ffffff';el.style.fontFamily='serif';tsApply(el,it.ts);
         const al=it.align||'center';el.style.textAlign=al;el.style.transform=`translate(${al==='center'?-50:al==='right'?-100:0}%,-50%)`;el.style.maxWidth='90vw';
-        const spans=letters(el,String(it.text||''),it.font);tx.appendChild(el);
+        const spans=letters(el,String(it.text||''),it.font,it);tx.appendChild(el);
         const sp=clamp(num(it.speed,30),1,300),tt=typeTimes(String(it.text||''),sp,it.pause===false?0:num(it.pz,1)),dd=num(it.d,0)||tt.end+2;
         const be=clamp(Math.round(num(it.bevery,2)),1,10);let bn=0;
         spans.forEach((s,k)=>at(t+tt.times[k],()=>{s.style.opacity=1;if(it.blip!==false&&s.textContent.trim()&&bn++%be===0)blip(it.bsnd,num(it.bvol,1))}));
@@ -1632,7 +1634,7 @@ function playCut(c){
         bossLines(it).forEach((line,k)=>{
           const el=document.createElement('div');el.className='boss';el.style.color=it.color||'#e0262f';tsApply(el,it.ts);
           el.style.fontSize=(base*(0.7+Math.random()*0.6))+'px';el.style.transform=`rotate(${(Math.random()*14-7).toFixed(1)}deg)`;
-          const spans=letters(el,line,it.font);tx.appendChild(el);
+          const spans=letters(el,line,it.font,it);tx.appendChild(el);
           const w=el.offsetWidth/innerWidth*100,h=el.offsetHeight/innerHeight*100;
           el.style.left=(Math.random()*Math.max(2,96-w)+2)+'%';el.style.top=(Math.random()*Math.max(2,92-h)+3)+'%';
           const t0=t+k*st,lt=it.typed===false?0:1/sp,typed=spans.length*lt,be=clamp(Math.round(num(it.bevery,2)),1,10);let bn=0;
@@ -2657,7 +2659,7 @@ function textSettingsUI(P,f,setF,K,rr,o={}){
       const fo=field('Font',`<select style="width:100%">${fontOpts(f.font)}</select>`);fo.querySelector('select').onchange=e=>setF({font:e.target.value});g.append(fo);
       P.append(g,textStyleUI(f.ts,v=>setF({ts:v})));
       {const dr=document.createElement('button');dr.className='ghost';dr.textContent='⚡ Dramatic text look';dr.title='Big bold red words, tilted, typed letter by letter with a heavy outline (the cutscene Dramatic text look)';
-       dr.onclick=()=>{setF({font:'@bold',color:'#e0262f',size:Math.max(48,num(f.size,24)),angled:true,typed:true,typeSpeed:18,opacity:1,ts:{...TS_DEF,so:true,sw:3,sp:'out',sc:'#000000',sa:1,sh:true,sha:.9,dist:3,blur:14}});rr()};P.append(dr)}
+       dr.onclick=()=>{setF({font:'@bold',color:'#e0262f',size:Math.max(48,num(f.size,24)),angled:true,typed:true,typeSpeed:18,opacity:1,scat:true,scX:3,scY:7,ts:{...TS_DEF,so:true,sw:3,sp:'out',sc:'#000000',sa:1,sh:true,sha:.9,dist:3,blur:14}});rr()};P.append(dr)}
       const rng=(label,k,d,min,max,step,fmt)=>{const l=document.createElement('label');l.className='vol';const v=num(f[k],d);
         l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><b>${fmt(v)}</b>`;
         const r=l.querySelector('input'),o=l.querySelector('b');r.oninput=()=>o.textContent=fmt(+r.value);r.onchange=()=>setF({[k]:+r.value});return l};
@@ -2673,6 +2675,8 @@ function textSettingsUI(P,f,setF,K,rr,o={}){
       if(f.typed)P.append(rng('Typing speed','typeSpeed',12,1,60,1,v=>v+' letters/s'));
       const sl=document.createElement('label');sl.className='chk';sl.innerHTML=`<input type="checkbox"${f.shakeL?' checked':''}> Shaky letters (each letter trembles on its own)`;sl.querySelector('input').onchange=e=>{setF({shakeL:e.target.checked});rr()};P.append(sl);
       if(f.shakeL)P.append(rng('Letter tremble speed','lRate',10,1,40,1,v=>v+'/s'),rng('Letter tremble strength','lAmt',1.5,.5,10,.5,v=>v+' px'));
+      {const sc=document.createElement('label');sc.className='chk';sc.innerHTML=`<input type="checkbox"${f.scat?' checked':''}> Scattered letters (each letter slightly off its spot)`;sc.querySelector('input').onchange=e=>{setF({scat:e.target.checked});rr()};P.append(sc);
+       if(f.scat)P.append(rng('Scatter sideways','scX',4,0,40,.5,v=>v+' px'),rng('Scatter up / down','scY',8,0,40,.5,v=>v+' px'))}
       const sk=document.createElement('label');sk.className='chk';sk.innerHTML=`<input type="checkbox"${f.shake?' checked':''}> Shaky text (the whole phrase shakes around)`;sk.querySelector('input').onchange=e=>{setF({shake:e.target.checked});rr()};P.append(sk);
       if(f.shake)P.append(rng('Shake speed','shakeRate',8,1,40,1,v=>v+'/s'),rng('Shake strength','shakeAmt',3,.5,20,.5,v=>v+' px'));
       const an=document.createElement('label');an.className='chk';an.innerHTML=`<input type="checkbox"${f.angled?' checked':''}> ${K.still?'Tilted (each phrase at a random slant)':'Angled paths (drift in diagonally from the corners, tilted to match)'}`;an.querySelector('input').onchange=e=>setF({angled:e.target.checked});P.append(an);
@@ -3017,9 +3021,9 @@ const FIELDS={
   video:[['asset','video','Video'],['t','n','Start (s)'],['d','n','Duration (0 = full)',it=>!it.inf],['inf','chk0','Never ends (loops until the cutscene ends)'],['fit','sel:cover,contain','Fit'],['vol','vol1','Volume'],['fi','n','Fade in (s)'],['fo','n','Fade out (s)',it=>!it.inf]],
   camera:CAM_FIELDS(),
   text:[['text','area','Text'],['t','n','Start (s)'],['d','n','On screen (0 = auto)',it=>!it.inf],['inf','chk0','Never ends (stays until the cutscene ends)'],['x','n','X %'],['y','n','Y %'],['size','n','Size (px)'],['speed','n','Letters / sec'],['color','color','Colour'],['font','font','Font'],['align','sel:center,left,right','Align'],['fo','n','Fade out (s)',it=>!it.inf],
-    ['pause','chk','Pause at punctuation'],['pz','n','Pause length (1 = normal)',it=>it.pause!==false],...BLIP_FIELDS(it=>it.blip!==false),['ts','ts','Outline & shadow']],
+    ['pause','chk','Pause at punctuation'],['pz','n','Pause length (1 = normal)',it=>it.pause!==false],...BLIP_FIELDS(it=>it.blip!==false),['scat','chk0','Scattered letters (each letter slightly off its spot)'],['scx','n','Scatter sideways (px)',it=>!!it.scat,()=>4],['scy','n','Scatter up / down (px)',it=>!!it.scat,()=>8],['ts','ts','Outline & shadow']],
   boss:[['text','area','Lines (one per line)'],['t','n','Start (s)'],['size','n','Size (px)'],['typed','chk','Letter by letter'],['speed','n','Letters / sec',it=>it.typed!==false],['hold','n','Hold before fading (s)',it=>!it.inf],['inf','chk0','Never fades (stays until the cutscene ends)'],['stagger','n','Gap between lines (s)'],['color','color','Colour'],['font','font','Font'],
-    ...BLIP_FIELDS(it=>!!it.blip,true),['ts','ts','Outline & shadow']],
+    ...BLIP_FIELDS(it=>!!it.blip,true),['scat','chk0','Scattered letters (each letter slightly off its spot)'],['scx','n','Scatter sideways (px)',it=>!!it.scat,()=>4],['scy','n','Scatter up / down (px)',it=>!!it.scat,()=>8],['ts','ts','Outline & shadow']],
 };
 // typing sound: built-in beep or your own sound file (played with a slight pitch variation each time)
 function BLIP_FIELDS(show,off){return [['blip',off?'chk0':'chk','Typing sound'],['bsnd','audio','Typing sound file (empty = built-in beep)',show],['bvol','vol','Typing sound volume',it=>show(it)&&!!it.bsnd],['bevery','n','Sound every … letters',show,()=>2]]}
@@ -3033,7 +3037,7 @@ const CAM_GAPD={heartbeat:.34,zoomPulse:.3,tiltRock:0,glitch:1.2,blurPulse:.6,da
 const CAM_INF=new Set([...CAM_LOOP,'wobble','drunk','sway','shake','rumble']);
 // times: the slider covers 0-30 s (fine control); type a bigger number (up to 5 minutes) and it stretches to 300
 const CSE_MAX={t:300,d:300},CSE_RNG={t:[0,30,.1],d:[0,30,.1],x:[0,100,1],y:[0,100,1],w:[5,200,1],fi:[0,5,.05],fo:[0,5,.05],s0:[.2,3,.01],s1:[.2,3,.01],
-  amt:[0,5,.1],spd:[.1,5,.1],size:[8,200,1],speed:[1,120,1],pz:[0,3,.1],hold:[0,30,.1],stagger:[0,20,.05],gap:[0,10,.05],ease:[0,1,.05],bevery:[1,6,1]};
+  amt:[0,5,.1],spd:[.1,5,.1],size:[8,200,1],speed:[1,120,1],pz:[0,3,.1],hold:[0,30,.1],stagger:[0,20,.05],gap:[0,10,.05],ease:[0,1,.05],bevery:[1,6,1],scx:[0,40,.5],scy:[0,40,.5]};
 let cseItems=null,csePage=null;
 function openCse(){const p=pageAt(cur);if(!p)return;csePage=p.id;cseItems=JSON.parse(JSON.stringify(p.cut?.items||[]));$('#cse').classList.add('on');renderCse()}
 // the cutscene editor works on its own copy of the items, so after undo/redo it reloads them from the page
