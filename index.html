@@ -92,6 +92,8 @@ body.writing #text{display:none}
 #cut.on{display:block}
 #cut.black{background:#000}#cut.dim{background:#000a}
 #cam,#camT,#camS,#camW,#camWF,#camF,.cl{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform}
+/* blur/colour layers get their own GPU layer too, so a pan or shake over a blurred picture just moves the already-blurred image */
+#camF,#camWF,.cimg .cl{will-change:transform,filter}#cut{contain:strict}#cfl,#cvig{will-change:opacity}
 #cvig,.cvg{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent var(--vs,45%),var(--vc,#000) 100%)}
 .cfx{position:absolute;inset:0;pointer-events:none;opacity:0;-webkit-mask-size:100% 100%;mask-size:100% 100%}
 #cfl{position:absolute;inset:0;pointer-events:none;opacity:0;background:#000}
@@ -555,7 +557,10 @@ function noiseTile(){if(grainUrl)return grainUrl;const c=document.createElement(
 function fogTile(){if(fogUrl)return fogUrl;const c=document.createElement('canvas');c.width=900;c.height=600;const x=c.getContext('2d');
   for(let k=0;k<70;k++){const px=Math.random()*900,py=Math.random()*600,r=60+Math.random()*160;
     for(const [dx,dy] of [[0,0],[900,0],[-900,0],[0,600],[0,-600]]){const g=x.createRadialGradient(px+dx,py+dy,0,px+dx,py+dy,r);g.addColorStop(0,`rgba(255,255,255,${(.1+Math.random()*.15).toFixed(2)})`);g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(px+dx,py+dy,r,0,7);x.fill()}}return fogUrl=c.toDataURL()}
-const BGFX_DEF={sat:1,contrast:1,hue:0,sepia:0,tint:'#ff7a00',tintAmt:0,tintBlend:'color',vig:0,vigSize:45,grain:0,fog:0,fogSpeed:20,warp:0,warpSpeed:.3,warpSize:.008,zoom:0,zoomSpeed:20,drift:0,shake:0,shakeSpeed:8,flicker:0,flickerSpeed:6,pulse:0,pulseSpeed:4,ov:null,ovAmt:.6,ovBlend:'screen',vidLoops:0,ovLoops:0};
+// one cycle of a looping effect followed by a pause (gap, in seconds) before the next: keyframes squeezed into the first part
+function gapK(keys,actMs,gapS){const g=Math.max(0,num(gapS,0))*1000;if(!g)return keys;const f=actMs/(actMs+g),n=keys.length-1;
+  const k=keys.map((x,i)=>({...x,offset:(x.offset??i/n)*f}));k.push({...keys[n],offset:1});return k}
+const BGFX_DEF={sat:1,contrast:1,hue:0,sepia:0,tint:'#ff7a00',tintAmt:0,tintBlend:'color',vig:0,vigSize:45,grain:0,fog:0,fogSpeed:20,warp:0,warpSpeed:.3,warpSize:.008,zoom:0,zoomSpeed:20,drift:0,shake:0,shakeSpeed:8,flicker:0,flickerSpeed:6,flickerGap:0,pulse:0,pulseSpeed:4,pulseGap:0,shakeGap:0,ov:null,ovAmt:.6,ovBlend:'screen',vidLoops:0,ovLoops:0};
 function applyBgFx(i){
   const v={...BGFX_DEF,...(effective(i,'bgfx',x=>!!x)?.v||{})},key=JSON.stringify(v);if(key===bgfxKey)return;bgfxKey=key;
   for(const el of document.querySelectorAll('.bgx'))el.style.display='';void $('#bg').offsetWidth;   // back in place (so fades still run) before changing them
@@ -577,11 +582,12 @@ function applyBgFx(i){
   if(v.zoom||v.drift){const z=1+v.zoom*.25,d=v.drift*4;W.animate([{transform:'scale(1) translate(0,0)'},{transform:`scale(${z}) translate(${d}%,${-d*.6}%)`}],{duration:Math.max(2,120/Math.max(1,v.zoomSpeed))*1000,iterations:Infinity,direction:'alternate',easing:'ease-in-out'})}
   B.getAnimations().forEach(a=>a.cancel());
   if(v.shake){const a=v.shake,pts=[];for(let k=0;k<8;k++)pts.push({transform:`translate(${((Math.random()*2-1)*a).toFixed(1)}px,${((Math.random()*2-1)*a).toFixed(1)}px)`});pts.push(pts[0]);
-    B.animate(pts,{duration:8000/Math.max(1,v.shakeSpeed),iterations:Infinity})}
+    B.animate(gapK(pts,8000/Math.max(1,v.shakeSpeed),v.shakeGap),{duration:8000/Math.max(1,v.shakeSpeed)+num(v.shakeGap,0)*1000,iterations:Infinity})}
   // flicker (irregular, like a failing light) and pulse (slow breathing light), both as a darkening layer
   const fk=$('#bgflk');fk.getAnimations().forEach(a=>a.cancel());fk.style.opacity='0';
-  if(v.flicker){const k=[];for(let n=0;n<12;n++)k.push({opacity:+(Math.random()<.35?v.flicker*(.5+Math.random()*.5):v.flicker*Math.random()*.15).toFixed(2)});k.push(k[0]);fk.animate(k,{duration:12000/Math.max(1,v.flickerSpeed),iterations:Infinity,easing:'steps(1)'})}
-  else if(v.pulse)fk.animate([{opacity:0},{opacity:v.pulse},{opacity:0}],{duration:12000/Math.max(1,v.pulseSpeed),iterations:Infinity,easing:'ease-in-out'});
+  if(v.flicker){const k=[];for(let n=0;n<12;n++)k.push({opacity:+(Math.random()<.35?v.flicker*(.5+Math.random()*.5):v.flicker*Math.random()*.15).toFixed(2)});k.push(v.flickerGap>0?{opacity:0}:k[0]);
+    const act=12000/Math.max(1,v.flickerSpeed);fk.animate(gapK(k,act,v.flickerGap).map(x=>({...x,easing:'steps(1)'})),{duration:act+num(v.flickerGap,0)*1000,iterations:Infinity})}
+  else if(v.pulse){const act=12000/Math.max(1,v.pulseSpeed);fk.animate(gapK([{opacity:0,easing:'ease-in-out'},{opacity:v.pulse,easing:'ease-in-out'},{opacity:0}],act,v.pulseGap),{duration:act+num(v.pulseGap,0)*1000,iterations:Infinity})}
   cancelAnimationFrame(warpRaf);
   if(v.warp>0&&!glw){const T=$('#warpt'),Dm=$('#warpd'),f0=v.warpSize;Dm.setAttribute('scale',String(v.warp*60));let last=0;
     const tick=t=>{warpRaf=requestAnimationFrame(tick);if(t-last<33)return;last=t;const s=t/1000*v.warpSpeed;T.setAttribute('baseFrequency',`${(f0*(1+.25*Math.sin(s))).toFixed(5)} ${(f0*(1+.25*Math.cos(s*.8))).toFixed(5)}`)};warpRaf=requestAnimationFrame(tick)}
@@ -1324,7 +1330,7 @@ function pSprite(id,size){
   const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);c.w=w;c.h=h;c.sz=sz;
   if(pSprites.size>600)pSprites.clear();pSprites.set(key,c);return c}
 /* built-in particles: drawn shapes, no images needed. Each shape/colour/size/softness/glow is drawn once and reused. */
-const P_LOOKS=[['glow','Glowing dot'],['dot','Soft dot'],['flake','Snowflake'],['spark','Sparkle (4-point star)'],['streak','Streak (rain, shooting stars)'],['petal','Petal'],['square','Confetti piece'],['ring','Bubble']];
+const P_LOOKS=[['glow','Glowing dot'],['dot','Soft dot'],['flake','Snowflake'],['spark','Sparkle (4-point star)'],['streak','Streak (rain, shooting stars)'],['petal','Petal'],['square','Confetti piece'],['ring','Bubble'],['star','Star (5-point)'],['heart','Heart'],['leaf','Leaf'],['drop','Raindrop / tear'],['ash','Ash flake (ragged)'],['feather','Feather'],['shard','Glass shard'],['smoke','Smoke puff']];
 const pLook=cfg=>cfg.look||((cfg.images||[]).length?'images':'glow');
 function hexHue(hex,deg){const n=parseInt((hex||'#ffffff').slice(1),16);let r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;
   const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;let h=0,s2=0;
@@ -1357,6 +1363,18 @@ function shapeSprite(look,color,soft,glow,size){
   else if(look==='square'){x.fillStyle=rgba(1);x.fillRect(-r*.6,-r*.32,r*1.2,r*.64)}
   else if(look==='ring'){x.strokeStyle=rgba(.85);x.lineWidth=Math.max(1,sz*.06);x.beginPath();x.arc(0,0,r*.92,0,7);x.stroke();
     x.shadowBlur=0;x.fillStyle=rgba(.12);x.fill();x.fillStyle='rgba(255,255,255,.7)';x.beginPath();x.ellipse(-r*.35,-r*.4,r*.18,r*.1,-.7,0,7);x.fill()}
+  else if(look==='star'){x.fillStyle=rgba(1);const k2=r*(.38+.12*soft);x.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?k2:r;x.lineTo(Math.cos(a)*q,Math.sin(a)*q)}x.closePath();x.fill()}
+  else if(look==='heart'){x.fillStyle=rgba(1);x.beginPath();x.moveTo(0,r*.85);x.bezierCurveTo(-r*1.25,-r*.05,-r*.55,-r*1.05,0,-r*.4);x.bezierCurveTo(r*.55,-r*1.05,r*1.25,-r*.05,0,r*.85);x.fill()}
+  else if(look==='leaf'){x.fillStyle=rgba(1);x.beginPath();x.moveTo(-r,0);x.quadraticCurveTo(-r*.1,-r*.95,r*.85,-r*.05);x.quadraticCurveTo(-r*.1,r*.95,-r,0);x.fill();
+    x.shadowBlur=0;x.strokeStyle='rgba(0,0,0,.25)';x.lineWidth=Math.max(.8,sz*.035);x.beginPath();x.moveTo(-r,0);x.lineTo(r*.8,-r*.04);for(const t of [-.45,-.05,.35]){x.moveTo(r*t,0);x.lineTo(r*t+r*.28,-r*.3);x.moveTo(r*t,0);x.lineTo(r*t+r*.28,r*.28)}x.stroke()}
+  else if(look==='drop'){const g=x.createLinearGradient(0,-r,0,r);g.addColorStop(0,rgba(.35));g.addColorStop(1,rgba(1));x.fillStyle=g;x.beginPath();x.moveTo(0,-r);x.bezierCurveTo(r*.2,-r*.45,r*.62,r*.05,r*.62,r*.36);x.arc(0,r*.36,r*.62,0,Math.PI);x.bezierCurveTo(-r*.62,r*.05,-r*.2,-r*.45,0,-r);x.fill();
+    x.shadowBlur=0;x.fillStyle='rgba(255,255,255,.6)';x.beginPath();x.ellipse(-r*.25,r*.3,r*.1,r*.2,.3,0,7);x.fill()}
+  else if(look==='ash'){x.fillStyle=rgba(1);x.beginPath();const n=9;for(let k=0;k<n;k++){const a=k/n*Math.PI*2,q=r*(.45+.55*Math.abs(Math.sin(k*2.7+1.3)));x.lineTo(Math.cos(a)*q,Math.sin(a)*q*.7)}x.closePath();x.fill()}
+  else if(look==='feather'){x.strokeStyle=rgba(.95);x.lineCap='round';x.lineWidth=Math.max(.8,sz*.03);x.beginPath();x.moveTo(-r,r*.1);x.quadraticCurveTo(0,-r*.08,r,-r*.05);x.stroke();
+    x.lineWidth=Math.max(.6,sz*.02);x.globalAlpha=.85;for(let k=0;k<14;k++){const t=-r*.75+k*r*.12,yy=-r*.02;x.beginPath();x.moveTo(t,yy);x.quadraticCurveTo(t+r*.12,yy-r*.2,t+r*.3,yy-r*.32*(1-Math.abs(k-7)/9));x.moveTo(t,yy);x.quadraticCurveTo(t+r*.12,yy+r*.2,t+r*.3,yy+r*.3*(1-Math.abs(k-7)/9));x.stroke()}x.globalAlpha=1}
+  else if(look==='shard'){const g=x.createLinearGradient(-r,-r,r,r);g.addColorStop(0,rgba(.95));g.addColorStop(.5,rgba(.35));g.addColorStop(1,rgba(.8));x.fillStyle=g;x.strokeStyle=rgba(1);x.lineWidth=Math.max(.6,sz*.025);
+    x.beginPath();x.moveTo(-r*.2,-r);x.lineTo(r*.55,-r*.15);x.lineTo(r*.1,r);x.lineTo(-r*.5,r*.25);x.closePath();x.fill();x.stroke()}
+  else if(look==='smoke'){x.shadowBlur=0;for(let k=0;k<5;k++){const a=k*1.3,q=r*.35,R2=r*(.45+.1*(k%3)),g=x.createRadialGradient(Math.cos(a)*q,Math.sin(a)*q,0,Math.cos(a)*q,Math.sin(a)*q,R2);g.addColorStop(0,rgba(.28*(1-soft*.4)));g.addColorStop(1,rgba(0));x.fillStyle=g;x.beginPath();x.arc(Math.cos(a)*q,Math.sin(a)*q,R2,0,7);x.fill()}}
   if(pSprites.size>600)pSprites.clear();pSprites.set(key,c);return c}
 const P_DEF={rate:3,speed:60,speedVar:.3,dir:90,spread:15,sway:0,swayRate:.3,curve:0,spin:0,size:24,sizeVar:.4,opacity:.9,flicker:0,life:0,origin:'edges',face:false,shakeRate:8,shakeAmt:3,sinkDelay:8,sinkFade:3,pcolor:'#ffffff',hueVar:0,soft:.5,glow:.3};
 const P_PRESETS={
@@ -1371,6 +1389,14 @@ const P_PRESETS={
   bubbles:['Bubbles, rising and wobbling',{rate:2.5,speed:45,speedVar:.4,dir:-90,spread:8,sway:18,swayRate:.4,curve:0,spin:0,size:22,sizeVar:.6,opacity:.8,flicker:0,life:0,origin:'edges',face:false,look:'ring',pcolor:'#bfe6ff',hueVar:0,soft:0.5,glow:0}],
   ash:['Ash / dust, blowing across',{rate:4,speed:35,speedVar:.5,dir:10,spread:20,sway:15,swayRate:.2,curve:10,spin:25,size:10,sizeVar:.6,opacity:.6,flicker:.2,life:0,origin:'edges',face:false,look:'dot',pcolor:'#9a9a9a',hueVar:0,soft:0.8,glow:0}],
   confetti:['Confetti, tumbling down',{rate:14,speed:150,speedVar:.4,dir:90,spread:20,sway:20,swayRate:.8,curve:0,spin:320,size:14,sizeVar:.4,opacity:1,flicker:0,life:0,origin:'edges',face:false,look:'square',pcolor:'#ff4d6d',hueVar:180,soft:0,glow:0}],
+  hearts:['Hearts, floating up',{rate:2,speed:40,speedVar:.4,dir:-90,spread:15,sway:20,swayRate:.3,curve:0,spin:15,size:22,sizeVar:.5,opacity:.9,flicker:0,life:6,origin:'edges',face:false,look:'heart',pcolor:'#ff4d7a',hueVar:10,soft:0,glow:.3}],
+  leaves:['Autumn leaves, tumbling down',{rate:2.5,speed:60,speedVar:.4,dir:110,spread:20,sway:50,swayRate:.25,curve:10,spin:140,size:26,sizeVar:.4,opacity:1,flicker:0,life:0,origin:'edges',face:false,look:'leaf',pcolor:'#d9822b',hueVar:25,soft:0,glow:0}],
+  tears:['Raindrops / tears, falling',{rate:8,speed:420,speedVar:.2,dir:90,spread:3,sway:0,swayRate:.3,curve:0,spin:0,size:12,sizeVar:.4,opacity:.7,flicker:0,life:0,origin:'edges',face:true,look:'drop',pcolor:'#9cc8ff',hueVar:0,soft:0,glow:0}],
+  ashfall:['Ash, falling after a fire',{rate:6,speed:30,speedVar:.5,dir:100,spread:30,sway:25,swayRate:.2,curve:15,spin:60,size:9,sizeVar:.6,opacity:.75,flicker:0,life:0,origin:'edges',face:false,look:'ash',pcolor:'#5c5652',hueVar:0,soft:0,glow:0}],
+  feathers:['Feathers, drifting down',{rate:1,speed:30,speedVar:.4,dir:95,spread:15,sway:60,swayRate:.18,curve:5,spin:40,size:36,sizeVar:.4,opacity:.95,flicker:0,life:0,origin:'edges',face:false,look:'feather',pcolor:'#ffffff',hueVar:0,soft:0,glow:0}],
+  glass:['Shattered glass, flying out',{rate:20,speed:500,speedVar:.5,dir:0,spread:180,sway:0,swayRate:.3,curve:0,spin:500,size:20,sizeVar:.6,opacity:1,flicker:.2,life:1.5,origin:'anywhere',face:false,look:'shard',pcolor:'#cfe8ff',hueVar:0,soft:0,glow:.3}],
+  smoke:['Smoke, rising slowly',{rate:2,speed:25,speedVar:.4,dir:-90,spread:20,sway:15,swayRate:.15,curve:10,spin:10,size:120,sizeVar:.5,opacity:.6,flicker:0,life:8,origin:'edges',face:false,look:'smoke',pcolor:'#bbbbbb',hueVar:0,soft:.5,glow:0}],
+  starfield:['Stars, twinkling',{rate:3,speed:0,speedVar:0,dir:0,spread:0,sway:0,swayRate:.3,curve:0,spin:0,size:10,sizeVar:.6,opacity:1,flicker:.5,life:3,origin:'anywhere',face:false,look:'star',pcolor:'#fff6d0',hueVar:10,soft:0,glow:.7}],
   stars:['Shooting stars, streaking across',{rate:.4,speed:700,speedVar:.3,dir:155,spread:10,sway:0,swayRate:.3,curve:0,spin:0,size:60,sizeVar:.4,opacity:1,flicker:0,life:0,origin:'edges',face:true,look:'streak',pcolor:'#ffffff',hueVar:0,soft:0.3,glow:0.6}],
 };
 const pc=(cfg,k)=>num(cfg[k],P_DEF[k]);
@@ -2758,9 +2784,9 @@ function renderPanel(){
      grp('FOG / MIST',nrow('Strength',o.fog,0,100,5,'%',v=>set({fog:v}),100),nrow('Drift speed',o.fogSpeed,1,200,1,'px/s',v=>set({fogSpeed:v})));
      grp('WARP (wavy, heat haze, underwater)',nrow('Intensity',o.warp,0,100,1,'%',v=>set({warp:v}),100),nrow('Speed',o.warpSpeed,0,3,.05,'×',v=>set({warpSpeed:v})),nrow('Ripple detail',o.warpSize,.5,30,.5,'',v=>set({warpSize:v}),1000));
      grp('CAMERA',nrow('Slow zoom',o.zoom,0,100,5,'%',v=>set({zoom:v}),100),nrow('Drift',o.drift,0,100,5,'%',v=>set({drift:v}),100),nrow('Zoom / drift speed',o.zoomSpeed,1,60,1,'',v=>set({zoomSpeed:v})),
-       nrow('Shake',o.shake,0,30,.5,'px',v=>set({shake:v})),nrow('Shake speed',o.shakeSpeed,1,40,1,'',v=>set({shakeSpeed:v})));
-     grp('LIGHT',nrow('Flicker (failing light)',o.flicker,0,100,5,'%',v=>set({flicker:v}),100),nrow('Flicker speed',o.flickerSpeed,1,30,1,'',v=>set({flickerSpeed:v})),
-       nrow('Pulse (slow breathing light)',o.pulse,0,100,5,'%',v=>set({pulse:v}),100),nrow('Pulse speed',o.pulseSpeed,1,20,.5,'',v=>set({pulseSpeed:v})),note('Flicker wins if both are on.'));
+       nrow('Shake',o.shake,0,30,.5,'px',v=>set({shake:v})),nrow('Shake speed',o.shakeSpeed,1,40,1,'',v=>set({shakeSpeed:v})),nrow('Pause between shakes',o.shakeGap,0,10,.1,'s',v=>set({shakeGap:v})));
+     grp('LIGHT',nrow('Flicker (failing light)',o.flicker,0,100,5,'%',v=>set({flicker:v}),100),nrow('Flicker speed',o.flickerSpeed,1,30,1,'',v=>set({flickerSpeed:v})),nrow('Pause between flickers',o.flickerGap,0,10,.1,'s',v=>set({flickerGap:v})),
+       nrow('Pulse (slow breathing light)',o.pulse,0,100,5,'%',v=>set({pulse:v}),100),nrow('Pulse speed',o.pulseSpeed,1,20,.5,'',v=>set({pulseSpeed:v})),nrow('Pause between pulses',o.pulseGap,0,10,.1,'s',v=>set({pulseGap:v})),note('Flicker wins if both are on.'));
      {const w=document.createElement('div');w.className='row';const s=document.createElement('select');s.style.flex='1';
       s.innerHTML=opts([...libOf('image'),...libOf('video').map(a=>({...a,name:'🎞 '+a.name}))],o.ov||'',[['','No overlay']]);s.onchange=()=>set({ov:s.value||null},true);w.append(s);
       const w2=document.createElement('div');w2.className='row';for(const [k,t] of [['image','Upload image / GIF'],['video','Upload video']])w2.append(b(t,async()=>{const id=await upload(k);if(id)set({ov:id},true)}));
