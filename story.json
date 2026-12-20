@@ -738,7 +738,8 @@
       "d": 30,
       "preset": "wobble",
       "amt": 0.05,
-      "spd": 0.5
+      "spd": 0.5,
+      "inf": true
      },
      {
       "type": "text",
