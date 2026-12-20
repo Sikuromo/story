@@ -839,7 +839,7 @@
     "sounds": []
    },
    "float": {
-    "mode": "off",
+    "mode": "on",
     "phrases": [],
     "rate": 0.6,
     "speed": 70,
