@@ -168,6 +168,8 @@ body.writing #text{display:none}
 #hud button{background:#0008;border:1px solid #fff3;border-radius:999px;width:40px;height:40px;display:grid;place-items:center;color:#fff}
 #tools{position:fixed;top:10px;right:12px;z-index:33;display:none;gap:8px}
 body.editor #tools{display:flex}
+#ver{position:fixed;right:10px;bottom:6px;z-index:33;display:none;font:11px/1.3 Inter,sans-serif;color:#fff;opacity:.4;background:#0006;padding:3px 8px;border-radius:6px;pointer-events:none}
+body.editor #ver{display:block}#ver.new{opacity:1;background:var(--acc);pointer-events:auto;cursor:pointer}
 #tools button{background:#000a;border:1px solid #fff3;border-radius:8px;padding:8px 12px;color:#fff}
 #tools .act{background:var(--acc);border-color:var(--acc)}
 #panel{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);z-index:32;background:var(--ui);border-left:1px solid var(--uiline);overflow:auto;padding:58px 16px 40px;transform:translateX(105%);transition:transform .3s;font-size:14px}
@@ -286,6 +288,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 <div id="volwarn" role="dialog"><div>🔊 Sound is really important in this story, so please make sure it's audible.<br><button class="big">OK</button></div></div>
 <div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button><button id="nbtn" title="Your notes (general and per page)">🗒 Notes</button></div>
 <div id="notes" role="dialog" aria-label="Notes"></div>
+<div id="ver"></div>
 <aside id="panel"></aside>
 <div id="menu"></div>
 <div id="cse"></div><div id="flib"></div><div id="crop"></div>
@@ -303,6 +306,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
+const BUILD='2026-12-20T11:41:13Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -3325,6 +3329,15 @@ function cseFields(it,list,save,rr){
     }
     upd();return g}
 $('#cbtn').onclick=openCse;
+
+/* ---------- site version (writer only, bottom right) ----------
+   Shows when the version of the site you're looking at was published, and checks every minute for a newer one. */
+{const fmt=t=>new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+ const V=$('#ver');V.textContent='Site version: '+fmt(BUILD);V.title='When this version of the site was published';
+ const check=async()=>{if(!document.body.classList.contains('editor')||document.hidden)return;
+   try{const t=await (await fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD='2026-12-20T11:41:13Z']+)'/.exec(t);
+     if(m&&m[1]>BUILD){V.classList.add('new');V.textContent=`Newer version out (${fmt(m[1])}) · click to refresh`;V.title='Refresh to load the new version of the site'}}catch(e){}};
+ V.onclick=()=>{if(V.classList.contains('new'))location.reload()};setTimeout(check,5000);setInterval(check,60000)}
 
 /* ---------- writer's notes ----------
    General notes plus a note per page, for the writer only. Kept on their own branch (writer-notes) of the repository,
