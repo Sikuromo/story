@@ -225,7 +225,17 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 .flu{font-size:12.5px;line-height:1.45;opacity:.85}.flu i{opacity:.7}
 #cse header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:-16px;background:#0d0c12;padding:10px 0;z-index:2}
 #cse h2{margin:0 auto 0 0;font-size:18px}
-.tl{margin:12px 0;border:1px solid var(--uiline);border-radius:8px;padding:10px;background:#0004}
+.tl{margin:12px 0;border:1px solid var(--uiline);border-radius:8px;padding:10px;background:#0004;position:relative;cursor:pointer;user-select:none;touch-action:none}
+.tph{position:absolute;top:4px;bottom:4px;width:2px;margin-left:-1px;background:#ff4d5a;pointer-events:none;box-shadow:0 0 6px #ff4d5a88}
+.tph::before{content:'';position:absolute;top:-2px;left:-5px;border:6px solid transparent;border-top-color:#ff4d5a}
+.cgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(340px,1fr);gap:18px;align-items:start}
+.cleft{position:sticky;top:var(--cht,60px);z-index:1;background:#0d0c12;padding-bottom:4px}
+.cpvbox{position:relative;width:min(100%,calc(50vh * var(--car,1.7778)));aspect-ratio:var(--car,1.7778);background:#000;border-radius:8px;outline:1px solid #fff2;cursor:pointer;margin:0 auto}
+.cpvbox .cpvh{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;opacity:.45;pointer-events:none}
+.cbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}.cbar #cpp{min-width:86px}.cbar #ctime{font:600 14px/1 ui-monospace,monospace;min-width:110px}
+#cut.pv{z-index:71;transform-origin:0 0;pointer-events:none;border-radius:0}#cut.pv #skip,#cut.pv #cclick{display:none}#cut.pv.none,#cut.pv.dim{background:#1a1820}
+.pvuse{flex:none;padding:6px 9px;font-size:12px}
+@media(max-width:1000px){.cgrid{grid-template-columns:1fr}.cpvbox{width:min(100%,calc(32vh * var(--car,1.7778)))}}
 .tlr{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;height:24px;font-size:12px}
 .tlt{position:relative;height:16px;background:#ffffff08;border-radius:3px}
 .tlb{position:absolute;top:0;bottom:0;border-radius:3px;min-width:4px}
@@ -382,14 +392,15 @@ function sfxWarm(id){if(!AC||!id||sfxReady[id]||!url(id))return;fxBuf(id).then(b
 function bufPlay(id,vol,bus,onEnd){const b=sfxReady[id];if(!b)return null;if(AC.state!=='running')AC.resume();
   const src=AC.createBufferSource();src.buffer=b;const g=AC.createGain();g.gain.value=clamp(vol,0,1.5);src.connect(g).connect(bus||sfxBus);
   const tr={id,g,el:{pause(){try{src.stop()}catch(e){}},removeAttribute(){},currentTime:0}};src.onended=()=>{try{g.disconnect()}catch(e){};onEnd&&onEnd(tr)};src.start();return tr}
+let cutQuiet=false;   // true while a cutscene preview fast-forwards to the playhead: skipped-over sounds stay silent
 function playSfx(id,vol=1){
-  if(!AC)return;if(AC.state!=='running')AC.resume();
+  if(!AC||cutQuiet)return;if(AC.state!=='running')AC.resume();
   {const t=bufPlay(id,vol);if(t)return t;sfxWarm(id)}
   const t=elTrack(id,sfxBus,false);t.g.gain.value=vol;t.el.play().catch(()=>{});
   t.el.onended=()=>{try{t.g.disconnect()}catch(e){}};return t;
 }
 function blip(id,vol=1){
-  if(!AC)return;
+  if(!AC||cutQuiet)return;
   if(id&&url(id)){const b=sfxReady[id];if(!b){sfxWarm(id);return}if(AC.state!=='running')AC.resume();
     const src=AC.createBufferSource(),g=AC.createGain();src.buffer=b;src.playbackRate.value=.94+Math.random()*.12;g.gain.value=clamp(num(vol,1),0,1.5);src.connect(g).connect(sfxBus);src.onended=()=>{try{g.disconnect()}catch(e){}};src.start();return}const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='square';o.frequency.value=880+Math.random()*120;
   g.gain.setValueAtTime(.025,t);g.gain.exponentialRampToValueAtTime(.0001,t+.04);o.connect(g).connect(sfxBus);o.start(t);o.stop(t+.05);
@@ -1619,22 +1630,29 @@ function letters(el,text,font,it){
 }
 // how long a cutscene takes to fade in: its own fade plus the fade-ins of whatever it shows straight away
 function cutIntro(c){let m=650;for(const it of c?.items||[]){const t=num(it.t,0);if(t<.35&&['image','video','text','boss'].includes(it.type))m=Math.max(m,(t+Math.max(0,num(it.fi,.5)))*1000+80)}return Math.min(m,4000)}
-function playCut(c){
+/* o.preview: plays inside the cutscene editor's preview box (no fade-in, no Skip / click-to-end, doesn't close at the end)
+   o.from: start at this many seconds in: everything before it is fast-forwarded (animations jump to where they'd be)
+   o.paused: show that moment, frozen */
+let cutPvStop=null;
+function playCut(c,o={}){const pv=!!o.preview;
   return new Promise(resolve=>{
     const cut=$('#cut'),stage=$('#cstage'),tx=$('#ctext'),cam=$('#cam');
     const items=c?.items||[];if(!items.length)return resolve();
     stage.innerHTML='';tx.innerHTML='';camClear()
-    cut.className='on '+(c.backdrop||'black');document.body.classList.add('cutting');
+    cut.className='on '+(c.backdrop||'black')+(pv?' pv':'');if(!pv){cut.style.transform='';document.body.classList.add('cutting')}
     $('#skip').style.display=c.skip===false?'none':'';
-    cut.animate([{opacity:0},{opacity:1}],{duration:600,easing:'ease-out'});   // eases in (e.g. after a title card) instead of popping up
+    if(!pv)cut.animate([{opacity:0},{opacity:1}],{duration:600,easing:'ease-out'});   // eases in (e.g. after a title card) instead of popping up
     $('#cclick').classList.remove('on');
     const timers=[],media=[],fxL=[];let done=false;let waitVideos=[];
-    const at=(s,f)=>timers.push(setTimeout(f,s*1000));
+    // events are collected first (ff), so a preview can start part-way through; V = the cutscene time 'now'
+    let V=0,ff=true;const Q=[];
+    const at=(s,f)=>{const te=V+s;if(ff)Q.push([te,f]);else if(!o.paused)timers.push(setTimeout(()=>{V=te;f()},Math.max(0,s)*1000))};
     let offClick=null;
     const finish=()=>{if(done)return;done=true;timers.forEach(clearTimeout);offClick&&offClick();$('#cclick').classList.remove('on');for(const S of fxL)runLayer(S,null,'float');media.forEach(m=>{try{m.pause?.()}catch(e){}});
       cut.style.transition='opacity .5s';cut.style.opacity='0';
       setTimeout(()=>{cut.className='';cut.style.opacity='';cut.style.transition='';stage.innerHTML='';tx.innerHTML='';camClear();document.body.classList.remove('cutting');resolve()},500)};
-    cutAbort=()=>{media.forEach(m=>{if(m.g)ramp(m.g,0,.3)});finish()};
+    if(pv)cutPvStop=()=>{if(done)return;done=true;timers.forEach(clearTimeout);media.forEach(m=>{try{m.pause?.()}catch(e){}});stage.innerHTML='';tx.innerHTML='';camClear();cut.className='';cut.style.opacity='';resolve()};
+    else cutAbort=()=>{media.forEach(m=>{if(m.g)ramp(m.g,0,.3)});finish()};
     items.forEach((it,ci)=>{
       const t=num(it.t,0),d=Math.max(.05,num(it.d,2)),fi=Math.max(0,num(it.fi,.5)),fo=Math.max(0,num(it.fo,.5));
       if(it.type==='sfx'&&it.asset)at(t,()=>{const s=playSfx(it.asset,num(it.vol,1));if(s){media.push(s.el);s.el.pause&&0}});
@@ -1653,13 +1671,13 @@ function playCut(c){
         const v=take('v',it.asset)||xo(document.createElement('video'));v.className='cvid';if(!v.getAttribute('src'))v.src=url(it.asset);v.playsInline=true;v.preload='auto';v.muted=muted;v.dataset.vol=clamp(num(it.vol,1),0,1);v.volume=v.dataset.vol*rVol;
         v.style.objectFit=it.fit||'cover';stage.appendChild(v);media.push(v);
         const full=!num(it.d,0)&&!it.inf;if(it.inf)v.loop=true;
-        at(t,()=>{v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});v.animate([{opacity:0},{opacity:1}],{duration:fi*1000||1,fill:'forwards'});
+        at(t,()=>{v.dataset.vt=V;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});v.animate([{opacity:0},{opacity:1}],{duration:fi*1000||1,fill:'forwards'});
           if(full){const p=new Promise(r=>{v.onended=r;v.onerror=r});waitVideos.push(p);p.then(()=>v.animate([{opacity:1},{opacity:0}],{duration:fo*1000||1,fill:'forwards'}))}
           else if(!it.inf)at(Math.max(0,d-fo),()=>v.animate([{opacity:1},{opacity:0}],{duration:fo*1000||1,fill:'forwards'}));
         });
       }
       if(it.type==='camera')at(t,()=>camMove(cam,it.preset,num(it.amt,1),d,num(it.spd,1),camOpts(it)));
-      if(CUT_FX[it.type]&&it.cfg){const F=CUT_FX[it.type],S=tlayer('cut_'+ci),cfg={...it.cfg,mode:'on',over:true,sink:false,delayOn:false};S.card=false;
+      if(CUT_FX[it.type]&&it.cfg&&!pv){const F=CUT_FX[it.type],S=tlayer('cut_'+ci),cfg={...it.cfg,mode:'on',over:true,sink:false,delayOn:false};S.card=false;
         const ok=F.kind==='particle'?(pLook(cfg)!=='images'||(cfg.images||[]).some(id=>url(id))):(cfg.phrases||[]).length;
         if(ok){fxL.push(S);at(t,()=>runLayer(S,cfg,F.kind));if(num(it.d,0)>0)at(t+num(it.d,0),()=>runLayer(S,null,F.kind))}}
       if(it.type==='text'){
@@ -1689,12 +1707,23 @@ function playCut(c){
       }
     });
     const len=sceneLen(c);
-    if(c.clickEnd){
+    if(pv);
+    else if(c.clickEnd){
       // the cutscene stays on its last moment until the reader clicks (or presses a key), allowed after 'clickAfter' seconds
       at(Math.max(0,num(c.clickAfter,len)),()=>{$('#cclick').classList.add('on');
         const go=e=>{if(e.type==='keydown'&&!/Enter| |Escape|Arrow/.test(e.key))return;if(e.target?.closest?.('#skip'))return;e.preventDefault?.();e.stopPropagation?.();finish()};
         cut.addEventListener('click',go);addEventListener('keydown',go,true);offClick=()=>{cut.removeEventListener('click',go);removeEventListener('keydown',go,true)}})}
     else at(len,()=>Promise.all(waitVideos).then(finish));
+    // run everything up to the start time now (in order), moving each animation on to where it would be by then
+    const T=Math.max(0,num(o.from,0)),trk=new Map(),inCut=()=>document.getAnimations().filter(a=>{const e=a.effect?.target;return e&&e!==cut&&cut.contains(e)});
+    const adv=v=>{for(const [a,s0] of trk)if(a.playState!=='idle')try{a.currentTime=(v-s0)*1000}catch(e){}};
+    for(;;){let k=-1;for(let i=0;i<Q.length;i++)if(Q[i][0]<=T&&(k<0||Q[i][0]<Q[k][0]))k=i;if(k<0)break;
+      const [te,f]=Q.splice(k,1)[0];V=te;
+      if(T>0){adv(te);const b=new Set(inCut());cutQuiet=true;try{f()}finally{cutQuiet=false}for(const a of inCut())if(!b.has(a))trk.set(a,te)}else f()}
+    V=T;ff=false;
+    if(T>0){adv(T);for(const m of media)if(m.tagName==='VIDEO'&&m.dataset.vt!=null){const d=T-+m.dataset.vt;try{m.currentTime=m.loop&&m.duration?d%m.duration:d}catch(e){}}}
+    if(o.paused){for(const a of inCut())a.pause();media.forEach(m=>{try{m.pause?.()}catch(e){}})}
+    else for(const [te,f] of Q)timers.push(setTimeout(()=>{V=te;f()},(te-T)*1000));
   });
 }
 /* Camera effects stack: each kind of effect has its own layer, nested inside the others, so a shake, a pan,
@@ -3113,7 +3142,33 @@ function bossHint(it){const ls=bossLines(it),sp=clamp(num(it.speed,18),1,200),st
 const CSE_MAX={t:300,d:300},CSE_RNG={t:[0,30,.1],d:[0,30,.1],x:[0,100,1],y:[0,100,1],w:[5,200,1],fi:[0,5,.05],fo:[0,5,.05],s0:[.2,3,.01],s1:[.2,3,.01],
   amt:[0,5,.1],spd:[.1,5,.1],size:[8,200,1],speed:[1,120,1],pz:[0,3,.1],hold:[0,30,.1],stagger:[0,20,.05],gap:[0,10,.05],ease:[0,1,.05],bevery:[1,6,1],scx:[0,40,.5],scy:[0,40,.5],mw:[0,100,1],lh:[.8,3,.05]};
 let cseItems=null,csePage=null;
-function openCse(){const p=pageAt(cur);if(!p)return;csePage=p.id;cseItems=JSON.parse(JSON.stringify(p.cut?.items||[]));$('#cse').classList.add('on');renderCse()}
+function openCse(){const p=pageAt(cur);if(!p)return;csePage=p.id;cseItems=JSON.parse(JSON.stringify(p.cut?.items||[]));pvT=0;pvPlay=false;$('#cse').classList.add('on');renderCse();cancelAnimationFrame(pvRaf);pvLoop()}
+/* ---------- live preview in the cutscene editor ----------
+   The real cutscene player draws into a miniature of the screen over the preview box (scaled down, so it looks exactly
+   as it will full-screen). Seeking replays it from the start, fast-forwarded to the playhead. */
+let pvT=0,pvPlay=false,pvT0=0,pvRaf=0,pvTm=0;
+const pvCut=()=>({...(pages[csePage]?.cut||{}),items:cseItems});
+function pvPlace(){const W=$('#cse'),box=W.querySelector('.cpvbox'),cut=$('#cut');if(!box||!cut.classList.contains('pv'))return;
+  const r=box.getBoundingClientRect();cut.style.transform=`translate(${r.left}px,${r.top}px) scale(${r.width/innerWidth})`;
+  const h=W.querySelector('header').getBoundingClientRect().bottom;   // hide whatever has scrolled up under the header
+  cut.style.clipPath=r.top<h?`inset(${(h-r.top)/(r.width/innerWidth)}px 0 0 0)`:''}
+function pvRun(){clearTimeout(pvTm);cutPvStop?.();cutPvStop=null;if(!cseOn())return;
+  const c=pvCut(),L=sceneLen(c);pvT=clamp(pvT,0,L);if(pvPlay){pvT0=performance.now()-pvT*1000;audioInit()}
+  const h=$('#cse .cpvh');if(h)h.style.display=c.items.length?'none':'';
+  playCut(c,{preview:true,from:pvT,paused:!pvPlay});pvPlace();pvShow()}
+const pvSoon=()=>{clearTimeout(pvTm);pvTm=setTimeout(()=>{if(pvPlay)pvT=(performance.now()-pvT0)/1000;pvRun()},150)};
+function pvToggle(){const L=sceneLen(pvCut());if(!pvPlay&&pvT>=L-.02)pvT=0;else if(pvPlay)pvT=(performance.now()-pvT0)/1000;pvPlay=!pvPlay;pvRun()}
+function pvSeek(t){pvT=Math.max(0,t);pvRun()}
+function pvEnd(){cancelAnimationFrame(pvRaf);clearTimeout(pvTm);pvPlay=false;cutPvStop?.();cutPvStop=null;const c=$('#cut');c.style.transform='';c.style.clipPath=''}
+function pvShow(){const W=$('#cse'),L=Math.max(1,sceneLen(pvCut())),ph=W.querySelector('.tph'),r=W.querySelector('.ruler');
+  if(ph&&r){const tl=W.querySelector('.tl').getBoundingClientRect(),rr=r.getBoundingClientRect();ph.style.left=(rr.left-tl.left+rr.width*clamp(pvT/L,0,1))+'px'}
+  const tm=W.querySelector('#ctime');if(tm)tm.textContent=`${pvT.toFixed(2)} / ${sceneLen(pvCut()).toFixed(2)} s`;
+  const b=W.querySelector('#cpp');if(b){const t=pvPlay?'❚❚ Pause':'▶ Play';if(b.textContent!==t)b.textContent=t}}
+function pvLoop(){if(!cseOn()){pvEnd();return}pvRaf=requestAnimationFrame(pvLoop);const W=$('#cse');
+  W.style.setProperty('--cht',(W.querySelector('header')?.offsetHeight||60)-16+'px');W.style.setProperty('--car',(innerWidth/innerHeight).toFixed(4));
+  if(pvPlay){pvT=(performance.now()-pvT0)/1000;const L=sceneLen(pvCut());if(pvT>=L){pvT=L;pvPlay=false;pvRun()}}
+  pvPlace();pvShow()}
+addEventListener('keydown',e=>{if(e.key===' '&&cseOn()&&!e.target.closest?.('input,textarea,select,button,[contenteditable]')){e.preventDefault();pvToggle()}});
 // the cutscene editor works on its own copy of the items, so after undo/redo it reloads them from the page
 const cseOn=()=>$('#cse').classList.contains('on');
 function cseSync(){if(!cseOn())return;const p=pages[csePage];if(!p){$('#cse').classList.remove('on');return}
@@ -3124,17 +3179,20 @@ function drawTimeline(){
   const L=Math.max(1,sceneLen(c));const step=L>30?5:L>10?2:1;
   let h='<div class="ruler">';for(let s=0;s<=L;s+=step)h+=`<span style="left:${s/L*100}%">${s}s</span>`;h+='</div>';
   cseItems.forEach((it,k)=>{const a=num(it.t,0),e=it.inf?Math.max(itemEnd(it),L):itemEnd(it);h+=`<div class="tlr"><span>${k+1}. ${esc(TYPES[it.type])}</span><div class="tlt"><div class="tlb" style="left:${a/L*100}%;width:${Math.max(.5,(e-a)/L*100)}%;background:${COLORS[it.type]}"></div></div></div>`});
-  if(!cseItems.length)h+='<p class="note">Add items below. Each item has a start time; the timeline shows when each one plays.</p>';
-  tl.innerHTML=h;
+  if(!cseItems.length)h+='<p class="note">Add items. Each item has a start time; the timeline shows when each one plays.</p>';
+  tl.innerHTML=h+'<div class="tph"></div>';pvSoon();
 }
 function renderCse(){
   const W=$('#cse'),p=pages[csePage];const c=p?.cut||{};
   W.innerHTML=`<header><h2>Cutscene · page ${order().indexOf(csePage)+1}</h2>
   <label class="row" style="margin:0">Backdrop <select id="cbd"><option value="black">Black</option><option value="dim">Dimmed page</option><option value="none">See-through</option></select></label>
   <label class="row" style="margin:0">Length (s) <input id="clen" class="inp" type="number" min="0" step="0.5" style="width:80px" value="${num(c.len,0)}"></label>
-  <button class="big" id="cprev" style="padding:9px 18px">▶ Preview</button><button class="ghost" id="cundo" title="Undo (Ctrl+Z)">↶ Undo</button><button class="ghost" id="credo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button><button class="ghost" id="cclose">Close</button></header>
-  <div class="note">Length 0 = ends when the last item ends. Camera effects move the images and videos (text isn't moved), and different kinds of effect (pan, tilt, shake, wobble, blur, flash) combine when they overlap.</div>
-  <div class="row" id="copts"></div><div class="tl"></div><div class="row" id="cadd"></div><div class="items"></div>`;
+  <button class="ghost" id="cprev" title="Watch it full screen, as a reader will">⛶ Full-screen preview</button><button class="ghost" id="cundo" title="Undo (Ctrl+Z)">↶ Undo</button><button class="ghost" id="credo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button><button class="ghost" id="cclose">Close</button></header>
+  <div class="cgrid"><div class="cleft"><div class="cpvbox" title="Click to play / pause"><div class="cpvh">Add items to see the cutscene here</div></div>
+  <div class="cbar"><button class="big" id="cpp" style="padding:8px 14px">▶ Play</button><button class="ghost" id="cstart" title="Back to the start">⏮</button><span id="ctime">0.00 s</span><span class="note" style="margin:0">Space plays / pauses. Click or drag the timeline to jump; the preview updates as you edit.</span></div>
+  <div class="tl"></div></div>
+  <div class="cright"><div class="note">Length 0 = ends when the last item ends. Camera effects move the images and videos (text isn't moved), and different kinds of effect (pan, tilt, shake, wobble, blur, flash) combine when they overlap. Floating text / particles inside a cutscene only show in the full-screen preview.</div>
+  <div class="row" id="copts"></div><div class="row" id="cadd"></div><div class="items"></div></div></div>`;
   {const o=W.querySelector('#copts'),setC=(patch,re)=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,...patch}});if(re){const y=W.scrollTop;renderCse();W.scrollTop=y}else drawTimeline()};
    const ck=(k,label,on,re)=>{const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox"${on?' checked':''}> ${label}`;l.querySelector('input').onchange=e=>setC({[k]:e.target.checked},re);o.append(l)};
    ck('replay','Replay when the reader comes back to this page',c.replay!==false);
@@ -3148,8 +3206,14 @@ function renderCse(){
   W.querySelector('#cbd').onchange=e=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,backdrop:e.target.value}})};
   W.querySelector('#clen').onchange=e=>{savePage(csePage,{cut:{...(pages[csePage].cut||{}),items:cseItems,len:Math.max(0,num(e.target.value,0))}});drawTimeline()};
   W.querySelector('#cundo').onclick=undo;W.querySelector('#credo').onclick=redo;
-  W.querySelector('#cclose').onclick=()=>{W.classList.remove('on');renderPanel()};
-  W.querySelector('#cprev').onclick=async()=>{audioInit();W.classList.remove('on');await playCut({...(pages[csePage].cut||{}),items:cseItems});W.classList.add('on')};
+  W.querySelector('#cclose').onclick=()=>{pvEnd();W.classList.remove('on');renderPanel()};
+  W.querySelector('#cprev').onclick=async()=>{audioInit();pvPlay=false;cutPvStop?.();cutPvStop=null;W.classList.remove('on');await playCut({...(pages[csePage].cut||{}),items:cseItems});W.classList.add('on');pvRun()};
+  W.querySelector('#cpp').onclick=pvToggle;W.querySelector('.cpvbox').onclick=pvToggle;W.querySelector('#cstart').onclick=()=>pvSeek(0);
+  {const tl=W.querySelector('.tl'),tAt=e=>{const r=tl.querySelector('.ruler').getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*Math.max(1,sceneLen(pvCut()))};
+   let drag=false,pend=null;
+   tl.onpointerdown=e=>{if(e.button)return;drag=true;tl.setPointerCapture(e.pointerId);pvPlay=false;pvSeek(tAt(e))};
+   tl.onpointermove=e=>{if(!drag)return;const t=tAt(e);pvT=t;if(!pend)pend=requestAnimationFrame(()=>{pend=null;pvSeek(pvT)})};
+   tl.onpointerup=tl.onpointercancel=()=>{drag=false}}
   const add=W.querySelector('#cadd');
   for(const k in TYPES){const x=document.createElement('button');x.className='ghost';x.textContent='+ '+TYPES[k];x.style.borderColor=COLORS[k]+'88';
     x.onclick=()=>{const last=cseItems.length?Math.max(...cseItems.map(itemEnd)):0;histCommit();cseItems.push({type:k,...DEF[k],t:+(k==='camera'||k==='sfx'?0:last).toFixed(1)});saveCse();histCommit();renderCse();W.querySelector('.items').lastElementChild?.scrollIntoView({behavior:'smooth',block:'nearest'})};add.append(x)}
@@ -3194,6 +3258,8 @@ function cseFields(it,list,save,rr){
         let [mn,mx,st]=CSE_RNG[key]||[0,10,.1];const v=it[key]==null&&dflt?num(dflt(it),0):num(it[key],0),l=document.createElement('div');l.className='full csl';if(CSE_MAX[key]&&v>mx)mx=CSE_MAX[key];
         l.innerHTML=`<div class="note" style="margin:0 0 2px">${esc(label)}</div><div class="cslr"><input type="range" min="${mn}" max="${mx}" step="${st}" value="${clamp(v,mn,mx)}"><input class="inp" type="number" step="${st}" value="${v}"></div>`;
         const r=l.querySelector('input[type=range]'),n=l.querySelector('input[type=number]');
+        if(key==='t'&&!/after the image/.test(label)){const b=document.createElement('button');b.className='ghost pvuse';b.textContent='⏱ Playhead';b.title='Start this at the preview\'s current time';
+          b.onclick=()=>{const x=+pvT.toFixed(2);if(x>mx){mx=CSE_MAX[key]||x;r.max=mx}n.value=x;r.value=x;set(x)};l.querySelector('.cslr').append(b)}
         if(hint){const h=Object.assign(document.createElement('div'),{className:'note'});h.style.margin='3px 0 0';l.append(h);hints.push(()=>{h.textContent=hint(it)})}
         r.oninput=()=>{n.value=r.value;const o=it[key];it[key]=+r.value;upd();it[key]=o};r.onchange=()=>set(+r.value);n.onchange=()=>{let x=num(n.value,0);if(CSE_MAX[key]){x=clamp(x,0,CSE_MAX[key]);n.value=x;if(x>mx){mx=CSE_MAX[key];r.max=mx}}r.value=clamp(x,mn,mx);set(x)};
         g.append(l);continue}
