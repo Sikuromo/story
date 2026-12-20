@@ -71,6 +71,7 @@ body.navlock .side .sq{opacity:.35}
 #box{flex:1;min-height:0;overflow:hidden;padding:4px 28px 4px;margin-bottom:42px;scrollbar-width:thin}
 /* short pages can sit in the middle of the page instead of at the top (auto margins never push text off the top) */
 body:not(.writing) #box.vc{display:flex;flex-direction:column}body:not(.writing) #box.vc #text{margin:auto;width:100%}#box.vc #text>:last-child{margin-bottom:0}
+.bul{display:block;padding-left:1.25em;text-indent:-1.25em}.bdot{display:inline-block;width:1.25em;text-indent:0}
 #text,.mtext{font-family:var(--font,serif);font-size:var(--fs);line-height:1.95;max-width:80ch;margin:0 auto}
 #text p,.mtext p{margin:0 0 1.45em;overflow-wrap:break-word}
 #text p.gap,.mtext p.gap{margin:0;line-height:1.5em}
@@ -340,14 +341,22 @@ function render(src){
     if(pi%2){for(let k=p.length-2;k>0;k--)out+='<p class="gap">&nbsp;</p>';continue}
     if(/^\s*(-{3,}|_{3,})\s*$/.test(p)){out+='<hr class="brk">';continue}   // a line of --- or ___ on its own is a divider line
     let o=stack.map(openTag).join('');
-    const h=inline(esc(p)).replace(/\n/g,'<br>');
-    for(const part of h.split(/(\[f:[^\]<\n]{1,60}\]|\[s:[\d.]{1,5}\]|\[c:#[0-9a-fA-F]{6}\]|\[h:#[0-9a-fA-F]{8}\]|\[\/[fsch]\])/)){
-      if(/^\[[fsch]:/.test(part)){const t={k:part[1],v:part.slice(3,-1)};stack.push(t);o+=openTag(t)}
-      else if(/^\[\/[fsch]\]$/.test(part)){
-        const i=stack.map(t=>t.k).lastIndexOf(part[2]);
-        if(i>=0){const above=stack.splice(i);above.shift();o+='</span>'.repeat(above.length+1)+above.map(openTag).join('');stack.push(...above)}
-      } else o+=part;
-    }
+    // a line starting with "- " (dash then a space) is a bullet point: its wrapped lines stay indented after the bullet.
+    // (a dash with no space after it, like cut-off speech "-pranks on me", stays plain text)
+    const lines=p.split('\n');
+    lines.forEach((ln,li)=>{
+      const bul=/^- /.test(ln),h=inline(esc(bul?ln.slice(2):ln));
+      if(bul)o+='</span>'.repeat(stack.length)+'<span class="bul"><span class="bdot">•</span>'+stack.map(openTag).join('');
+      else if(li&&!/^- /.test(lines[li-1]))o+='<br>';
+      for(const part of h.split(/(\[f:[^\]<\n]{1,60}\]|\[s:[\d.]{1,5}\]|\[c:#[0-9a-fA-F]{6}\]|\[h:#[0-9a-fA-F]{8}\]|\[\/[fsch]\])/)){
+        if(/^\[[fsch]:/.test(part)){const t={k:part[1],v:part.slice(3,-1)};stack.push(t);o+=openTag(t)}
+        else if(/^\[\/[fsch]\]$/.test(part)){
+          const i=stack.map(t=>t.k).lastIndexOf(part[2]);
+          if(i>=0){const above=stack.splice(i);above.shift();o+='</span>'.repeat(above.length+1)+above.map(openTag).join('');stack.push(...above)}
+        } else o+=part;
+      }
+      if(bul)o+='</span>'.repeat(stack.length)+'</span>'+stack.map(openTag).join('');
+    });
     out+=`<p>${o}${'</span>'.repeat(stack.length)}</p>`;
   }
   return out;
