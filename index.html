@@ -650,12 +650,16 @@ function applyBright(i){
 /* Brightness changes are played frame by frame with the same "ease" curve and duration as the page-opacity fade,
    and as ONE number: above 100% it brightens the picture, below 100% a black layer darkens it. Done as two separate
    CSS fades, a change like 200% → 0% darkened much faster than the page faded, so the two looked out of step. */
-let brNow=null,brRaf=0;
+let brNow=null,brRaf=0,brTo=null;
 function cssEase(x){   // cubic-bezier(.25,.1,.25,1), the CSS "ease" curve
   let lo=0,hi=1,t=x;for(let k=0;k<20;k++){t=(lo+hi)/2;const bx=3*.25*t*(1-t)*(1-t)+3*.25*t*t*(1-t)+t*t*t;if(bx<x)lo=t;else hi=t}
   return 3*.1*t*(1-t)*(1-t)+3*1*t*t*(1-t)+t*t*t}
 function brApply(v){const r=document.documentElement.style;brNow=v;r.setProperty('--bgb',String(v));r.setProperty('--bgbh',String(Math.max(1,v)));r.setProperty('--bgdim',String(Math.max(0,1-v)))}
-function setBright(b,dur){cancelAnimationFrame(brRaf);
+function brPin(){const on=[...document.querySelectorAll('.bgl')].filter(e=>+getComputedStyle(e).opacity>0),d=$('#bgdim');
+  for(const e of on)e.style.filter=getComputedStyle(e).filter;if(d)d.style.opacity=getComputedStyle(d).opacity;
+  if(brTo!=null){cancelAnimationFrame(brRaf);brApply(brTo)}
+  return ()=>{for(const e of on)e.style.filter='';if(d)d.style.opacity=''}}
+function setBright(b,dur){cancelAnimationFrame(brRaf);brTo=b;
   if(brNow==null||dur<=0||Math.abs(b-brNow)<.001){brApply(b);return}
   const b0=brNow,t0=performance.now(),step=t=>{const k=Math.min(1,(t-t0)/dur);brApply(b0+(b-b0)*cssEase(k));if(k<1)brRaf=requestAnimationFrame(step)};brRaf=requestAnimationFrame(step)}
 function setBgVars(i){const r=document.documentElement.style;r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
@@ -1103,10 +1107,13 @@ async function bgReveal(id,quick,link){
       return}
     if(link){flashSet(id);document.body.classList.remove('undercard');st.style.opacity='1'}setBgLayer(id);return}
   document.body.classList.add('bgrev');tlRun();
+  // a new picture comes in at its own brightness straight away, and the old one keeps its brightness while it's still
+  // showing (before, a brightness change played on the outgoing picture during the reveal, like a flicker of light)
+  const pin=brPin();
   if(link&&link.sharp){await link.sharp}
   else{await bgLoad(id);document.body.classList.remove('undercard');flashSet(id);st.style.opacity='0';await fadeEl(B,0,1,650);await fadeEl(F,0,1,900,'ease-in-out')}
   B.getAnimations().forEach(a=>a.cancel());B.style.opacity='0';
-  setBgLayer(id,true);
+  setBgLayer(id,true);pin();
   await sleep(clamp(num(meta?.bgHold,0.4),0,10)*1000);
   $('#box').scrollTop=0;showText();
   st.style.transition='opacity .7s ease';st.style.opacity='1';
