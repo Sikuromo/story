@@ -54,19 +54,6 @@
    }
   ],
   "fonts": [],
-  "title": "The Book of Clément Hermón",
-  "flip": null,
-  "xf": 3,
-  "blur": 6,
-  "fs": 20,
-  "layout": 4,
-  "tlayers": [
-   {
-    "id": "zaeqiaj79oaw",
-    "name": "Floating images",
-    "kind": "particle"
-   }
-  ],
   "pages": [
    "95t0uins151k",
    "juxeo9343z53",
@@ -94,6 +81,19 @@
    "nsjaa9ow6vc7",
    "t9rhyo127z4n",
    "5b3zjtlj2qsj"
+  ],
+  "title": "The Book of Clément Hermón",
+  "flip": null,
+  "xf": 3,
+  "blur": 6,
+  "fs": 20,
+  "layout": 4,
+  "tlayers": [
+   {
+    "id": "zaeqiaj79oaw",
+    "name": "Floating images",
+    "kind": "particle"
+   }
   ]
  },
  "pages": {
@@ -839,7 +839,7 @@
     "sounds": []
    },
    "float": {
-    "mode": "on",
+    "mode": "off",
     "phrases": [
      "Diddy lost his way....",
      "Forsaken, diddy is...",
