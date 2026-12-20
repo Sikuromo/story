@@ -54,6 +54,19 @@
    }
   ],
   "fonts": [],
+  "title": "The Book of Clément Hermón",
+  "flip": null,
+  "xf": 3,
+  "blur": 6,
+  "fs": 20,
+  "layout": 4,
+  "tlayers": [
+   {
+    "id": "zaeqiaj79oaw",
+    "name": "Floating images",
+    "kind": "particle"
+   }
+  ],
   "pages": [
    "95t0uins151k",
    "juxeo9343z53",
@@ -81,24 +94,6 @@
    "nsjaa9ow6vc7",
    "t9rhyo127z4n",
    "5b3zjtlj2qsj"
-  ],
-  "title": "The Book of Clément Hermón",
-  "flip": null,
-  "xf": 3,
-  "blur": 6,
-  "fs": 20,
-  "layout": 4,
-  "tlayers": [
-   {
-    "id": "zaeqiaj79oaw",
-    "name": "Floating images",
-    "kind": "particle"
-   },
-   {
-    "id": "z70owu6snkhs",
-    "name": "Text category 4",
-    "kind": "float"
-   }
   ]
  },
  "pages": {
@@ -895,14 +890,6 @@
     "float": "{\"mode\":\"off\",\"phrases\":[],\"rate\":0.6,\"speed\":70,\"size\":24,\"color\":\"#ffffff\"}",
     "still": "{\"mode\":\"off\"}",
     "tx_zaeqiaj79oaw": "{\"mode\":\"on\",\"images\":[],\"rate\":51.9,\"speed\":205,\"speedVar\":0.1,\"dir\":120,\"spread\":0,\"sway\":82,\"swayRate\":0.25,\"curve\":0,\"spin\":15,\"size\":8,\"sizeVar\":0.25,\"opacity\":0,\"flicker\":0.15,\"life\":5.5,\"origin\":\"edges\",\"face\":false,\"shakeRate\":8,\"shakeAmt\":3,\"sinkDelay\":8,\"sinkFade\":12.3,\"pcolor\":\"#ffffff\",\"hueVar\":0,\"soft\":1,\"glow\":0,\"over\":false,\"look\":\"flake\",\"sink\":true,\"shake\":false}"
-   },
-   "tx_z70owu6snkhs": {
-    "mode": "on",
-    "phrases": [],
-    "rate": 0.6,
-    "speed": 70,
-    "size": 24,
-    "color": "#ffffff"
    }
   },
   "twbmaw4ty4g3": {
