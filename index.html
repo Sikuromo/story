@@ -92,8 +92,8 @@ body.writing #text{display:none}
 #cut.on{display:block}
 #cut.black{background:#000}#cut.dim{background:#000a}
 #cam,#camT,#camS,#camW,#camWF,#camF,.cl{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform}
-/* blur/colour layers get their own GPU layer too, so a pan or shake over a blurred picture just moves the already-blurred image */
-#camF,#camWF,.cimg .cl{will-change:transform,filter}#cut{contain:strict}#cfl,#cvig{will-change:opacity}
+/* (no permanent will-change:filter on the blur layers: each one became an extra full-screen surface every frame, which made pans stutter) */
+#cut{contain:strict}#cfl,#cvig{will-change:opacity}
 #cvig,.cvg{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent var(--vs,45%),var(--vc,#000) 100%)}
 .cfx{position:absolute;inset:0;pointer-events:none;opacity:0;-webkit-mask-size:100% 100%;mask-size:100% 100%}
 #cfl{position:absolute;inset:0;pointer-events:none;opacity:0;background:#000}
@@ -1069,7 +1069,7 @@ async function bgReveal(id,quick,link){
   st.style.transition='opacity .7s ease';st.style.opacity='1';
   tlLiteUntil=performance.now()+950;   // the page fades in with opacity only: blurring the whole page every frame was the slow part
   await fadeEl(F,1,0,900,'ease-in-out');
-  F.getAnimations().forEach(a=>a.cancel());F.style.opacity='0';document.body.classList.remove('undercard','bgrev');st.style.transition='';tlTurnAt=tnow();
+  F.getAnimations().forEach(a=>a.cancel());F.style.opacity='0';document.body.classList.remove('undercard','bgrev');st.style.transition='';tlTurnAt=tnow();tlTurnReal=performance.now();
 }
 
 /* ---------- floating phrases ---------- */
@@ -1079,9 +1079,11 @@ async function bgReveal(id,quick,link){
 const TL={};
 function tlayer(field){return TL[field]||(TL[field]={field,key:'null',T:null,bag:[],items:[]})}
 function textFields(){return [['float','float'],['still','still'],...(meta?.tlayers||[]).map(x=>['tx_'+x.id,x.kind==='still'||x.kind==='particle'?x.kind:'float'])]}
-let tlTurnAt=0,tlPage=-1;
+// tlTurnAt: effect-clock time of the last turn (pauses while tabbed out); tlTurnReal: real time, for start delays and
+// sinking, which keep counting while the reader is in another tab (like the page lock)
+let tlTurnAt=0,tlTurnReal=0,tlPage=-1;
 function applyText(i){
-  const live=new Set();let prevTurn=null;if(i!==tlPage){tlPage=i;prevTurn=tlTurnAt;tlTurnAt=tnow()}
+  const live=new Set();let prevTurn=null;if(i!==tlPage){tlPage=i;prevTurn=tlTurnReal;tlTurnAt=tnow();tlTurnReal=performance.now()}
   for(const [field,kind] of textFields()){live.add(field);
     const e=effective(i,field,f=>f&&(f.mode==='on'||f.mode==='off'));tlayer(field).card=!!pageAt(i)?.cardOver?.[field];
     const S0=tlayer(field),before=S0.key;
@@ -1155,7 +1157,7 @@ function tlRun(){if(!tlRaf)tlRaf=requestAnimationFrame(tlFrame)}
    available (or the GPU gives up), the old canvas drawing takes over automatically. */
 let tlGLok=GPU.real,tlGLslow=0;
 function glCtx(cv){
-  const gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false});
+  const gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});
   if(!gl)return null;
   const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s};
   const pr=gl.createProgram();
@@ -1185,20 +1187,23 @@ function glCtx(cv){
     if(pg.y+h+PAD>AS){if(pages.length>=4){flushQ();reset()}pg=newPage()}
     gl.bindTexture(gl.TEXTURE_2D,pg.t);gl.texSubImage2D(gl.TEXTURE_2D,0,pg.x,pg.y,gl.RGBA,gl.UNSIGNED_BYTE,c);
     e={t:pg.t,u0:pg.x/AS,v0:pg.y/AS,u1:(pg.x+w)/AS,v1:(pg.y+h)/AS};pg.x+=w+PAD;pg.sh=Math.max(pg.sh,h);map.set(c,e);return e};
-  let vd=new Float32Array(MAXQ*20),nq=0,curT=null;
-  const flushQ=()=>{if(!nq)return;gl.bindTexture(gl.TEXTURE_2D,curT);gl.bufferData(gl.ARRAY_BUFFER,vd.subarray(0,nq*20),gl.STREAM_DRAW);gl.drawElements(gl.TRIANGLES,nq*6,gl.UNSIGNED_SHORT,0);nq=0};
+  let vd=new Float32Array(MAXQ*20),nq=0,curT=null;gl.bufferData(gl.ARRAY_BUFFER,vd.byteLength,gl.DYNAMIC_DRAW);   // one vertex buffer, allocated once
+  const flushQ=()=>{if(!nq)return;gl.bindTexture(gl.TEXTURE_2D,curT);gl.bufferSubData(gl.ARRAY_BUFFER,0,vd.subarray(0,nq*20));gl.drawElements(gl.TRIANGLES,nq*6,gl.UNSIGNED_SHORT,0);nq=0};
   // the same small part of the 2D canvas API that the effects use
   let m=[1,0,0,1,0,0];
   const X={gl:true,globalAlpha:1,
-    setTransform(a,b,c,d,e,f){m=[a,b,c,d,e,f]},
+    setTransform(a,b,c,d,e,f){m[0]=a;m[1]=b;m[2]=c;m[3]=d;m[4]=e;m[5]=f},
     translate(x,y){m[4]+=m[0]*x+m[2]*y;m[5]+=m[1]*x+m[3]*y},
-    rotate(r){const c=Math.cos(r),s=Math.sin(r),[a,b,cc,d]=m;m[0]=a*c+cc*s;m[1]=b*c+d*s;m[2]=-a*s+cc*c;m[3]=-b*s+d*c},
+    rotate(r){const c=Math.cos(r),s=Math.sin(r),a=m[0],b=m[1],cc=m[2],d=m[3];m[0]=a*c+cc*s;m[1]=b*c+d*s;m[2]=-a*s+cc*c;m[3]=-b*s+d*c},
     clearRect(){flushQ();gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)},
     drawImage(c,x,y,w,h){const al=X.globalAlpha;if(al<=0||!c.width||!c.height)return;const e=place(c);
       if(e.t!==curT||nq>=MAXQ||c.tmp){flushQ();curT=e.t}
-      const [a,b,cc,d,tx,ty]=m,o=nq*20,P=(px,py)=>[a*px+cc*py+tx,b*px+d*py+ty];
-      const q=[P(x,y),P(x+w,y),P(x,y+h),P(x+w,y+h)],U=[[e.u0,e.v0],[e.u1,e.v0],[e.u0,e.v1],[e.u1,e.v1]];
-      for(let k=0;k<4;k++){const j=o+k*5;vd[j]=q[k][0];vd[j+1]=q[k][1];vd[j+2]=U[k][0];vd[j+3]=U[k][1];vd[j+4]=al}
+      // four corners written straight into the vertex array (no temporary arrays: hundreds of these a frame made garbage-collection hiccups)
+      const a=m[0],b=m[1],cc=m[2],d=m[3],x0=a*x+cc*y+m[4],y0=b*x+d*y+m[5],ax=a*w,bx=b*w,cy=cc*h,dy=d*h,o=nq*20;
+      vd[o]=x0;vd[o+1]=y0;vd[o+2]=e.u0;vd[o+3]=e.v0;vd[o+4]=al;
+      vd[o+5]=x0+ax;vd[o+6]=y0+bx;vd[o+7]=e.u1;vd[o+8]=e.v0;vd[o+9]=al;
+      vd[o+10]=x0+cy;vd[o+11]=y0+dy;vd[o+12]=e.u0;vd[o+13]=e.v1;vd[o+14]=al;
+      vd[o+15]=x0+ax+cy;vd[o+16]=y0+bx+dy;vd[o+17]=e.u1;vd[o+18]=e.v1;vd[o+19]=al;
       nq++;if(c.tmp)flushQ()},
     begin(){gl.viewport(0,0,cv.width,cv.height);gl.uniform2f(uRes,cv.width,cv.height)},
     flush(){flushQ()},
@@ -1239,21 +1244,24 @@ function tlFrame0(){
   // while the page itself is fading in, effects redraw every other frame so the page fade gets the time it needs
   // if this computer can't keep up (frames slower than ~40fps for a second), effects are drawn at a lower resolution
   const dpr=Math.min(2,devicePixelRatio||1)*tlQ,W=innerWidth,H=innerHeight,cw=Math.round(W*dpr),ch=Math.round(H*dpr);
-  for(const o of 'uoc'){const c=tlCanvas(o);if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}if(c.x.gl)c.x.begin();if(c.used){c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}c.used=false}
+  // surfaces are only made when something draws on them, and hidden while empty, so the browser isn't blending
+  // up to three blank full-screen layers every frame (that cost was worst with the graphics card setting)
+  const prep=c=>{if(c.cv.width!==cw||c.cv.height!==ch){c.cv.width=cw;c.cv.height=ch}if(c.x.gl)c.x.begin();if(c.used){c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}c.was=c.used;c.used=false;c.on=false};
+  for(const o of 'uoc'){const c=tlCv[o];if(c)prep(c)}
   let any=false;const now=tnow(),carding=document.body.classList.contains('tcardon')||document.body.classList.contains('bgrev');
   for(const k in TL){const S=TL[k];if(!S.items?.length)continue;let T;
     if(carding&&S.card)T=[{w:'c',m:1}];
     else if(S.over&&!readerNoOver){
       // sinking: after the delay, the layer crossfades from over the page to behind it
-      const k2=S.sink?clamp((now-(S.sinkFrom??tlTurnAt)-S.sink.d*1000)/(S.sink.f*1000),0,1):0;T=k2>=1?[{w:'u',m:1}]:k2>0?[{w:'o',m:1-k2},{w:'u',m:k2}]:[{w:'o',m:1}]}
+      const k2=S.sink?clamp((performance.now()-(S.sinkFrom??tlTurnReal)-S.sink.d*1000)/(S.sink.f*1000),0,1):0;T=k2>=1?[{w:'u',m:1}]:k2>0?[{w:'o',m:1-k2},{w:'u',m:k2}]:[{w:'o',m:1}]}
     else T=[{w:'u',m:1}];
-    const tg=T.map(o=>{const c=tlCanvas(o.w);c.used=true;return {x:c.x,m:o.m}});
+    const tg=T.map(o=>{const nw=!tlCv[o.w],c=tlCanvas(o.w);if(nw)prep(c);c.used=true;c.on=true;return {x:c.x,m:o.m}});
     tlDraw(S,tg,dpr,W,H);for(const o of tg)o.x.globalAlpha=1;if(S.items.length)any=true}
-  for(const o of 'uoc'){const c=tlCv[o];if(c?.x.gl)c.x.flush()}
+  for(const o of 'uoc'){const c=tlCv[o];if(!c)continue;if(c.x.gl)c.x.flush();const d=c.on?'':'none';if(c.cv.style.display!==d)c.cv.style.display=d}
   if(tlGLok&&!GPU.forced){const w=performance.now()-tf0;tlGLslow=w>14?tlGLslow+1:Math.max(0,tlGLslow-1);
     if(tlGLslow>90){tlGLok=false;for(const k in tlCv){tlCv[k].cv.remove();delete tlCv[k]}}}   // ~1.5s of slow frames in a row: this GPU is struggling
   if(any)tlRaf=requestAnimationFrame(tlFrame);
-  else for(const o of 'uoc'){const c=tlCanvas(o);c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch)}
+  else for(const o of 'uoc'){const c=tlCv[o];if(!c)continue;c.x.setTransform(1,0,0,1,0,0);c.x.clearRect(0,0,cw,ch);c.cv.style.display='none'}
 }
 function tlDraw(S,tg,dpr,W,H){
   const t=tnow();
@@ -1447,8 +1455,8 @@ function runLayer(S,cfg,kind){
   const t=tnow();for(const it of S.items||[])if(it.gone==null)it.gone=t;
   clearTimeout(S.T);S.T=null;S.bag=[];S.cfg=cfg;
   if(!cfg)return;
-  if(cfg.delayOn&&num(cfg.delay,0)>0){const d=num(cfg.delay,0)*1000,pg=tlPage;let ref=tlTurnAt;
-    const wait=()=>{if(S.cfg!==cfg)return;if(tlPage===pg)ref=tlTurnAt;if(tnow()-ref>=d){S.T=null;layerGo(S,cfg,kind,false)}else S.T=setTimeout(wait,100)};
+  if(cfg.delayOn&&num(cfg.delay,0)>0){const d=num(cfg.delay,0)*1000,pg=tlPage;let ref=tlTurnReal;
+    const wait=()=>{if(S.cfg!==cfg)return;if(tlPage===pg)ref=tlTurnReal;if(performance.now()-ref>=d){S.T=null;layerGo(S,cfg,kind,performance.now()-ref>d+1500)}else S.T=setTimeout(wait,100)};
     S.T=setTimeout(wait,100);return}
   layerGo(S,cfg,kind,true);
 }
@@ -1708,7 +1716,7 @@ function camMove(L,p,a,d,sp=1,o={}){sp=clamp(num(sp,1),.05,20);if(typeof L!=='fu
   const cyc=(f,build)=>{const per=1/f,n=Math.max(24,Math.round(per*30)),kt=[],kf=[];
     for(let i=0;i<=n;i++){const q=i/n,t=q*2*Math.PI,r=build(t);kt.push({transform:r.transform});kf.push({filter:r.filter||'none'})}
     const it={duration:per*1000,iterations:inf?Infinity:Math.max(1,d*f),fill:'forwards'};
-    el.animate(kt,it);const w=L('camWF');if(w&&kf.some(x=>x.filter!=='none'))w.animate(kf,it);
+    el.animate(kt,it);const w=L('camWF'),bmax=Math.max(0,...kf.map(x=>+(/blur\(([\d.]+)px/.exec(x.filter)||[0,0])[1]));if(w&&bmax>=.4)w.animate(kf,it);
     // ease in at the start so it doesn't pop
     el.parentNode&&0};
   if(p==='wobble'){const e=a;cyc(.13*sp,t=>({transform:`scale(${(1+.03*e+.025*e*Math.sin(10*t)).toFixed(4)},${(1+.03*e-.025*e*Math.sin(10*t*1.1)).toFixed(4)}) skew(${(2.2*e*Math.sin(9*t)).toFixed(3)}deg,${(1.4*e*Math.cos(8*t)).toFixed(3)}deg)`,filter:`blur(${(1.1*e*(.5+.5*Math.sin(6*t))).toFixed(2)}px)`}));return}
@@ -1795,7 +1803,7 @@ function titleCard(sec,chap,link){return new Promise(res=>{
   const mk=(o,cls)=>{const d=document.createElement('div');d.className=cls;if(o.label){const l=document.createElement('div');l.className='tl1';l.textContent=o.label;d.append(l)}const h=document.createElement('div');h.className='tl2';h.textContent=o.title;d.append(h);box.append(d);return d};
   const parts=[];if(sec)parts.push(mk(sec,'tcs'));if(chap)parts.push(mk(chap,sec?'tcc':'tcs'));
   let done=false,tm;
-  const end=()=>{if(done)return;done=true;clearTimeout(tm);skipCard=null;link?.onEnd?.();T.animate([{opacity:1},{opacity:0}],{duration:550,fill:'forwards'}).onfinish=()=>{T.style.display='none';T.innerHTML='';document.body.classList.remove('tcardon');tlTurnAt=tnow();res()}};
+  const end=()=>{if(done)return;done=true;clearTimeout(tm);skipCard=null;link?.onEnd?.();T.animate([{opacity:1},{opacity:0}],{duration:550,fill:'forwards'}).onfinish=()=>{T.style.display='none';T.innerHTML='';document.body.classList.remove('tcardon');tlTurnAt=tnow();tlTurnReal=performance.now();res()}};
   T.animate([{opacity:0},{opacity:1}],{duration:350,fill:'forwards'});
   parts.forEach((p,k)=>p.animate([{opacity:0,transform:'translateY(12px)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:850,delay:200+k*900,fill:'both',easing:'ease-out'}));
   tm=setTimeout(end,200+(parts.length-1)*900+850+1800);
