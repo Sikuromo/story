@@ -760,7 +760,7 @@
     ],
     "backdrop": "none",
     "clickEnd": true,
-    "clickAfter": 10
+    "clickAfter": 0
    },
    "sfx": "none"
   },
