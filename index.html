@@ -145,9 +145,9 @@ body.writing #text{display:none}
 #volw{position:relative}#volpop{position:absolute;left:0;bottom:50px;background:#000d;border:1px solid #fff3;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:10px;width:240px;color:#fff}
 #setw{position:relative}.xbadge{font:700 9.5px/1 Inter,sans-serif;letter-spacing:.08em;padding:3px 6px;border-radius:999px;background:#ffb45433;color:#ffcf8a;border:1px solid #ffb45466;vertical-align:1px;white-space:nowrap}#setpop{position:absolute;left:0;bottom:50px;background:#000e;border:1px solid #fff3;border-radius:12px;padding:12px 14px;display:none;flex-direction:column;gap:10px;width:290px;color:#fff;font:14px/1.4 Inter,sans-serif}
 #setpop.on{display:flex}#setpop h4{margin:0;font-size:12px;letter-spacing:.1em;opacity:.7;font-weight:600}#setpop label{display:flex;gap:8px;align-items:center;cursor:pointer}#setpop select{width:100%}#setpop .note{margin:0;font-size:12px;opacity:.7}
-/* Bionic Reading: the start of each word is emboldened. Drawn as a thin outline of the letters' own colour, so the
-   words keep their exact width and pages never re-flow or shrink; a page outline style falls back to real bold */
-#text.bionic .bio{-webkit-text-stroke:.055em currentColor;paint-order:stroke fill}#text.bionic.biow .bio{-webkit-text-stroke:inherit;font-weight:700}
+/* Bionic Reading: the start of each word in real bold, like standard bionic text (if that makes a full page run
+   over, the text is made very slightly smaller to fit, see fitPage) */
+#text.bionic .bio{font-weight:700}
 #notes{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:#0009}#notes.on{display:grid}
 #notes .nw{width:min(900px,94vw);height:min(640px,88vh);background:#15131a;border:1px solid #fff3;border-radius:14px;display:grid;grid-template-columns:200px 1fr;grid-template-rows:auto 1fr;overflow:hidden;color:#fff;font:14px/1.45 Inter,sans-serif;box-shadow:0 24px 80px #000c}
 #notes header{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid #fff2}#notes header h3{margin:0;flex:1;font-size:16px}
@@ -1865,7 +1865,7 @@ function bionicWords(root){
     for(const m of t.matchAll(/\p{L}[\p{L}\p{M}\p{N}'’-]*/gu)){const wd=m[0],L=[...wd].length,k=L<=3?1:L===4?2:Math.ceil(L*.5),head=[...wd].slice(0,k).join('');
       if(m.index>last)f.append(t.slice(last,m.index));const b=document.createElement('span');b.className='bio';b.textContent=head;f.append(b,wd.slice(head.length));last=m.index+wd.length}
     if(last<t.length)f.append(t.slice(last));n.replaceWith(f)}}
-function bioApply(){const t=$('#text'),on=bioOn&&bioAllowed();t.classList.toggle('bionic',on);t.classList.toggle('biow',!!meta?.pts?.so);if(on&&!t.querySelector('.bio'))bionicWords(t)}
+function bioApply(){const t=$('#text'),on=bioOn&&bioAllowed();t.classList.toggle('bionic',on);if(on&&!t.querySelector('.bio'))bionicWords(t)}
 function showText(){
   const p=pageAt(cur);const t=$('#text');t.innerHTML=render(p?.text||'');bioApply();$('#box').classList.toggle('vc',!!p?.vcenter);
   const n=order().length;$('#pnum').textContent=n?`${cur+1} / ${n}`:'';
@@ -1887,6 +1887,8 @@ function layoutPage(){
 }
 function fitPage(){
   layoutPage();
+  {const t=$('#text'),bx=$('#box');t.style.fontSize='';
+   if(t.classList.contains('bionic')&&!writing)for(let k=.99;k>=.9&&bx.scrollHeight>bx.clientHeight+1;k-=.01)t.style.fontSize=`calc(var(--fs) * ${k.toFixed(2)})`}
   // a page that hasn't been re-flowed into the fixed page yet scrolls rather than cutting text off
   const box=$('#box');box.classList.toggle('spill',!writing&&box.scrollHeight>box.clientHeight+1);
 }
