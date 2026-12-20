@@ -840,7 +840,12 @@
    },
    "float": {
     "mode": "on",
-    "phrases": [],
+    "phrases": [
+     "Diddy lost his way....",
+     "Forsaken, diddy is...",
+     "How will diddy recover?",
+     "The fall of diddy...."
+    ],
     "rate": 0.6,
     "speed": 70,
     "size": 48,
@@ -865,7 +870,8 @@
      "ang": 90,
      "dist": 3,
      "blur": 14
-    }
+    },
+    "over": true
    },
    "still": {
     "mode": "off"
