@@ -56,6 +56,11 @@
     "id": "assets/gshjzj35g3ai-fantasy-clap.mp3",
     "name": "Fantasy Clap",
     "kind": "audio"
+   },
+   {
+    "id": "assets/csyamrhll2u6-fantasy-clap-0-45-1-37-42.mp3",
+    "name": "Fantasy Clap (0.45–1:37.42)",
+    "kind": "audio"
    }
   ],
   "fonts": [],
@@ -617,7 +622,7 @@
     "resume": true,
     "xfade": true,
     "delay": 20,
-    "song": "assets/gshjzj35g3ai-fantasy-clap.mp3",
+    "song": "assets/csyamrhll2u6-fantasy-clap-0-45-1-37-42.mp3",
     "vol": 0.3
    },
    "amb": {
