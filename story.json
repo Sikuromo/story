@@ -618,7 +618,7 @@
     "xfade": true,
     "delay": 20,
     "song": "assets/csyamrhll2u6-fantasy-clap-0-45-1-37-42.mp3",
-    "vol": 0.3
+    "vol": 0.25
    },
    "amb": {
     "mode": "stop",
