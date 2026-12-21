@@ -837,7 +837,8 @@
     "loop": true,
     "resume": true,
     "xfade": true,
-    "delay": 0
+    "delay": 0,
+    "stopS": 1.5
    },
    "sfx": "assets/n0dwk6zh3aax-page-flip.mp3",
    "sfxVol": 0.3,
