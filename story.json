@@ -607,7 +607,7 @@
     "color": "#ffffff"
    },
    "music": {
-    "mode": "stop",
+    "mode": "play",
     "loop": true,
     "resume": true,
     "xfade": true,
