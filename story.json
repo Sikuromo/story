@@ -617,7 +617,8 @@
     "resume": true,
     "xfade": true,
     "delay": 20,
-    "song": "assets/gshjzj35g3ai-fantasy-clap.mp3"
+    "song": "assets/gshjzj35g3ai-fantasy-clap.mp3",
+    "vol": 0.4
    },
    "amb": {
     "mode": "stop",
