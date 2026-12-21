@@ -51,6 +51,11 @@
     "id": "assets/ykwx8kyy2qph-metro-hallway.png",
     "name": "metro hallway",
     "kind": "image"
+   },
+   {
+    "id": "assets/gshjzj35g3ai-fantasy-clap.mp3",
+    "name": "Fantasy Clap",
+    "kind": "audio"
    }
   ],
   "fonts": [],
@@ -611,7 +616,8 @@
     "loop": true,
     "resume": true,
     "xfade": true,
-    "delay": 0
+    "delay": 0,
+    "song": "assets/gshjzj35g3ai-fantasy-clap.mp3"
    },
    "amb": {
     "mode": "stop",
