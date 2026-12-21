@@ -1020,7 +1020,8 @@
     "delay": 0,
     "song": "assets/evqdm0pr2u50-day-no-i-m-not-a-human-ost.mp3",
     "vol": 0.3,
-    "from": "95t0uins151k"
+    "from": "95t0uins151k",
+    "stopS": 0.6
    },
    "sfx": "assets/n0dwk6zh3aax-page-flip.mp3",
    "sfxVol": 0.3,
