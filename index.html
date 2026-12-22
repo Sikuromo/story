@@ -307,7 +307,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T08:03:43Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T08:15:59Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -2726,7 +2726,15 @@ function maxLoopsUI(box,plays,onSave){
 /* "Start from a specific time": the sound's whole waveform with a playhead to drag, a box for the exact time
    (seconds, or minutes:seconds), and a button to listen from there. Every time the sound plays (or loops) it starts at that point. */
 const parseT=v=>{v=String(v).trim();const m=/^(\d+):(\d+(?:\.\d*)?)$/.exec(v);return m?+m[1]*60+ +m[2]:num(v,NaN)};
-let satStop=null;
+let satStop=null;const satCache={};
+// the waveform is worked out from a low-quality mono decode (8 kHz) that's thrown away afterwards: only ~600 peak values
+// are kept, so a long song doesn't sit in memory just to draw it
+function satPeaks(id){return satCache[id]||(satCache[id]=fetch(url(id)).then(r=>r.arrayBuffer()).then(ab=>{
+  const C=window.OfflineAudioContext||window.webkitOfflineAudioContext,ctx=new C(1,1,8000);
+  return new Promise((ok,no)=>ctx.decodeAudioData(ab,ok,no))}).then(b=>{
+  const N=600,peaks=new Float32Array(N),chs=[...Array(b.numberOfChannels)].map((_,c)=>b.getChannelData(c)),L=chs[0].length,st=Math.max(1,Math.floor(L/N));let mx=1e-4;
+  for(let i=0;i<N;i++){let m=0;for(let k=i*st,e=Math.min(L,k+st);k<e;k+=2){let v=0;for(const d of chs)v+=Math.abs(d[k]);if(v>m)m=v}peaks[i]=m;if(m>mx)mx=m}
+  for(let i=0;i<N;i++)peaks[i]/=mx;return {dur:b.duration,peaks}}).catch(e=>{delete satCache[id];throw e}))}
 function startAtUI(box,id,seek,onSet){
   const on=seek!=null&&seek!==false;
   const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${on?' checked':''}> Start from a specific time`;
@@ -2743,21 +2751,19 @@ function startAtUI(box,id,seek,onSet){
     for(let i=0;i<W;i++){const p=peaks[Math.min(n-1,Math.floor(i/W*n))],h=Math.max(1,p*(H-6));x.fillStyle=i<px?'#ffffff40':'#ffffffb0';x.fillRect(i,(H-h)/2,1,h)}
     x.fillStyle='#ff4d5a';x.fillRect(Math.round(px)-1,0,2,H);
     if(pt!=null){x.fillStyle='#ffd36b';x.fillRect(Math.round(pt/dur*W),0,1.5,H)}};
-  audioInit();
-  if(AC)fxBuf(id).then(b=>{dur=b.duration;const d=b.getChannelData(0),d2=b.numberOfChannels>1?b.getChannelData(1):null,N=600,st=Math.max(1,Math.floor(d.length/N));peaks=new Float32Array(N);let mx=1e-4;
-    for(let i=0;i<N;i++){let m=0;for(let k=i*st,e=Math.min(d.length,k+st);k<e;k+=4){const v=Math.abs(d[k])+(d2?Math.abs(d2[k]):0);if(v>m)m=v}peaks[i]=m;if(m>mx)mx=m}
-    for(let i=0;i<N;i++)peaks[i]/=mx;if(t>dur)t=0;lab.textContent='of '+fmtT(dur);inp.value=fmtT(t);draw()}).catch(()=>{lab.textContent='couldn\'t read this sound'});
-  else lab.textContent='';
-  const stop=()=>{if(play){try{play.stop()}catch(e){}play=null}cancelAnimationFrame(raf);btn.textContent='▶ Listen from here';draw();if(satStop===stop)satStop=null};
+  satPeaks(id).then(r=>{dur=r.dur;peaks=r.peaks;if(t>dur)t=0;lab.textContent='of '+fmtT(dur);inp.value=fmtT(t);draw()}).catch(()=>{lab.textContent='couldn\'t read this sound'});
+  const stop=()=>{if(play){try{play.pause();play.removeAttribute('src');play.load()}catch(e){}play=null}cancelAnimationFrame(raf);btn.textContent='▶ Listen from here';draw();if(satStop===stop)satStop=null};
   const tAt=e=>{const r=cv.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*dur};let drag=false;
   cv.onpointerdown=e=>{if(!dur)return;drag=true;cv.setPointerCapture(e.pointerId);stop();t=tAt(e);inp.value=fmtT(t);draw()};
   cv.onpointermove=e=>{if(!drag)return;t=tAt(e);inp.value=fmtT(t);draw()};
   cv.onpointerup=cv.onpointercancel=()=>{if(!drag)return;drag=false;onSet(+t.toFixed(2))};
   inp.onchange=()=>{const v=parseT(inp.value);if(!isFinite(v)){inp.value=fmtT(t);return}t=clamp(v,0,dur||v);inp.value=fmtT(t);draw();onSet(+t.toFixed(2))};
   inp.addEventListener('keydown',e=>e.stopPropagation());
-  btn.onclick=()=>{if(play){stop();return}satStop?.();audioInit();if(!AC)return;if(AC.state!=='running')AC.resume();
-    fxBuf(id).then(b=>{const s=AC.createBufferSource();s.buffer=b;s.connect(sfxBus);const t0=AC.currentTime,from=t;s.start(0,Math.min(from,b.duration-.02));play=s;satStop=stop;btn.textContent='■ Stop';
-      s.onended=()=>{if(play===s)stop()};const tick=()=>{if(play!==s)return;if(!cv.isConnected){stop();return}draw(from+AC.currentTime-t0);raf=requestAnimationFrame(tick)};tick()}).catch(()=>{})};
+  // listening streams the file from that point (a plain audio element), so even a long song isn't decoded into memory
+  btn.onclick=()=>{if(play){stop();return}satStop?.();const a=xo(new Audio());a.preload='auto';a.src=url(id);a.volume=clamp(rVol,0,1);play=a;satStop=stop;btn.textContent='■ Stop';
+    const go=()=>{if(play!==a)return;try{a.currentTime=Math.min(t,(a.duration||t+1)-.02)}catch(e){}a.play().catch(()=>stop())};
+    if(a.readyState>=1)go();else a.addEventListener('loadedmetadata',go,{once:true});a.onended=()=>{if(play===a)stop()};
+    const tick=()=>{if(play!==a)return;if(!cv.isConnected){stop();return}if(!a.paused)draw(a.currentTime);raf=requestAnimationFrame(tick)};tick()};
   requestAnimationFrame(()=>draw())}
 // a seconds slider (0-30) with a box for the exact number
 function secSlider(label,v,onSet){const l=document.createElement('label');l.className='vol vnum';v=+num(v,0).toFixed(2);
