@@ -315,7 +315,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T09:13:29Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T09:25:09Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -2080,6 +2080,8 @@ function navFail(preview){
    (background sounds, sound effects) start once the page is fully shown, after any title card, cutscene or
    background reveal, together with its floating effects and page lock. Until then the previous background sounds
    carry on, and the previous page's own sound effects stop. */
+// the song playing on page i (its settings come from the page that started it)
+function musicOf(i){const e=effective(i,'music',m=>m&&(m.mode==='play'||m.mode==='stop'));return e&&e.v.mode==='play'?e.v:null}
 function soundsHold(i,gate,noDelay){
   if(!AC)return;applyMusic(i,true,gate,noDelay);const c=fxOf(i);
   if(JSON.stringify([c.loops,c.rand])!==FX.key){fxStop(FX.lp);FX.key=''}   // the same looping set carries on without a restart
@@ -2096,7 +2098,7 @@ async function turn(i,dir){
     if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol,fx.seek)}
     // "delay song until the title card finishes": the page's new song waits until the card is over and the page has
     // faded in (then its own start delay, if any, counts from there); the previous song still fades out at the turn
-    const cardNow=dir>0&&cardDue(p),cw=k=>cardNow&&(p.chapter?.[k]||p.section?.[k]);
+    const cardNow=dir>0&&cardDue(p),mc=musicOf(i),cw=k=>cardNow&&(mc?.[k]||p.chapter?.[k]||p.section?.[k]);
     if(cw('musicWait'))gate=new Promise(r=>release=r);
     soundsHold(i,gate,!!cw('musicNoDelay'));applyText(i);
     const play=!writing&&p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id));
@@ -2233,7 +2235,7 @@ async function begin(i){
   try{
     try{await Promise.race([document.fonts.ready,sleep(1500)])}catch(e){}
     // starting or resuming always re-introduces where you are: the current section/chapter card, then the image reveal
-    const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc),cw=k=>card&&(sc?.[k]||cc?.[k]);
+    const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc),mc=musicOf(i),cw=k=>card&&(mc?.[k]||sc?.[k]||cc?.[k]);
     const gate=cw('musicWait')?new Promise(r=>release=r):null;
     soundsHold(i,gate,!!cw('musicNoDelay'));applyText(i);applyBright(i);
     const bg=effBg(i),play=p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id))&&!writing;
@@ -3210,11 +3212,11 @@ function renderPanel(){
         const a1=field('Name',`<input class="inp" value="${esc(v.title)}">`);a1.querySelector('input').onchange=e=>{savePage(p.id,{[k]:{...p[k],title:e.target.value.trim()||'Untitled '+nm}});showText()};
         const a2=field('Small label (optional)',`<input class="inp" placeholder="${k==='section'?'e.g. Part One':'e.g. Chapter 3'}" value="${esc(v.label||'')}">`);a2.querySelector('input').onchange=e=>{savePage(p.id,{[k]:{...p[k],label:e.target.value.trim()}});showText()};
         g.append(a1,a2);P.append(g);
-        {const mw=document.createElement('label');mw.className='chk';mw.innerHTML=`<input type="checkbox"${v.musicWait?' checked':''}> Delay song until title card finishes`;
+        if(v.musicWait||v.musicNoDelay){const mw=document.createElement('label');mw.className='chk';mw.innerHTML=`<input type="checkbox"${v.musicWait?' checked':''}> Delay song until title card finishes`;
          mw.querySelector('input').onchange=e=>savePage(p.id,{[k]:{...p[k],musicWait:e.target.checked||null}});
          const nd=document.createElement('label');nd.className='chk';nd.innerHTML=`<input type="checkbox"${v.musicNoDelay?' checked':''}> Skip the song's start delay when this title card shows`;
          nd.querySelector('input').onchange=e=>savePage(p.id,{[k]:{...p[k],musicNoDelay:e.target.checked||null}});
-         P.append(mw,nd,Object.assign(document.createElement('div'),{className:'note',textContent:'This card also shows when a reader opens the story or resumes anywhere in this '+nm+'. With the first option, the song waits until the card is gone and the page has faded in. Its start delay then counts from that moment, unless the second option skips it.'}))}
+         P.append(mw,nd,Object.assign(document.createElement('div'),{className:'note',textContent:'(Older setting for the whole '+nm+'. These options now live in each page\'s Music settings.)'}))}
         P.append(b('▶ Preview title card',()=>titleCard(hasT(p.section)?p.section:null,hasT(p.chapter)?p.chapter:null)));
       } else P.append(Object.assign(document.createElement('div'),{className:'note',textContent:eff?`Part of "${eff.v.title}" (from page ${eff.j+1}).`:`Not in a ${nm} yet.`}));
     }
@@ -3314,14 +3316,17 @@ function renderPanel(){
     ms.onchange=()=>setM({mode:ms.value});P.append(ms);
     if(m.mode==='stop')P.append(secSlider('Fade out takes',m.stopS!=null?clamp(num(m.stopS,2),0,30):fdOut(effective(Math.max(0,cur-1),'music',x=>x&&x.mode==='play')?.v),v=>setM({stopS:v})));
     if(m.mode==='play'){
-      P.append(assetPicker('audio',m.song||'',[['','Choose a song…']],v=>{const pv=cur>0&&effective(cur-1,'music',x=>x&&(x.mode==='play'||x.mode==='stop'));const same=pv&&pv.v.mode==='play'&&pv.v.song===v;setM(same?{song:v,fadeIn:pv.v.fadeIn,fadeOut:pv.v.fadeOut,fadeLoop:pv.v.fadeLoop,fadeInS:pv.v.fadeInS,fadeOutS:pv.v.fadeOutS}:{song:v})}));
+      P.append(assetPicker('audio',m.song||'',[['','Choose a song…']],v=>{const pv=cur>0&&effective(cur-1,'music',x=>x&&(x.mode==='play'||x.mode==='stop'));const same=pv&&pv.v.mode==='play'&&pv.v.song===v;setM(same?{song:v,fadeIn:pv.v.fadeIn,fadeOut:pv.v.fadeOut,fadeLoop:pv.v.fadeLoop,fadeInS:pv.v.fadeInS,fadeOutS:pv.v.fadeOutS,musicWait:pv.v.musicWait,musicNoDelay:pv.v.musicNoDelay}:{song:v})}));
       const g=document.createElement('div');g.className='row';
       const dl=field('Start delay (seconds)',`<input class="inp" type="number" min="0" step="0.1" value="${num(m.delay,0)}">`);
       dl.querySelector('input').onchange=e=>setM({delay:Math.max(0,num(e.target.value,0))});g.append(dl);P.append(g);
+      const ck2=(k,l)=>{const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m[k]?' checked':''}> ${esc(l)}`;c.querySelector('input').onchange=e=>setM({[k]:e.target.checked||null});return c};
       const ck=(k,l,dis)=>{const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m[k]!==false?' checked':''}${dis?' disabled':''}> ${esc(l)}`;c.querySelector('input').onchange=e=>setM({[k]:e.target.checked});return c};
       const liveVol=(k,v)=>{const c=M.cur;if(c&&c.key.startsWith(p.id+'|')){if(k==='a'&&c.tr&&!c.sec)ramp(c.tr.g,v,.1);if(k==='b'&&c.sec)ramp(c.sec.g,v,.1)}};
       if(m.song)P.append(volSlider('Volume',m.vol,1.5,v=>setM({vol:v}),v=>liveVol('a',v)));
       if(m.song)startAtUI(P,m.song,m.seek,v=>setM({seek:v}));
+      {const g5=document.createElement('div');g5.className='row';g5.append(ck2('musicWait','Delay song until title card finishes'),ck2('musicNoDelay','Skip the start delay when a title card shows'));P.append(g5,
+        Object.assign(document.createElement('div'),{className:'note',textContent:'A title card shows when a chapter starts, and also when a reader opens the story or resumes on any page. With the first option the song waits until the card is gone and the page has faded in (its start delay then counts from there, unless the second option skips it). Later pages that keep this song follow these settings too.'}))}
       const g2=document.createElement('div');g2.className='row';g2.append(ck('loop','Loop',!!m.second),ck('resume','Resume where it left off'),ck('xfade','Crossfade'));P.append(g2);
       if(m.loop!==false||m.second){maxLoopsUI(P,m.plays,v=>setM({plays:v||null}));if(m.second&&num(m.plays,0)>0)P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'With a secondary song: the first song plays this many times, then the secondary starts.'}))}
       const g4=document.createElement('div');g4.className='row';g4.append(ck('fadeIn','Fade in at start'),ck('fadeOut','Fade out at end'),ck('fadeLoop','Fade between loops'));P.append(g4);
