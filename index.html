@@ -214,6 +214,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 .crm{display:block;max-width:min(100%,1100px);max-height:58vh;width:auto;height:auto}
 .crr{position:absolute;box-shadow:0 0 0 9999px #000a;outline:1.5px solid #fff;cursor:move;touch-action:none}
 .crh{position:absolute;width:18px;height:18px;border:3px solid #fff;box-sizing:border-box}.crh.nw{left:0;top:0;cursor:nwse-resize;border-width:3px 0 0 3px}.crh.ne{right:0;top:0;cursor:nesw-resize;border-width:3px 3px 0 0}.crh.sw{left:0;bottom:0;cursor:nesw-resize;border-width:0 0 3px 3px}.crh.se{right:0;bottom:0;cursor:nwse-resize;border-width:0 3px 3px 0}
+.satfs{position:fixed;inset:0;z-index:90;background:#0d0c12;padding:20px 24px;display:flex;flex-direction:column;gap:8px;outline:none}.satfh{display:flex;gap:14px;align-items:center}.satfh .note{flex:1;margin:0}.satbig{width:100%;border-radius:8px;cursor:crosshair;touch-action:none}.satru{width:100%;height:22px}.satov{width:100%;height:40px;border-radius:6px;cursor:grab;touch-action:none}.satz{flex:1;min-width:120px;accent-color:var(--acc)}
 .sat{margin:4px 0 10px}.satw{display:block;width:100%;height:64px;border-radius:6px;cursor:ew-resize;touch-action:none}.satr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.satr .inp{width:96px}
 .crwave{width:min(1100px,100%);height:120px;border-radius:8px;cursor:ew-resize;touch-action:none}
 .crsl{width:min(900px,75vw)}#crop select{width:auto}
@@ -307,7 +308,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T08:17:40Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T08:20:48Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -2788,47 +2789,103 @@ function maxLoopsUI(box,plays,onSave){
   if(n){const f=field('Times it plays in total',`<input class="inp" type="number" min="1" step="1" value="${n}">`);
     f.querySelector('input').onchange=e=>{const v=Math.max(1,Math.round(+e.target.value||1));e.target.value=v;onSave(v,false)};box.append(f)}}
 /* "Start from a specific time": the sound's whole waveform with a playhead to drag, a box for the exact time
-   (seconds, or minutes:seconds), and a button to listen from there. Every time the sound plays (or loops) it starts at that point. */
+   (seconds, or minutes:seconds), a button to listen from there, one to jump to where the sound next starts (skipping
+   silence), and a full-screen view with zoom for long songs. Every time the sound plays (or loops) it starts at that point. */
 const parseT=v=>{v=String(v).trim();const m=/^(\d+):(\d+(?:\.\d*)?)$/.exec(v);return m?+m[1]*60+ +m[2]:num(v,NaN)};
-let satStop=null;const satCache={};
-// the waveform is worked out from a low-quality mono decode (8 kHz) that's thrown away afterwards: only ~600 peak values
-// are kept, so a long song doesn't sit in memory just to draw it
+let satStop=null;const satCache={},SAT_RES=100;   // peaks per second of audio
+// the waveform is worked out from a low-quality mono decode (8 kHz) that's thrown away afterwards: only the loudness
+// every 1/100 s is kept (about 120,000 numbers for a 20-minute song), so a long song doesn't sit in memory just to draw it
 function satPeaks(id){return satCache[id]||(satCache[id]=fetch(url(id)).then(r=>r.arrayBuffer()).then(ab=>{
   const C=window.OfflineAudioContext||window.webkitOfflineAudioContext,ctx=new C(1,1,8000);
   return new Promise((ok,no)=>ctx.decodeAudioData(ab,ok,no))}).then(b=>{
-  const N=600,peaks=new Float32Array(N),chs=[...Array(b.numberOfChannels)].map((_,c)=>b.getChannelData(c)),L=chs[0].length,st=Math.max(1,Math.floor(L/N));let mx=1e-4;
-  for(let i=0;i<N;i++){let m=0;for(let k=i*st,e=Math.min(L,k+st);k<e;k+=2){let v=0;for(const d of chs)v+=Math.abs(d[k]);if(v>m)m=v}peaks[i]=m;if(m>mx)mx=m}
+  const chs=[...Array(b.numberOfChannels)].map((_,c)=>b.getChannelData(c)),L=chs[0].length,st=b.sampleRate/SAT_RES,N=Math.max(1,Math.ceil(L/st)),peaks=new Float32Array(N);let mx=1e-4;
+  for(let i=0;i<N;i++){let m=0;for(let k=Math.floor(i*st),e=Math.min(L,Math.floor((i+1)*st));k<e;k++){let v=0;for(const d of chs)v+=Math.abs(d[k]);if(v>m)m=v}peaks[i]=m;if(m>mx)mx=m}
   for(let i=0;i<N;i++)peaks[i]/=mx;return {dur:b.duration,peaks}}).catch(e=>{delete satCache[id];throw e}))}
+// where the sound next starts after t: if it's quiet at t, the first audible moment after it; if it's already playing
+// there, the first sound after the next quiet gap (at least 0.25 s). Quiet = under ~3% of the loudest point.
+function satNextSound(P,t){const th=.03,n=P.length;let i=Math.max(0,Math.floor(t*SAT_RES)+1);
+  if(i<n&&P[i]>=th){let q=0;for(;i<n;i++){if(P[i]<th){q++;if(q>=SAT_RES*.25)break}else q=0}}
+  for(;i<n;i++)if(P[i]>=th)return Math.max(0,(i-2)/SAT_RES);return null}
+// draws peaks for times a..b (seconds) across the canvas
+function satDraw(cv,P,dur,a,b,t,pt,H){const dpr=Math.min(2,devicePixelRatio||1),W=cv.clientWidth||300;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.fillStyle='#ffffff0d';x.fillRect(0,0,W,H);if(!P)return;
+  const sp=(b-a)/W,X=s=>(s-a)/sp;
+  for(let i=0;i<W;i++){const s0=a+i*sp,i0=Math.floor(s0*SAT_RES),i1=Math.max(i0+1,Math.floor((s0+sp)*SAT_RES));let m=0;for(let k=Math.max(0,i0);k<Math.min(P.length,i1);k++)if(P[k]>m)m=P[k];
+    if(s0>dur)break;const h=Math.max(1,m*(H-6));x.fillStyle=s0<t?'#ffffff40':'#ffffffb0';x.fillRect(i,(H-h)/2,1,h)}
+  x.fillStyle='#ff4d5a';x.fillRect(Math.round(X(t))-1,0,2,H);if(pt!=null){x.fillStyle='#ffd36b';x.fillRect(Math.round(X(pt)),0,1.5,H)}}
 function startAtUI(box,id,seek,onSet){
   const on=seek!=null&&seek!==false;
   const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${on?' checked':''}> Start from a specific time`;
   c.querySelector('input').onchange=e=>onSet(e.target.checked?0:null,true);box.append(c);
   if(!on||!id||!url(id))return;
   const w=document.createElement('div');w.className='sat';
-  w.innerHTML=`<canvas class="satw" title="Click or drag to choose where it starts"></canvas><div class="satr"><button class="ghost satp">▶ Listen from here</button><span class="note">Starts at</span><input class="inp" type="text" value="${fmtT(seek)}"><span class="note satl">loading…</span></div><div class="note">Every time it plays (or loops) it starts from here. Type seconds (like 83.5) or minutes:seconds (1:23.5).</div>`;
+  w.innerHTML=`<canvas class="satw" title="Click or drag to choose where it starts"></canvas><div class="satr"><button class="ghost satp">▶ Listen from here</button><button class="ghost satj" title="Move the start to where the sound next begins, skipping silence">⇥ Jump to next sound</button><button class="ghost satf" title="Open a big, zoomable view for exact adjustments">⛶ Full screen</button></div>
+   <div class="satr"><span class="note">Starts at</span><input class="inp" type="text" value="${fmtT(seek)}"><span class="note satl">loading…</span></div><div class="note">Every time it plays (or loops) it starts from here. Type seconds (like 83.5) or minutes:seconds (1:23.5).</div>`;
   box.append(w);
   const cv=w.querySelector('canvas'),inp=w.querySelector('input'),btn=w.querySelector('.satp'),lab=w.querySelector('.satl');
-  let t=Math.max(0,num(seek,0)),dur=0,peaks=null,play=null,raf=0;
-  const draw=(pt)=>{const dpr=Math.min(2,devicePixelRatio||1),W=cv.clientWidth||300,H=64;if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
-    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.fillStyle='#ffffff0d';x.fillRect(0,0,W,H);if(!peaks)return;
-    const px=dur?t/dur*W:0,n=peaks.length;
-    for(let i=0;i<W;i++){const p=peaks[Math.min(n-1,Math.floor(i/W*n))],h=Math.max(1,p*(H-6));x.fillStyle=i<px?'#ffffff40':'#ffffffb0';x.fillRect(i,(H-h)/2,1,h)}
-    x.fillStyle='#ff4d5a';x.fillRect(Math.round(px)-1,0,2,H);
-    if(pt!=null){x.fillStyle='#ffd36b';x.fillRect(Math.round(pt/dur*W),0,1.5,H)}};
-  satPeaks(id).then(r=>{dur=r.dur;peaks=r.peaks;if(t>dur)t=0;lab.textContent='of '+fmtT(dur);inp.value=fmtT(t);draw()}).catch(()=>{lab.textContent='couldn\'t read this sound'});
-  const stop=()=>{if(play){try{play.pause();play.removeAttribute('src');play.load()}catch(e){}play=null}cancelAnimationFrame(raf);btn.textContent='▶ Listen from here';draw();if(satStop===stop)satStop=null};
-  const tAt=e=>{const r=cv.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*dur};let drag=false;
-  cv.onpointerdown=e=>{if(!dur)return;drag=true;cv.setPointerCapture(e.pointerId);stop();t=tAt(e);inp.value=fmtT(t);draw()};
-  cv.onpointermove=e=>{if(!drag)return;t=tAt(e);inp.value=fmtT(t);draw()};
-  cv.onpointerup=cv.onpointercancel=()=>{if(!drag)return;drag=false;onSet(+t.toFixed(2))};
-  inp.onchange=()=>{const v=parseT(inp.value);if(!isFinite(v)){inp.value=fmtT(t);return}t=clamp(v,0,dur||v);inp.value=fmtT(t);draw();onSet(+t.toFixed(2))};
-  inp.addEventListener('keydown',e=>e.stopPropagation());
+  const S={t:Math.max(0,num(seek,0)),dur:0,P:null,play:null,raf:0,views:new Set()};
+  const draw=pt=>{satDraw(cv,S.P,S.dur,0,S.dur||1,S.t,pt,64);for(const v of S.views)v(pt)};
+  const setT=(v,save)=>{S.t=clamp(v,0,S.dur||v);inp.value=fmtT(S.t);draw();if(save)onSet(+S.t.toFixed(2))};S.setT=setT;
+  satPeaks(id).then(r=>{S.dur=r.dur;S.P=r.peaks;if(S.t>S.dur)S.t=0;lab.textContent='of '+fmtT(S.dur);inp.value=fmtT(S.t);draw()}).catch(()=>{lab.textContent='couldn\'t read this sound'});
+  const stop=()=>{if(S.play){try{S.play.pause();S.play.removeAttribute('src');S.play.load()}catch(e){}S.play=null}cancelAnimationFrame(S.raf);for(const b of [btn,...S.btns||[]])b.textContent='▶ Listen from here';draw();if(satStop===stop)satStop=null};
   // listening streams the file from that point (a plain audio element), so even a long song isn't decoded into memory
-  btn.onclick=()=>{if(play){stop();return}satStop?.();const a=xo(new Audio());a.preload='auto';a.src=url(id);a.volume=clamp(rVol,0,1);play=a;satStop=stop;btn.textContent='■ Stop';
-    const go=()=>{if(play!==a)return;try{a.currentTime=Math.min(t,(a.duration||t+1)-.02)}catch(e){}a.play().catch(()=>stop())};
-    if(a.readyState>=1)go();else a.addEventListener('loadedmetadata',go,{once:true});a.onended=()=>{if(play===a)stop()};
-    const tick=()=>{if(play!==a)return;if(!cv.isConnected){stop();return}if(!a.paused)draw(a.currentTime);raf=requestAnimationFrame(tick)};tick()};
+  const listen=()=>{if(S.play){stop();return}satStop?.();const a=xo(new Audio());a.preload='auto';a.src=url(id);a.volume=clamp(rVol,0,1);S.play=a;satStop=stop;for(const b of [btn,...S.btns||[]])b.textContent='■ Stop';
+    const go=()=>{if(S.play!==a)return;try{a.currentTime=Math.min(S.t,(a.duration||S.t+1)-.02)}catch(e){}a.play().catch(()=>stop())};
+    if(a.readyState>=1)go();else a.addEventListener('loadedmetadata',go,{once:true});a.onended=()=>{if(S.play===a)stop()};
+    const tick=()=>{if(S.play!==a)return;if(!cv.isConnected){stop();return}if(!a.paused)draw(a.currentTime);S.raf=requestAnimationFrame(tick)};tick()};
+  S.listen=listen;S.stop=stop;
+  const jump=()=>{if(!S.P)return;const n=satNextSound(S.P,S.t);if(n==null){toast('No more sound after this point.',2000);return}stop();setT(n,true)};S.jump=jump;
+  const tAt=e=>{const r=cv.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*S.dur};let drag=false;
+  cv.onpointerdown=e=>{if(!S.dur)return;drag=true;cv.setPointerCapture(e.pointerId);stop();setT(tAt(e))};
+  cv.onpointermove=e=>{if(drag)setT(tAt(e))};
+  cv.onpointerup=cv.onpointercancel=()=>{if(!drag)return;drag=false;onSet(+S.t.toFixed(2))};
+  inp.onchange=()=>{const v=parseT(inp.value);if(!isFinite(v)){inp.value=fmtT(S.t);return}setT(v,true)};
+  inp.addEventListener('keydown',e=>e.stopPropagation());
+  btn.onclick=listen;w.querySelector('.satj').onclick=jump;w.querySelector('.satf').onclick=()=>{if(S.P)satFull(S,id)};
   requestAnimationFrame(()=>draw())}
+/* full-screen waveform: zoom in (buttons, slider or mouse wheel) down to a few seconds across the screen, scroll along
+   with the overview strip or Shift + wheel, click to set the start; a time ruler shows where you are */
+function satFull(S,id){
+  const nm=(meta.lib||[]).find(x=>x.id===id)?.name||'Sound';
+  const O=document.createElement('div');O.className='satfs';
+  O.innerHTML=`<div class="satfh"><b>${esc(nm)}</b><span class="note">Click the waveform to set where it starts. Scroll the mouse wheel to zoom, Shift + wheel (or drag the strip below) to move along.</span><button class="big satd">Done</button></div>
+   <canvas class="satru"></canvas><canvas class="satbig"></canvas><canvas class="satov" title="Drag to move along the song"></canvas>
+   <div class="satr"><button class="ghost satzo">− Zoom out</button><input type="range" class="satz" min="0" max="1000" value="0"><button class="ghost satzi">+ Zoom in</button><span class="note satzl"></span></div>
+   <div class="satr"><button class="ghost satp">▶ Listen from here</button><button class="ghost satj">⇥ Jump to next sound</button><span class="note">Starts at</span><input class="inp" type="text"><span class="note">of ${fmtT(S.dur)}</span></div>`;
+  document.body.append(O);
+  const big=O.querySelector('.satbig'),ru=O.querySelector('.satru'),ov=O.querySelector('.satov'),z=O.querySelector('.satz'),inp=O.querySelector('input.inp'),zl=O.querySelector('.satzl'),pb=O.querySelector('.satp');
+  S.btns=[pb];pb.textContent=S.play?'■ Stop':'▶ Listen from here';
+  const minSpan=Math.min(S.dur,3),maxSpan=S.dur;let span=maxSpan,a=0;   // seconds shown, and where the view starts
+  const zFrom=()=>{span=Math.exp(Math.log(maxSpan)+(Math.log(minSpan)-Math.log(maxSpan))*(+z.value/1000));a=clamp(a,0,Math.max(0,S.dur-span))};
+  const zTo=()=>{z.value=Math.round((Math.log(span)-Math.log(maxSpan))/(Math.log(minSpan)-Math.log(maxSpan)||1)*1000)};
+  const zoomAround=(f,at)=>{const ns=clamp(span*f,minSpan,maxSpan),k=(at-a)/span;a=clamp(at-k*ns,0,Math.max(0,S.dur-ns));span=ns;zTo();draw()};
+  const draw=pt=>{satDraw(big,S.P,S.dur,a,a+span,S.t,pt,Math.max(120,Math.min(320,innerHeight*.38)));
+    // ruler: a tick every 'step' seconds
+    {const dpr=Math.min(2,devicePixelRatio||1),W=ru.clientWidth,H=22;ru.width=Math.round(W*dpr);ru.height=Math.round(H*dpr);const x=ru.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+     const steps=[.1,.25,.5,1,2,5,10,15,30,60,120,300,600];const step=steps.find(s=>W/(span/s)>=70)||600;x.fillStyle='#ffffff99';x.font='11px Inter,sans-serif';
+     for(let s=Math.ceil(a/step)*step;s<=a+span;s+=step){const px=(s-a)/span*W;x.fillRect(px,H-6,1,6);x.fillText(fmtT(+s.toFixed(2)).replace(/\.00$/,''),px+3,11)}}
+    // overview with the visible window
+    satDraw(ov,S.P,S.dur,0,S.dur,S.t,pt,40);{const x=ov.getContext('2d'),W=ov.clientWidth;x.fillStyle='#ffffff22';x.strokeStyle='#fff9';x.fillRect(a/S.dur*W,0,span/S.dur*W,40);x.strokeRect(a/S.dur*W+.5,.5,Math.max(2,span/S.dur*W)-1,39)}
+    zl.textContent=`showing ${fmtT(+span.toFixed(2))}`;inp.value=fmtT(S.t)};
+  S.views.add(draw);
+  // keep the playhead in view while listening
+  const follow=pt=>{if(pt!=null&&(pt<a||pt>a+span)){a=clamp(pt-span*.1,0,Math.max(0,S.dur-span));draw(pt)}};S.views.add(follow);
+  const tAt=e=>{const r=big.getBoundingClientRect();return a+clamp((e.clientX-r.left)/r.width,0,1)*span};let drag=false;
+  big.onpointerdown=e=>{drag=true;big.setPointerCapture(e.pointerId);S.stop();S.setT(tAt(e))};big.onpointermove=e=>{if(drag)S.setT(tAt(e))};
+  big.onpointerup=big.onpointercancel=()=>{if(!drag)return;drag=false;S.setT(S.t,true)};
+  big.addEventListener('wheel',e=>{e.preventDefault();if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){a=clamp(a+(e.deltaX||e.deltaY)/big.clientWidth*span,0,Math.max(0,S.dur-span));draw()}else zoomAround(Math.pow(1.001,e.deltaY),tAt(e))},{passive:false});
+  let od=false;const ovMove=e=>{const r=ov.getBoundingClientRect();a=clamp(((e.clientX-r.left)/r.width)*S.dur-span/2,0,Math.max(0,S.dur-span));draw()};
+  ov.onpointerdown=e=>{od=true;ov.setPointerCapture(e.pointerId);ovMove(e)};ov.onpointermove=e=>{if(od)ovMove(e)};ov.onpointerup=ov.onpointercancel=()=>od=false;
+  z.oninput=()=>{const mid=S.t>=a&&S.t<=a+span?S.t:a+span/2,k=(mid-a)/span;zFrom();a=clamp(mid-k*span,0,Math.max(0,S.dur-span));draw()};
+  O.querySelector('.satzi').onclick=()=>zoomAround(.5,S.t>=a&&S.t<=a+span?S.t:a+span/2);O.querySelector('.satzo').onclick=()=>zoomAround(2,S.t>=a&&S.t<=a+span?S.t:a+span/2);
+  pb.onclick=S.listen;O.querySelector('.satj').onclick=()=>{S.jump();if(S.t<a||S.t>a+span){a=clamp(S.t-span*.1,0,Math.max(0,S.dur-span));draw()}};
+  inp.onchange=()=>{const v=parseT(inp.value);if(!isFinite(v)){inp.value=fmtT(S.t);return}S.setT(v,true);if(S.t<a||S.t>a+span){a=clamp(S.t-span*.1,0,Math.max(0,S.dur-span));draw()}};
+  O.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')close()});
+  const onR=()=>draw();addEventListener('resize',onR);
+  const close=()=>{S.views.delete(draw);S.views.delete(follow);S.btns=[];removeEventListener('resize',onR);O.remove()};
+  O.querySelector('.satd').onclick=close;
+  // open zoomed in on about 30 seconds around the current start, so seconds can be picked straight away
+  span=clamp(30,minSpan,maxSpan);a=clamp(S.t-span*.2,0,Math.max(0,S.dur-span));zTo();requestAnimationFrame(()=>draw());O.tabIndex=-1;O.focus()}
 // a seconds slider (0-30) with a box for the exact number
 function secSlider(label,v,onSet){const l=document.createElement('label');l.className='vol vnum';v=+num(v,0).toFixed(2);
   l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="0" max="30" step="0.1" value="${v}"><span class="nb"><input class="inp" type="number" min="0" max="30" step="0.1" value="${v}"><i>s</i></span>`;
