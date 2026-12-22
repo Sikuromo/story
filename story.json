@@ -69,19 +69,6 @@
    }
   ],
   "fonts": [],
-  "title": "The Book of Clément Hermón",
-  "flip": null,
-  "xf": 3,
-  "blur": 6,
-  "fs": 20,
-  "layout": 4,
-  "tlayers": [
-   {
-    "id": "zaeqiaj79oaw",
-    "name": "Floating images",
-    "kind": "particle"
-   }
-  ],
   "pages": [
    "95t0uins151k",
    "juxeo9343z53",
@@ -109,6 +96,19 @@
    "t9rhyo127z4n",
    "5b3zjtlj2qsj",
    "lswucw8n2uap"
+  ],
+  "title": "The Book of Clément Hermón",
+  "flip": null,
+  "xf": 3,
+  "blur": 6,
+  "fs": 20,
+  "layout": 4,
+  "tlayers": [
+   {
+    "id": "zaeqiaj79oaw",
+    "name": "Floating images",
+    "kind": "particle"
+   }
   ]
  },
  "pages": {
@@ -852,7 +852,8 @@
     "stopS": 1.5,
     "song": "assets/33rqxt6arca4-fantasy-lied-re-zero-ost-extended.mp3",
     "fadeInS": 0.9,
-    "vol": 0.3
+    "vol": 0.3,
+    "seek": 0
    },
    "sfx": "assets/n0dwk6zh3aax-page-flip.mp3",
    "sfxVol": 0.3,
