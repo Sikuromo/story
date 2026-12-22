@@ -61,6 +61,11 @@
     "id": "assets/n9t0x7xj0ydt-metro-dirty-hallway.png",
     "name": "metro dirty hallway",
     "kind": "image"
+   },
+   {
+    "id": "assets/33rqxt6arca4-fantasy-lied-re-zero-ost-extended.mp3",
+    "name": "Fantasy Lied ~ Re：Zero OST [Extended]",
+    "kind": "audio"
    }
   ],
   "fonts": [],
@@ -844,7 +849,8 @@
     "resume": true,
     "xfade": true,
     "delay": 0,
-    "stopS": 1.5
+    "stopS": 1.5,
+    "song": "assets/33rqxt6arca4-fantasy-lied-re-zero-ost-extended.mp3"
    },
    "sfx": "assets/n0dwk6zh3aax-page-flip.mp3",
    "sfxVol": 0.3,
