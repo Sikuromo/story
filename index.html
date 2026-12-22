@@ -214,6 +214,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 .crm{display:block;max-width:min(100%,1100px);max-height:58vh;width:auto;height:auto}
 .crr{position:absolute;box-shadow:0 0 0 9999px #000a;outline:1.5px solid #fff;cursor:move;touch-action:none}
 .crh{position:absolute;width:18px;height:18px;border:3px solid #fff;box-sizing:border-box}.crh.nw{left:0;top:0;cursor:nwse-resize;border-width:3px 0 0 3px}.crh.ne{right:0;top:0;cursor:nesw-resize;border-width:3px 3px 0 0}.crh.sw{left:0;bottom:0;cursor:nesw-resize;border-width:0 0 3px 3px}.crh.se{right:0;bottom:0;cursor:nwse-resize;border-width:0 3px 3px 0}
+.sat{margin:4px 0 10px}.satw{display:block;width:100%;height:64px;border-radius:6px;cursor:ew-resize;touch-action:none}.satr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.satr .inp{width:96px}
 .crwave{width:min(1100px,100%);height:120px;border-radius:8px;cursor:ew-resize;touch-action:none}
 .crsl{width:min(900px,75vw)}#crop select{width:auto}
 .crf{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #ffffff1c;max-width:1100px}
@@ -306,7 +307,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T07:53:54Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T08:03:43Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -401,8 +402,12 @@ function audioInit(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});addEventListener('pointerdown',wake,true);addEventListener('keydown',wake,true)}catch(e){AC=null}
 }
 function ramp(g,v,s){if(!AC)return;const t=AC.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);if(s>0)g.gain.linearRampToValueAtTime(v,t+s);else g.gain.setValueAtTime(v,t)}
-function elTrack(id,bus,loop){
+// seek: start (and loop back) from this many seconds into the file instead of the very start
+function elTrack(id,bus,loop,seek){
   const el=take('a',id)||xo(new Audio());if(!el.getAttribute('src'))el.src=url(id);el.preload='auto';el.loop=!!loop;
+  seek=Math.max(0,num(seek,0));if(seek>0){const go=()=>{try{if(el.currentTime<seek)el.currentTime=Math.min(seek,(el.duration||seek+1)-.05)}catch(e){}};
+    if(el.readyState>=1)go();else el.addEventListener('loadedmetadata',go,{once:true});
+    if(loop){let lt=0;el.addEventListener('timeupdate',()=>{const t=el.currentTime;if(t<lt-.5&&t<seek)go();lt=t})}}
   const g=AC.createGain();g.gain.value=0;
   try{AC.createMediaElementSource(el).connect(g)}catch(e){}
   g.connect(bus);return {id,el,g};
@@ -412,14 +417,14 @@ function elTrack(id,bus,loop){
    what delayed the page-turn sound after a long pause. The first play of a sound uses the element while it decodes. */
 const sfxReady={};
 function sfxWarm(id){if(!AC||!id||sfxReady[id]||!url(id))return;fxBuf(id).then(b=>{sfxReady[id]=b}).catch(()=>{})}
-function bufPlay(id,vol,bus,onEnd){const b=sfxReady[id];if(!b)return null;if(AC.state!=='running')AC.resume();
+function bufPlay(id,vol,bus,onEnd,seek){const b=sfxReady[id];if(!b)return null;if(AC.state!=='running')AC.resume();
   const src=AC.createBufferSource();src.buffer=b;const g=AC.createGain();g.gain.value=clamp(vol,0,1.5);src.connect(g).connect(bus||sfxBus);
-  const tr={id,g,el:{pause(){try{src.stop()}catch(e){}},removeAttribute(){},currentTime:0}};src.onended=()=>{try{g.disconnect()}catch(e){};onEnd&&onEnd(tr)};src.start();return tr}
+  const tr={id,g,el:{pause(){try{src.stop()}catch(e){}},removeAttribute(){},currentTime:0}};src.onended=()=>{try{g.disconnect()}catch(e){};onEnd&&onEnd(tr)};src.start(0,clamp(num(seek,0),0,Math.max(0,b.duration-.02)));return tr}
 let cutQuiet=false;   // true while a cutscene preview fast-forwards to the playhead: skipped-over sounds stay silent
-function playSfx(id,vol=1){
+function playSfx(id,vol=1,seek=0){
   if(!AC||cutQuiet)return;if(AC.state!=='running')AC.resume();
-  {const t=bufPlay(id,vol);if(t)return t;sfxWarm(id)}
-  const t=elTrack(id,sfxBus,false);t.g.gain.value=vol;t.el.play().catch(()=>{});
+  {const t=bufPlay(id,vol,null,null,seek);if(t)return t;sfxWarm(id)}
+  const t=elTrack(id,sfxBus,false,seek);t.g.gain.value=vol;t.el.play().catch(()=>{});
   t.el.onended=()=>{try{t.g.disconnect()}catch(e){}};return t;
 }
 function blip(id,vol=1){
@@ -437,7 +442,7 @@ function blip(id,vol=1){
 /* ---------- music ---------- */
 const M={cur:null,pos:{},gen:0};
 // page-turn sound carries forward like music: a page's own sound plays for it and every later page until one picks another ('none' = silent)
-function effFlip(i){const e=effective(i,'sfx',v=>!!v);return e&&e.v!=='none'?{id:e.v,vol:clamp(num(e.p.sfxVol,1),0,1.5),j:e.j}:null}
+function effFlip(i){const e=effective(i,'sfx',v=>!!v);return e&&e.v!=='none'?{id:e.v,vol:clamp(num(e.p.sfxVol,1),0,1.5),j:e.j,seek:e.p.sfxSeek}:null}
 // effects lock: a locked page is a wall for effect settings (floating text, still text, extra text and image
 // layers, background sounds): nothing set on earlier pages reaches it or the pages after it
 const LOCKF=['bg','bgBright','bgScale','bgSx','bgSy','pstyle','bgfill','bgfx','music','sfx','amb','float','still'];
@@ -503,7 +508,7 @@ function applyMusic(i,turned){
     if(gen!==M.gen)return;
     const hasSec=!!cfg.second?.song;
     const pm=Math.max(0,Math.round(num(cfg.plays,0)));   // with a secondary song, max loops = times the first plays before it
-    const tr=elTrack(cfg.song,musicBus,hasSec?pm>1:cfg.loop!==false);st.tr=tr;st.pending=false;
+    const tr=elTrack(cfg.song,musicBus,hasSec?pm>1:cfg.loop!==false,cfg.seek);st.tr=tr;st.pending=false;
     const p=cfg.resume!==false?M.pos[cfg.song]:0;
     if(p>0)tr.el.addEventListener('loadedmetadata',()=>{if(!isFinite(tr.el.duration)||p<tr.el.duration-1)tr.el.currentTime=p},{once:true});
     tr.el.play().catch(()=>{});
@@ -513,7 +518,7 @@ function applyMusic(i,turned){
     if(hasSec){
       const bleed=2;let done=false;
       const kick=()=>{if(done||M.cur!==st)return;done=true;
-        const s=elTrack(cfg.second.song,musicBus,cfg.second.loop!==false);st.sec=s;
+        const s=elTrack(cfg.second.song,musicBus,cfg.second.loop!==false,cfg.second.seek);st.sec=s;
         s.el.play().catch(()=>{});ramp(s.g,vol2(cfg),bleed);ramp(tr.g,0,bleed);songFades(s,st,()=>vol2(cfg),cfg.second.loop!==false,cfg,Math.max(0,Math.round(num(cfg.second.plays,0))));
         setTimeout(()=>{if(st.tr===tr){M.pos[tr.id]=0;tr.el.pause()}},bleed*1000+150)};
       tr.el.addEventListener('timeupdate',()=>{const d=tr.el.duration;if(isFinite(d)&&d>bleed&&d-tr.el.currentTime<=bleed&&!tr.el.loop)kick()});
@@ -1614,15 +1619,15 @@ function pitchShift(buf,st){
     pos.forEach((p,k)=>{const t=k*Hs;for(let n=0;n<N;n++){const o=t+n;if(o>=L)break;y[o]+=w[n]*(z[p+n]||0);nrm[o]+=w[n]}});
     for(let o=0;o<L;o++)if(nrm[o]>1e-3)y[o]/=Math.max(nrm[o],.5)});
   return out}
-function fxPitched(g,id,vol,pv,onEnd,bus){
+function fxPitched(g,id,vol,pv,onEnd,bus,seek){
   const gen=g.gen,lo=Math.min(num(pv.lo,-2),num(pv.hi,2)),hi=Math.max(num(pv.lo,-2),num(pv.hi,2)),st=Math.round((lo+Math.random()*(hi-lo))*4)/4;
   fxBuf(id).then(buf=>{if(gen!==g.gen)return;
     let b=buf,rate=1;if(pv.speed)rate=Math.pow(2,st/12);else if(st){const k=id+'|'+st;b=fxShift[k]||(fxShift[k]=pitchShift(buf,st))}
     const src=AC.createBufferSource();src.buffer=b;src.playbackRate.value=rate;const gn=AC.createGain();gn.gain.value=clamp(vol,0,1.5);src.connect(gn).connect(bus||sfxBus);
     const tr={g:gn,el:{pause:()=>{try{src.stop()}catch(e){}},removeAttribute(){}}};g.live.push(tr);
-    src.onended=()=>{if(!g.live.includes(tr))return;g.live=g.live.filter(x=>x!==tr);try{gn.disconnect()}catch(e){};onEnd&&onEnd()};src.start()}).catch(()=>{})}
-function fxPlay(g,id,vol,loop,onEnd,pv,bus){if(!AC||!url(id))return;if(pv?.on)return fxPitched(g,id,vol,pv,onEnd,bus);
-  if(!loop){const tr=bufPlay(id,vol,bus,t=>{if(!g.live.includes(t))return;g.live=g.live.filter(x=>x!==t);onEnd&&onEnd()});if(tr){g.live.push(tr);return tr}sfxWarm(id)}const tr=elTrack(id,bus||sfxBus,!!loop);tr.g.gain.value=clamp(vol,0,1.5);g.live.push(tr);tr.el.play().catch(()=>{});
+    src.onended=()=>{if(!g.live.includes(tr))return;g.live=g.live.filter(x=>x!==tr);try{gn.disconnect()}catch(e){};onEnd&&onEnd()};src.start(0,clamp(num(seek,0),0,Math.max(0,b.duration-.02)))}).catch(()=>{})}
+function fxPlay(g,id,vol,loop,onEnd,pv,bus,seek){if(!AC||!url(id))return;if(pv?.on)return fxPitched(g,id,vol,pv,onEnd,bus,seek);
+  if(!loop){const tr=bufPlay(id,vol,bus,t=>{if(!g.live.includes(t))return;g.live=g.live.filter(x=>x!==t);onEnd&&onEnd()},seek);if(tr){g.live.push(tr);return tr}sfxWarm(id)}const tr=elTrack(id,bus||sfxBus,!!loop,seek);tr.g.gain.value=clamp(vol,0,1.5);g.live.push(tr);tr.el.play().catch(()=>{});
   tr.el.onended=()=>{g.live=g.live.filter(x=>x!==tr);try{tr.g.disconnect()}catch(e){};onEnd&&onEnd()};return tr}
 /* ---------- background sounds (ambience) ----------
    Carry forward like music: page.amb = {mode:'play'|'stop', sounds:[{id,vol,loop,gap,pv}]}; pages without one keep what's playing.
@@ -1639,7 +1644,7 @@ function applyAmb(i){
   AMB.g=null;AMB.bus=null;if(!list.length)return;
   const g={timers:[],live:[],gen:0},bus=AC.createGain();bus.gain.value=0;bus.connect(sfxBus);ramp(bus,1,AMB_FADE);AMB.g=g;AMB.bus=bus;
   for(const x of list){const vol=num(x.vol,1),gap=Math.max(0,num(x.gap,0)),loop=x.loop!==false,max=loop?Math.max(0,Math.round(num(x.plays,0))):0;let n=0;
-    const go=()=>{n++;const last=max&&n>=max;fxPlay(g,x.id,vol,loop&&!gap&&!max&&!x.pv?.on,loop&&!last?()=>fxLater(g,gap,go):null,x.pv,bus)};go()}
+    const go=()=>{n++;const last=max&&n>=max;fxPlay(g,x.id,vol,loop&&!gap&&!max&&!x.pv?.on,loop&&!last?()=>fxLater(g,gap,go):null,x.pv,bus,x.seek)};go()}
 }
 function applyFx(i,turned){
   if(!AC)return;const c=fxOf(i);
@@ -1647,13 +1652,13 @@ function applyFx(i,turned){
   if(key!==FX.key){FX.key=key;fxStop(FX.lp);const g=FX.lp;
     for(const x of c.loops){const vol=num(x.vol,1),gap=Math.max(0,num(x.gap,0)),max=Math.max(0,Math.round(num(x.plays,0)));let n=0;
       // no pause between loops: loop the file itself, seamlessly (and endlessly unless a play count is set)
-      const go=()=>{n++;const last=max&&n>=max;fxPlay(g,x.id,vol,!gap&&!max&&!x.pv?.on,last?null:()=>fxLater(g,gap,go),x.pv)};
+      const go=()=>{n++;const last=max&&n>=max;fxPlay(g,x.id,vol,!gap&&!max&&!x.pv?.on,last?null:()=>fxLater(g,gap,go),x.pv,null,x.seek)};
       fxLater(g,num(x.delay,0),go)}
     if(c.rand){const r=c.rand;let prev=null,n=0;
       const next=()=>{if(r.plays&&n>=r.plays)return;const lo=Math.min(r.min,r.max),hi=Math.max(r.min,r.max);fxLater(g,lo+Math.random()*(hi-lo),()=>{const pool=r.ids.length>1?r.ids.filter(x=>x!==prev):r.ids;prev=pool[Math.floor(Math.random()*pool.length)];n++;fxPlay(g,prev,r.vol*num(r.vols[prev],1),false,null,r.pv);next()})};
       next()}}
   const osKey=pageAt(i)?.id+JSON.stringify(c.shots);
-  if(turned||osKey!==FX.osKey){FX.osKey=osKey;fxStop(FX.os,.3);for(const x of c.shots)fxLater(FX.os,num(x.delay,0),()=>fxPlay(FX.os,x.id,num(x.vol,1),false,null,x.pv))}
+  if(turned||osKey!==FX.osKey){FX.osKey=osKey;fxStop(FX.os,.3);for(const x of c.shots)fxLater(FX.os,num(x.delay,0),()=>fxPlay(FX.os,x.id,num(x.vol,1),false,null,x.pv,null,x.seek))}
 }
 let edgeBag=[];
 // about how long one phrase stays visible (its trip across the screen, or its lifetime if shorter),
@@ -1718,7 +1723,7 @@ function playCut(c,o={}){const pv=!!o.preview;
       if(!on)runLayer(S,null,'float')}}
     items.forEach((it,ci)=>{if(pv&&CUT_FX[it.type])tlayer('cut_'+ci).pv=true;
       const t=num(it.t,0),d=Math.max(.05,num(it.d,2)),fi=Math.max(0,num(it.fi,.5)),fo=Math.max(0,num(it.fo,.5));
-      if(it.type==='sfx'&&it.asset)at(t,()=>{const s=playSfx(it.asset,num(it.vol,1));if(s){media.push(s.el);s.el.pause&&0}});
+      if(it.type==='sfx'&&it.asset)at(t,()=>{const s=playSfx(it.asset,num(it.vol,1),it.seek);if(s){media.push(s.el);s.el.pause&&0}});
       if(it.type==='image'&&it.asset){
         const im=document.createElement('img');im.src=url(it.asset);im.alt='';const wr=document.createElement('div');wr.className='cimg';
         wr.style.left=num(it.x,50)+'%';wr.style.top=num(it.y,50)+'%';wr.style.width=num(it.w,60)+'%';stage.appendChild(wr);
@@ -2040,7 +2045,7 @@ async function turn(i,dir){
     const prevBg=curBg;cur=i;try{localStorage.setItem('story-last',String(i))}catch(e){}
     setTimeout(()=>preload(i),0);
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
-    if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol)}
+    if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol,fx.seek)}
     soundsHold(i);applyText(i);
     const play=!writing&&p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id));
     // a pitch-black background has nothing to reveal, so it switches straight away
@@ -2718,6 +2723,42 @@ function maxLoopsUI(box,plays,onSave){
   c.innerHTML=`<input type="checkbox"${n?' checked':''}> Max loops`;c.querySelector('input').onchange=e=>onSave(e.target.checked?3:0,true);box.append(c);
   if(n){const f=field('Times it plays in total',`<input class="inp" type="number" min="1" step="1" value="${n}">`);
     f.querySelector('input').onchange=e=>{const v=Math.max(1,Math.round(+e.target.value||1));e.target.value=v;onSave(v,false)};box.append(f)}}
+/* "Start from a specific time": the sound's whole waveform with a playhead to drag, a box for the exact time
+   (seconds, or minutes:seconds), and a button to listen from there. Every time the sound plays (or loops) it starts at that point. */
+const parseT=v=>{v=String(v).trim();const m=/^(\d+):(\d+(?:\.\d*)?)$/.exec(v);return m?+m[1]*60+ +m[2]:num(v,NaN)};
+let satStop=null;
+function startAtUI(box,id,seek,onSet){
+  const on=seek!=null&&seek!==false;
+  const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${on?' checked':''}> Start from a specific time`;
+  c.querySelector('input').onchange=e=>onSet(e.target.checked?0:null,true);box.append(c);
+  if(!on||!id||!url(id))return;
+  const w=document.createElement('div');w.className='sat';
+  w.innerHTML=`<canvas class="satw" title="Click or drag to choose where it starts"></canvas><div class="satr"><button class="ghost satp">▶ Listen from here</button><span class="note">Starts at</span><input class="inp" type="text" value="${fmtT(seek)}"><span class="note satl">loading…</span></div><div class="note">Every time it plays (or loops) it starts from here. Type seconds (like 83.5) or minutes:seconds (1:23.5).</div>`;
+  box.append(w);
+  const cv=w.querySelector('canvas'),inp=w.querySelector('input'),btn=w.querySelector('.satp'),lab=w.querySelector('.satl');
+  let t=Math.max(0,num(seek,0)),dur=0,peaks=null,play=null,raf=0;
+  const draw=(pt)=>{const dpr=Math.min(2,devicePixelRatio||1),W=cv.clientWidth||300,H=64;if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.fillStyle='#ffffff0d';x.fillRect(0,0,W,H);if(!peaks)return;
+    const px=dur?t/dur*W:0,n=peaks.length;
+    for(let i=0;i<W;i++){const p=peaks[Math.min(n-1,Math.floor(i/W*n))],h=Math.max(1,p*(H-6));x.fillStyle=i<px?'#ffffff40':'#ffffffb0';x.fillRect(i,(H-h)/2,1,h)}
+    x.fillStyle='#ff4d5a';x.fillRect(Math.round(px)-1,0,2,H);
+    if(pt!=null){x.fillStyle='#ffd36b';x.fillRect(Math.round(pt/dur*W),0,1.5,H)}};
+  audioInit();
+  if(AC)fxBuf(id).then(b=>{dur=b.duration;const d=b.getChannelData(0),d2=b.numberOfChannels>1?b.getChannelData(1):null,N=600,st=Math.max(1,Math.floor(d.length/N));peaks=new Float32Array(N);let mx=1e-4;
+    for(let i=0;i<N;i++){let m=0;for(let k=i*st,e=Math.min(d.length,k+st);k<e;k+=4){const v=Math.abs(d[k])+(d2?Math.abs(d2[k]):0);if(v>m)m=v}peaks[i]=m;if(m>mx)mx=m}
+    for(let i=0;i<N;i++)peaks[i]/=mx;if(t>dur)t=0;lab.textContent='of '+fmtT(dur);inp.value=fmtT(t);draw()}).catch(()=>{lab.textContent='couldn\'t read this sound'});
+  else lab.textContent='';
+  const stop=()=>{if(play){try{play.stop()}catch(e){}play=null}cancelAnimationFrame(raf);btn.textContent='▶ Listen from here';draw();if(satStop===stop)satStop=null};
+  const tAt=e=>{const r=cv.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*dur};let drag=false;
+  cv.onpointerdown=e=>{if(!dur)return;drag=true;cv.setPointerCapture(e.pointerId);stop();t=tAt(e);inp.value=fmtT(t);draw()};
+  cv.onpointermove=e=>{if(!drag)return;t=tAt(e);inp.value=fmtT(t);draw()};
+  cv.onpointerup=cv.onpointercancel=()=>{if(!drag)return;drag=false;onSet(+t.toFixed(2))};
+  inp.onchange=()=>{const v=parseT(inp.value);if(!isFinite(v)){inp.value=fmtT(t);return}t=clamp(v,0,dur||v);inp.value=fmtT(t);draw();onSet(+t.toFixed(2))};
+  inp.addEventListener('keydown',e=>e.stopPropagation());
+  btn.onclick=()=>{if(play){stop();return}satStop?.();audioInit();if(!AC)return;if(AC.state!=='running')AC.resume();
+    fxBuf(id).then(b=>{const s=AC.createBufferSource();s.buffer=b;s.connect(sfxBus);const t0=AC.currentTime,from=t;s.start(0,Math.min(from,b.duration-.02));play=s;satStop=stop;btn.textContent='■ Stop';
+      s.onended=()=>{if(play===s)stop()};const tick=()=>{if(play!==s)return;if(!cv.isConnected){stop();return}draw(from+AC.currentTime-t0);raf=requestAnimationFrame(tick)};tick()}).catch(()=>{})};
+  requestAnimationFrame(()=>draw())}
 // a seconds slider (0-30) with a box for the exact number
 function secSlider(label,v,onSet){const l=document.createElement('label');l.className='vol vnum';v=+num(v,0).toFixed(2);
   l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="0" max="30" step="0.1" value="${v}"><span class="nb"><input class="inp" type="number" min="0" max="30" step="0.1" value="${v}"><i>s</i></span>`;
@@ -2975,9 +3016,10 @@ function renderPanel(){
     {const own=!!p.sfx,src=own?null:effective(cur,'sfx',v=>!!v),fx=effFlip(cur),nm=id=>(meta.lib||[]).find(x=>x.id===id)?.name||'a sound';
      sec('snd','Sounds');sec('snd.flip','Page-turn sound','snd');
      P.append(Object.assign(document.createElement('div'),{className:'note',textContent:own?(p.sfx==='none'?'Silent from this page on, until a later page picks a sound.':'Set on this page. It plays on this page and every later one until a page picks a different sound.'):src?(src.v==='none'?`Silent, following page ${src.j+1}. Pick a sound to change it from this page on.`:`Following page ${src.j+1} (${nm(src.v)}). Pick a sound to change it from this page on.`):'No sound yet. Pick one to use it from this page on.'}),
-       assetPicker('audio',p.sfx||'',[['',own?'Follow earlier pages':'Same as before'],['none','No sound']],v=>{savePage(p.id,{sfx:v,sfxVol:v&&v!=='none'&&v!==p.sfx?null:p.sfxVol});renderPanel()}));
+       assetPicker('audio',p.sfx||'',[['',own?'Follow earlier pages':'Same as before'],['none','No sound']],v=>{const nw=v&&v!=='none'&&v!==p.sfx;savePage(p.id,{sfx:v,sfxVol:nw?null:p.sfxVol,sfxSeek:nw?null:p.sfxSeek});renderPanel()}));
      if(fx){const lab=fx.j===cur?'Volume':`Volume (set on page ${fx.j+1})`;
-       P.append(volSlider(lab,fx.vol,1.5,v=>{savePage(pageAt(fx.j).id,{sfxVol:v});audioInit();playSfx(fx.id,v)}))}}
+       P.append(volSlider(lab,fx.vol,1.5,v=>{savePage(pageAt(fx.j).id,{sfxVol:v});audioInit();playSfx(fx.id,v,fx.seek)}));
+       startAtUI(P,fx.id,fx.seek,(v,re)=>{savePage(pageAt(fx.j).id,{sfxSeek:v});if(re)renderPanel()})}}
     // music
     const m={mode:'keep',loop:true,resume:true,xfade:true,delay:0,...(p.music||{})};
     sec('snd','Sounds');sec('snd.music','Music','snd');
@@ -2993,6 +3035,7 @@ function renderPanel(){
       const ck=(k,l,dis)=>{const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m[k]!==false?' checked':''}${dis?' disabled':''}> ${esc(l)}`;c.querySelector('input').onchange=e=>setM({[k]:e.target.checked});return c};
       const liveVol=(k,v)=>{const c=M.cur;if(c&&c.key.startsWith(p.id+'|')){if(k==='a'&&c.tr&&!c.sec)ramp(c.tr.g,v,.1);if(k==='b'&&c.sec)ramp(c.sec.g,v,.1)}};
       if(m.song)P.append(volSlider('Volume',m.vol,1.5,v=>setM({vol:v}),v=>liveVol('a',v)));
+      if(m.song)startAtUI(P,m.song,m.seek,v=>setM({seek:v}));
       const g2=document.createElement('div');g2.className='row';g2.append(ck('loop','Loop',!!m.second),ck('resume','Resume where it left off'),ck('xfade','Crossfade'));P.append(g2);
       if(m.loop!==false||m.second){maxLoopsUI(P,m.plays,v=>setM({plays:v||null}));if(m.second&&num(m.plays,0)>0)P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'With a secondary song: the first song plays this many times, then the secondary starts.'}))}
       const g4=document.createElement('div');g4.className='row';g4.append(ck('fadeIn','Fade in at start'),ck('fadeOut','Fade out at end'),ck('fadeLoop','Fade between loops'));P.append(g4);
@@ -3005,6 +3048,7 @@ function renderPanel(){
         const g3=document.createElement('div');g3.className='row';
         const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m.second.loop!==false?' checked':''}> Loop secondary`;c.querySelector('input').onchange=e=>setM({second:{...m.second,loop:e.target.checked}});
         if(m.second.song)P.append(volSlider('Volume',m.second.vol,1.5,v=>setM({second:{...m.second,vol:v}}),v=>liveVol('b',v)));
+        if(m.second.song)startAtUI(P,m.second.song,m.second.seek,v=>setM({second:{...m.second,seek:v}}));
         g3.append(c,b('Remove secondary',()=>setM({second:null})));P.append(g3);
         if(m.second.loop!==false)maxLoopsUI(P,m.second.plays,v=>setM({second:{...m.second,plays:v||null}}));
       } else P.append(b('+ Add secondary song',()=>setM({second:{song:null,loop:true}})));
@@ -3078,7 +3122,7 @@ function renderPanel(){
         P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'Like music: these keep going on later pages until a page changes or stops them.'}));
         a.sounds.forEach((x,k)=>{const box=document.createElement('div');box.style.cssText='border:1px solid #ffffff22;border-radius:8px;padding:8px;margin:8px 0';
           const top=assetPicker('audio',x.id||'',[['','Pick a sound…']],v=>setAS(k,{id:v},true));top.append(b('✕',()=>setA({sounds:a.sounds.filter((_,j)=>j!==k)},true)));box.append(top);
-          box.append(volSlider('Volume',num(x.vol,1),1.5,v=>setAS(k,{vol:v})));
+          box.append(volSlider('Volume',num(x.vol,1),1.5,v=>setAS(k,{vol:v})));if(x.id)startAtUI(box,x.id,x.seek,(v,re)=>setAS(k,{seek:v},re));
           const lc=document.createElement('label');lc.className='chk';lc.innerHTML=`<input type="checkbox"${x.loop!==false?' checked':''}> Loop`;lc.querySelector('input').onchange=e=>setAS(k,{loop:e.target.checked},true);box.append(lc);
           if(x.loop!==false){box.append(numF('Pause between loops (s)',num(x.gap,0),.1,v=>setAS(k,{gap:v})));maxLoopsUI(box,x.plays,(v,re)=>setAS(k,{plays:v||null},re))}
           pvUI(box,x.pv,(pv,re)=>setAS(k,{pv},re));P.append(box)});
@@ -3092,7 +3136,7 @@ function renderPanel(){
      fx.sounds.forEach((x,k)=>{
        const box=document.createElement('div');box.style.cssText='border:1px solid #ffffff22;border-radius:8px;padding:8px;margin:8px 0';
        const top=assetPicker('audio',x.id||'',[['','Pick a sound…']],v=>setS(k,{id:v},true));top.append(b('✕',()=>{fx.sounds=fx.sounds.filter((_,j)=>j!==k);setX({sounds:fx.sounds},true)}));box.append(top);
-       box.append(volSlider('Volume',x.vol,1.5,v=>{setS(k,{vol:v});if(x.id){audioInit();playSfx(x.id,v)}}));
+       box.append(volSlider('Volume',x.vol,1.5,v=>{setS(k,{vol:v});if(x.id){audioInit();playSfx(x.id,v,x.seek)}}));if(x.id)startAtUI(box,x.id,x.seek,(v,re)=>setS(k,{seek:v},re));
        box.append(numF('Delay after page turn (s)',num(x.delay,0),.1,v=>setS(k,{delay:v})));
        const lc=document.createElement('label');lc.className='chk';lc.innerHTML=`<input type="checkbox"${x.loop?' checked':''}> Loop`;lc.querySelector('input').onchange=e=>setS(k,{loop:e.target.checked},true);box.append(lc);
        if(x.loop){const g2=document.createElement('div');g2.className='grid2';
@@ -3189,7 +3233,7 @@ const DEF={ftext:{t:0,d:4,cfg:{phrases:[],rate:.6,speed:70,size:24,color:'#fffff
   text:{t:0,d:0,text:'',x:50,y:80,size:32,speed:30,color:'#ffffff',align:'center',blip:true,pause:true,pz:1,fo:.5},boss:{t:0,text:'',size:64,speed:18,hold:1,stagger:.6,color:'#e0262f',typed:true}};
 const FIELDS={
   ftext:[['t','n','Start (s)'],['d','n','Lasts (s, 0 = never ends)']],stext:[['t','n','Start (s)'],['d','n','Lasts (s, 0 = never ends)']],fimg:[['t','n','Start (s)'],['d','n','Lasts (s, 0 = never ends)']],
-  sfx:[['asset','audio','Sound'],['t','n','Start (s)'],['vol','vol','Volume']],
+  sfx:[['asset','audio','Sound'],['t','n','Start (s)'],['vol','vol','Volume'],['seek','seek','Start from']],
   image:[['asset','image','Image'],['t','n','Start (s)'],['d','n','Duration (s)'],['inf','chk0','Never ends (stays until the cutscene ends)'],['x','n','Centre X %'],['y','n','Centre Y %'],['w','n','Width %'],['fi','n','Fade in (s)'],['fo','n','Fade out (s, 0 = stay)',it=>!it.inf],['s0','n','Scale from'],['s1','n','Scale to']],
   video:[['asset','video','Video'],['t','n','Start (s)'],['d','n','Duration (0 = full)',it=>!it.inf],['inf','chk0','Never ends (loops until the cutscene ends)'],['fit','sel:cover,contain','Fit'],['vol','vol1','Volume'],['fi','n','Fade in (s)'],['fo','n','Fade out (s)',it=>!it.inf]],
   camera:CAM_FIELDS(),
@@ -3332,6 +3376,7 @@ function cseFields(it,list,save,rr){
       if(show&&!show(it))continue;
       const set=v=>{it[key]=v;save();upd()};
       if(['audio','image','video'].includes(kind)){const l=document.createElement('div');l.className='full';l.innerHTML=`<div class="note" style="margin:0">${esc(label)}</div>`;l.append(assetPicker(kind,it[key]||'',[['','Choose…']],v=>{set(v);if(kind==='video'&&v){const vv=document.createElement('video');vv.preload='metadata';vv.src=url(v);vv.onloadedmetadata=()=>{it._len=vv.duration;drawTimeline()}}rr()}));g.append(l);continue}
+      if(kind==='seek'){const d=document.createElement('div');d.className='full';startAtUI(d,it.asset,it[key],(v,re)=>{it[key]=v;save();if(re)rr()});g.append(d);continue}
       if(kind==='ts'){const d=textStyleUI(it[key],v=>{it[key]=v;save()},label);d.classList.add('full');g.append(d);continue}
       if(kind==='vol'||kind==='vol1'){const sl=volSlider(label,it[key],kind==='vol'?1.5:1,v=>set(v));sl.classList.add('full');g.append(sl);continue}
       let html;
