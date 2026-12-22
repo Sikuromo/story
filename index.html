@@ -307,7 +307,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T08:15:59Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T08:17:40Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -316,7 +316,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const safeName=n=>String(n||'').replace(/[^\w \-.]/g,'').slice(0,60);
 const localUrls={};
 const url=p=>localUrls[p]||(/^assets\/[\w.\-]+$/.test(p||'')?(/^https:\/\/[^"'()\s]+\/$/.test(meta?.assetBase||'')?meta.assetBase:'')+p:'');
-const xo=el=>{if(meta?.assetBase)el.crossOrigin='anonymous';return el};
+const xo=el=>{if(meta?.assetBase)el.crossOrigin='anonymous';
+  // a copy kept on this device that can't be played (damaged, or a browser that won't play it): use the site's own file
+  if(el.play)el.addEventListener('error',()=>{const u=keptFrom[el.src];if(!u)return;const on=!el.paused;el.src=u;if(on)el.play().catch(()=>{});caches.open(KEPT).then(c=>c.delete(u)).catch(()=>{})});
+  return el};
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 let toastT;
 function toast(m,ms=3500,kind=''){const t=$('#toast');t.textContent=m;t.className=kind;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms)}
@@ -405,7 +408,8 @@ function ramp(g,v,s){if(!AC)return;const t=AC.currentTime;g.gain.cancelScheduled
 // seek: start (and loop back) from this many seconds into the file instead of the very start
 function elTrack(id,bus,loop,seek){
   const el=take('a',id)||xo(new Audio());if(!el.getAttribute('src'))el.src=url(id);el.preload='auto';el.loop=!!loop;
-  seek=Math.max(0,num(seek,0));if(seek>0){const go=()=>{try{if(el.currentTime<seek)el.currentTime=Math.min(seek,(el.duration||seek+1)-.05)}catch(e){}};
+  seek=Math.max(0,num(seek,0));if(el.currentTime>seek)el.currentTime=seek;   // (preloaded for a page that starts it further on)
+  if(seek>0){const go=()=>{try{if(el.currentTime<seek)el.currentTime=Math.min(seek,(el.duration||seek+1)-.05)}catch(e){}};
     if(el.readyState>=1)go();else el.addEventListener('loadedmetadata',go,{once:true});
     if(loop){let lt=0;el.addEventListener('timeupdate',()=>{const t=el.currentTime;if(t<lt-.5&&t<seek)go();lt=t})}}
   const g=AC.createGain();g.gain.value=0;
@@ -510,7 +514,8 @@ function applyMusic(i,turned){
     const pm=Math.max(0,Math.round(num(cfg.plays,0)));   // with a secondary song, max loops = times the first plays before it
     const tr=elTrack(cfg.song,musicBus,hasSec?pm>1:cfg.loop!==false,cfg.seek);st.tr=tr;st.pending=false;
     const p=cfg.resume!==false?M.pos[cfg.song]:0;
-    if(p>0)tr.el.addEventListener('loadedmetadata',()=>{if(!isFinite(tr.el.duration)||p<tr.el.duration-1)tr.el.currentTime=p},{once:true});
+    if(p>num(cfg.seek,0)){const back=()=>{if(!isFinite(tr.el.duration)||p<tr.el.duration-1)tr.el.currentTime=p};
+      if(tr.el.readyState>=1)back();else tr.el.addEventListener('loadedmetadata',back,{once:true})}   // (a preloaded song already knows its length)
     tr.el.play().catch(()=>{});
     ramp(tr.g,vol1(cfg),useX&&!delay&&old?xf:(cfg.fadeIn!==false?fdIn(cfg):0));
     if(!hasSec)songFades(tr,st,()=>vol1(cfg),cfg.loop!==false,cfg,pm);
@@ -1915,27 +1920,59 @@ const pool=new Map();
 function take(kind,id){const k=kind+':'+id,v=pool.get(k);if(!v)return null;pool.delete(k);return v}
 function preload(i){
   if(!meta)return;const n=order().length;if(!n)return;
-  const W={i:new Set(),a:new Set(),v:new Set()},add=(k,id)=>{if(id&&url(id))W[k].add(id)};
-  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);for(const x of p.fx?.sounds||[])add('a',x.id);for(const x of p.amb?.sounds||[])add('a',x.id);for(const t of meta.tlayers||[])if(t.kind==='particle')for(const im of p['tx_'+t.id]?.images||[])add('i',im);for(const x of p.fx?.rand?.on?p.fx.rand.ids||[]:[])add('a',x);
+  const W={i:new Set(),a:new Set(),v:new Set()},at={},add=(k,id,from)=>{if(id&&url(id)){W[k].add(id);if(from>0)at[id]=from}};   // at: songs set to start part-way
+  for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);for(const x of p.fx?.sounds||[])add('a',x.id,x.seek);for(const x of p.amb?.sounds||[])add('a',x.id,x.seek);for(const t of meta.tlayers||[])if(t.kind==='particle')for(const im of p['tx_'+t.id]?.images||[])add('i',im);for(const x of p.fx?.rand?.on?p.fx.rand.ids||[]:[])add('a',x);
     for(const it of p.cut?.items||[]){if(it.type==='image')add('i',it.asset);if(it.type==='sfx')add('a',it.asset);if(it.bsnd)add('a',it.bsnd)}}
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++)preBlur(effBg(j));
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++){const p=pageAt(j),m=p.music;
-    if(m?.mode==='play'){add('a',m.song);add('a',m.second?.song)}
+    if(m?.mode==='play'){add('a',m.song,m.seek);add('a',m.second?.song,m.second?.seek)}
     for(const it of p.cut?.items||[])if(it.type==='video')add('v',it.asset)}
+  // music and background sounds carried over from an earlier page: continuing the story from here needs them right away
+  {const m=effective(i,'music',fxSet.music)?.v,a=effective(i,'amb',fxSet.amb)?.v;
+    if(m?.mode==='play'){add('a',m.song,m.seek);add('a',m.second?.song,m.second?.seek)}if(a?.mode==='play')for(const x of a.sounds||[])add('a',x?.id,x?.seek)}
   if(AC)for(let j=Math.max(0,i-2);j<=Math.min(n-1,i+2);j++){const p=pageAt(j);sfxWarm(effFlip(j)?.id);for(const x of p.fx?.sounds||[])if(!x.loop)sfxWarm(x.id);
     for(const id of p.fx?.rand?.on?p.fx.rand.ids||[]:[])sfxWarm(id);for(const it of p.cut?.items||[]){if(it.type==='sfx')sfxWarm(it.asset);if(it.bsnd)sfxWarm(it.bsnd)}for(const x of p.noSwitch?.sound?[p.noSwitch.sound]:[])sfxWarm(x)}
-  const playing=new Set([M.cur?.tr?.id,M.cur?.sec?.id].filter(Boolean));
+  const playing=new Set([M.cur?.tr?.id,M.cur?.sec?.id,...(AMB.g?.live||[]).map(t=>t.id)].filter(Boolean));
   const keep=new Set();
   for(const k of 'iav')for(const id of W[k]){
     const key=k+':'+id;if(k==='a'&&playing.has(id))continue;keep.add(key);if(pool.has(key))continue;
     let el;
     if(k==='i'){el=xo(new Image());el.decoding='async';el.src=url(id);el.decode?.().catch(()=>{})}
-    else if(k==='a'){el=xo(new Audio());el.preload='auto';el.src=url(id)}
+    else if(k==='a'){el=xo(new Audio());el.preload='auto';el.src=url(id);
+      // it waits at its starting point, so that part of the file is downloaded first and it starts without a gap
+      if(at[id])el.addEventListener('loadedmetadata',()=>{if(pool.get(key)===el&&at[id]<el.duration)el.currentTime=at[id]},{once:true})}
     else{el=xo(document.createElement('video'));el.preload='auto';el.muted=true;el.playsInline=true;el.src=url(id)}
     pool.set(key,el);
   }
   for(const [key,el] of pool)if(!keep.has(key)){if(key[0]!=='i'){el.removeAttribute('src');try{el.load()}catch(e){}}pool.delete(key)}
+  keptLoad(i).catch(()=>{});keepTries=0;keepSoon(6000);
 }
+/* ---------- files kept on the reader's device ----------
+   Every save republishes the whole site, which makes browsers think every picture and song has changed, so readers who
+   came back downloaded all of them again. A file name in assets/ is never used for a different file, so whatever a
+   reader has downloaded is kept on their device and loaded from there on later visits. (The writer has sw.js for this.) */
+const KEPT='reader-media-v1',keptFrom={};   // keptFrom: a kept copy's address → the file's address on the site
+let keepT=0,keepTries=0,keepBusy=false,keptTidy=false;
+const canKeep=()=>!editor&&'caches' in window;
+// makes the kept copies of what the pages around page i use ready, before preload() would download them
+async function keptLoad(i){
+  if(!canKeep()||!meta)return;const c=await caches.open(KEPT);
+  if(!keptTidy){keptTidy=true;const all=new Set((meta.lib||[]).map(a=>assetAbs(a.id)));for(const q of await c.keys())if(!all.has(q.url))c.delete(q)}   // files that have left the story
+  await Promise.all(usedOn(i-5,i+12).map(async id=>{if(localUrls[id])return;
+    const at=assetAbs(id),b=await (await c.match(at))?.blob();if(!b||localUrls[id])return;
+    if(b.size){const u=localUrls[id]=URL.createObjectURL(b);keptFrom[u]=at}else c.delete(at)}))}
+// copies what this visit has finished downloading (out of the browser's own cache), a little after each page turn
+function keepSoon(ms){if(!canKeep())return;clearTimeout(keepT);keepT=setTimeout(keepFiles,ms)}
+async function keepFiles(){
+  if(keepBusy||!canKeep())return;keepBusy=true;let later=false;
+  const whole=el=>el.readyState>0&&isFinite(el.duration)&&el.buffered.length===1&&el.buffered.start(0)<.1&&el.buffered.end(0)>el.duration-.5;
+  const got=new Map();for(const [k,el] of pool)got.set(k.slice(2),k[0]==='i'?el.complete&&el.naturalWidth>0:whole(el));
+  for(const t of [M.cur?.tr,M.cur?.sec,...(AMB.g?.live||[])])if(t?.el?.buffered)got.set(t.id,whole(t.el));
+  try{const c=await caches.open(KEPT);
+    for(const [id,ready] of got){if(localUrls[id]||await c.match(assetAbs(id)))continue;if(!ready){later=true;continue}   // still arriving
+      const r=await fetch(url(id),{cache:'force-cache'});if(r.status===200)await c.put(assetAbs(id),r)}
+  }catch(e){later=false}
+  keepBusy=false;if(later&&keepTries++<20)keepSoon(15000)}
 async function loadAllFonts(){try{for(const f of meta?.fonts||[])document.fonts.load(`16px '${safeName(f.name)}'`).catch(()=>{})}catch(e){}}
 
 /* ---------- sections, chapters, title cards ---------- */
@@ -2124,24 +2161,41 @@ function closeMenu(){$('#start').style.display='none';menuGo=null}
 function jump(i){if(!started)return begin(i);closeMenu();if(i!==cur)turn(i,i>cur?1:-1)}
 $('#menub').onclick=()=>{if(started&&!busy)showReady(true)};
 /* ---------- loading before reading starts ----------
-   Clicking Begin/Continue first downloads everything the first two pages use (pictures, sounds, music, videos,
-   fonts) and prepares the blurred backgrounds, so the opening reveal and first page turn don't stutter or wait.
+   Clicking Begin/Continue first downloads what the first two pages use (pictures, sounds, videos, fonts, and enough
+   of the music to start) and prepares the blurred backgrounds, so the opening reveal and first page turn don't
+   stutter or wait.
    Files already loaded this visit are skipped; if everything is ready the loader never shows. */
 const loadedIds=new Set();let loadingNow=false;
-function idsFor(i){
+// the files that pages a to b use, including what carries over from earlier pages
+function usedOn(a,b){
   const ids=new Set(),lib=meta?.lib||[],n=order().length;
   const scan=v=>{if(v==null)return;const t=JSON.stringify(v);for(const a of lib)if(t.includes('"'+a.id+'"'))ids.add(a.id)};
   const fields=[...LOCKF,...(meta?.tlayers||[]).map(t=>'tx_'+t.id)];
-  for(let j=i;j<=Math.min(n-1,i+1);j++){scan(pageAt(j));for(const f of fields){const e=effective(j,f,fxSet[f]||(v=>v!=null));if(e)scan(e.v)}}
-  return [...ids].filter(id=>url(id)&&!loadedIds.has(id))}
+  for(let j=Math.max(0,a);j<=Math.min(n-1,b);j++){scan(pageAt(j));for(const f of fields){const e=effective(j,f,fxSet[f]||(v=>v!=null));if(e)scan(e.v)}}
+  return [...ids]}
+const idsFor=i=>usedOn(i,i+1).filter(id=>url(id)&&!loadedIds.has(id));
+/* Songs and looping background sounds play while they download, so opening only waits until the browser says they can
+   play without a pause (5 seconds at most), not for the whole file. The element that waits here is the one that plays:
+   fetching the file separately as well made slow connections download the song twice. */
+const streams=id=>order().some(pid=>{const p=pages[pid];return p.music?.song===id||p.music?.second?.song===id||
+  (p.amb?.sounds||[]).some(x=>x?.id===id&&x.loop!==false)||(p.fx?.sounds||[]).some(x=>x?.id===id&&x.loop)});
+function canPlay(id){
+  if(M.cur?.tr?.id===id||M.cur?.sec?.id===id)return Promise.resolve();
+  let el=pool.get('a:'+id);if(!el){el=xo(new Audio());el.preload='auto';el.src=url(id);pool.set('a:'+id,el)}
+  if(el.readyState>=4&&!el.seeking)return Promise.resolve();
+  const ready=new Promise(ok=>{for(const ev of ['canplaythrough','suspend','error'])el.addEventListener(ev,ok,{once:true})});
+  if(el.networkState!==2)el.load();   // not downloading yet: phones only start when asked during a tap
+  return Promise.race([ready,sleep(5000)])}
 async function loadOne(id){
   const a=(meta.lib||[]).find(x=>x.id===id),kind=a?.kind||'image',u=url(id);
   const work=kind==='image'?(async()=>{const im=xo(new Image());im.src=u;await im.decode();await preBlur(id)})()
+    :kind==='audio'&&streams(id)?canPlay(id)
     :(async()=>{const r=await fetch(u);if(!r.ok)throw 0;await r.arrayBuffer()})();   // the full file lands in the browser cache
   try{await Promise.race([work,sleep(30000)])}catch(e){}
   loadedIds.add(id)}
 async function ensureReady(i){
   if(writing||!meta)return;
+  await Promise.race([keptLoad(i).catch(()=>{}),sleep(1000)]);
   const ids=idsFor(i);let done=0,shown=false,skip=false,st=0;const total=ids.length+1;
   const S=$('#start'),B=$('#sbtns'),show=()=>{if(shown||S.style.display==='none')return;shown=true;menuGo=null;$('#shint').hidden=true;
     B.innerHTML=`<div class="ldg"><div class="ldt">Loading <span>0%</span></div><div class="ldb"><i></i></div><button class="ghost ldskip" hidden>Start anyway</button></div>`;
@@ -2249,7 +2303,7 @@ addEventListener('beforeunload',e=>{if(dirty){const kept=keepDraft();if(navigato
 function offerRestore(){
   // A draft only exists while changes have not reached GitHub (it is deleted after every successful save),
   // so it always holds the newest work: put it back and save it before anything else.
-  let d=null;try{d=JSON.parse(localStorage.getItem(draftKey())||'null')}catch(e){}
+  let d=null;try{d=readStory(localStorage.getItem(draftKey())||'null')}catch(e){}
   if(!d?.meta||!d.pages)return;
   if(JSON.stringify({meta:d.meta,pages:d.pages})===JSON.stringify({meta,pages})){dropDraft();return}
   meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages))pages[id]={...p,id};
@@ -2269,9 +2323,19 @@ const KEEP_AUD=['mp3','wav','m4a','aac','flac'];   // play in every modern brows
 const scripts={};
 function loadScript(src){return scripts[src]||(scripts[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete scripts[src];no(new Error('Could not load the converter. Check your connection.'))};document.head.append(s)}))}
 function pickFile(kind){return new Promise(r=>{const i=document.createElement('input');i.type='file';i.accept=(kind==='image'?'image/*,':kind==='audio'?'audio/*,':kind==='video'?'video/*,':'')+EXT[kind].map(x=>'.'+x).join(',');i.onchange=()=>r(i.files[0]||null);i.click()})}
+// A PNG or JPG as WebP, if that makes it clearly smaller (a PNG photo is often ten times the size it needs to be).
+// Small files and animated PNGs stay as they are.
+async function smallerImage(file){
+  if(file.size<200000)return null;
+  const d=new DataView(await file.arrayBuffer());
+  if(d.getUint32(0)===0x89504e47)for(let o=8;o+8<=d.byteLength;){const t=d.getUint32(o+4);if(t===0x6163544c)return null;if(t===0x49444154)break;o+=12+d.getUint32(o)}   // acTL (animated) comes before IDAT
+  const bmp=await createImageBitmap(file),c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;c.getContext('2d').drawImage(bmp,0,0);
+  const out=await new Promise(r=>c.toBlob(r,'image/webp',.9));
+  return out?.type==='image/webp'&&out.size<file.size*.8?out:null}
 // Images browsers can't all show (HEIC, TIFF, BMP, ICO) become WebP (or PNG) before upload.
 async function prepImage(file,ext){
-  if(WEB_IMG[ext])return {blob:file,ext:WEB_IMG[ext]};
+  if(WEB_IMG[ext]){const small=ext!=='apng'&&/^(png|jpg)$/.test(WEB_IMG[ext])?await smallerImage(file).catch(()=>null):null;
+    return small?{blob:small,ext:'webp'}:{blob:file,ext:WEB_IMG[ext]}}
   toast('Converting '+file.name+'…',600000);
   let bmp=null;try{bmp=await createImageBitmap(file)}catch(e){}
   if(!bmp&&(ext==='heic'||ext==='heif')){
@@ -3463,17 +3527,21 @@ $('#notes').addEventListener('click',e=>{if(e.target.id==='notes')closeNotes()})
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#notes').classList.contains('on'))closeNotes()});
 
 /* ---------- boot ---------- */
+/* Pictures uploaded as PNG before uploads were made smaller automatically. Each has a WebP copy that looks the same at
+   under a tenth of the size, and the story uses that one (the PNGs are still in assets/). */
+const WEBP=new Set(['63u7swd1i2lk-boy-pillar-reflection-v3','gxbhdx90198g-white-snow-mountains','n9t0x7xj0ydt-metro-dirty-hallway','wu13wn9bwura-metro-big-room','ykwx8kyy2qph-metro-hallway']);
+const readStory=t=>JSON.parse(t.replace(/assets\/([\w-]+)\.png/g,(m,n)=>WEBP.has(n)?`assets/${n}.webp`:m));
 async function loadStory(){
   if(editor){
-    try{return JSON.parse(await gh('/contents/story.json?ref='+encodeURIComponent(GH.branch),{accept:'application/vnd.github.raw+json',raw:true}))}
+    try{return readStory(await gh('/contents/story.json?ref='+encodeURIComponent(GH.branch),{accept:'application/vnd.github.raw+json',raw:true}))}
     catch(e){if(e.status===404)return null;throw e}
   }
   const r=await fetch('story.json?t='+Date.now(),{cache:'no-store'});
-  if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
+  if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);return readStory(await r.text());
 }
+function setStory(d){meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id}}
 function useStory(d){
-  meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id};
-  loadFonts();loadAllFonts();document.title=meta.title||'Story';histReset();showReady();preload(lastPage());if(editor)setTimeout(()=>reflowAll(false),0);
+  setStory(d);loadFonts();loadAllFonts();document.title=meta.title||'Story';histReset();showReady();preload(lastPage());if(editor)setTimeout(()=>reflowAll(false),0);
 }
 async function reload(){
   startScreen('Opening the story…');
@@ -3481,13 +3549,14 @@ async function reload(){
   try{
     const d=await loadStory();
     if(!d){meta=null;pages={};if(editor)startScreen('Your story is empty.',[['Start writing',createStory],['Sign out of writer',logout,'big ghost']]);else startScreen('Nothing has been published here yet.');return}
+    if(canKeep()){setStory(d);await Promise.race([keptLoad(lastPage()).catch(()=>{}),sleep(1500)])}
     useStory(d);
     if(editor){keepKnown(JSON.stringify({v:1,meta:d.meta,pages:d.pages}));offerRestore();if(!dirty&&(await qAll()).length){dirty=true;flush()}if(offAll())setTimeout(()=>saveAllMedia(true),4000)}
   }catch(e){
     if(editor&&(e instanceof TypeError||!navigator.onLine)){
       let draft=null,known=null;
-      try{draft=JSON.parse(localStorage.getItem(draftKey())||'null')}catch(x){}
-      try{known=JSON.parse(localStorage.getItem(knownKey())||'null')}catch(x){}
+      try{draft=readStory(localStorage.getItem(draftKey())||'null')}catch(x){}
+      try{known=readStory(localStorage.getItem(knownKey())||'null')}catch(x){}
       const d=draft?.meta?draft:known?.meta?known:null;
       if(d){
         useStory(d);failed=true;
