@@ -56,6 +56,11 @@
     "id": "assets/csyamrhll2u6-fantasy-clap-0-45-1-37-42.mp3",
     "name": "Fantasy Clap (0.45–1:37.42)",
     "kind": "audio"
+   },
+   {
+    "id": "assets/n9t0x7xj0ydt-metro-dirty-hallway.png",
+    "name": "metro dirty hallway",
+    "kind": "image"
    }
   ],
   "fonts": [],
