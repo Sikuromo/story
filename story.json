@@ -856,7 +856,8 @@
     "vol": 0.3,
     "seek": 0.47,
     "musicWait": true,
-    "musicNoDelay": true
+    "musicNoDelay": true,
+    "fadeIn": false
    },
    "sfx": "assets/n0dwk6zh3aax-page-flip.mp3",
    "sfxVol": 0.3,
