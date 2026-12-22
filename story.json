@@ -1142,7 +1142,7 @@
    "text": "",
    "fxLock": true,
    "bg": "assets/ykwx8kyy2qph-metro-hallway.png",
-   "bgBright": 2,
+   "bgBright": 1.1,
    "pstyle": {
     "mode": "auto",
     "c1": "#324e49",
