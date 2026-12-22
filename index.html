@@ -315,7 +315,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T09:25:09Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T10:20:05Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -2082,6 +2082,7 @@ function navFail(preview){
    carry on, and the previous page's own sound effects stop. */
 // the song playing on page i (its settings come from the page that started it)
 function musicOf(i){const e=effective(i,'music',m=>m&&(m.mode==='play'||m.mode==='stop'));return e&&e.v.mode==='play'?e.v:null}
+const SONG_IN_MS=400;   // with "delay song until title card finishes": how long after the page starts fading in the song starts
 function soundsHold(i,gate,noDelay){
   if(!AC)return;applyMusic(i,true,gate,noDelay);const c=fxOf(i);
   if(JSON.stringify([c.loops,c.rand])!==FX.key){fxStop(FX.lp);FX.key=''}   // the same looping set carries on without a restart
@@ -2109,6 +2110,8 @@ async function turn(i,dir){
     // the page's look goes on now, unless a title card, cutscene or background reveal is about to cover the old page
     if(!link&&!play&&(!bg||bg===prevBg||quickBg||isVid(bg)))applyBright(i);
     if(dir>0)await maybeCard(p,link);
+    // the song comes in a moment after the page starts fading in (not once the fade is over)
+    if(release&&!play)setTimeout(release,SONG_IN_MS);
     // with a cutscene, the page turns first (new text and background in place), then the cutscene plays over it
     if(play){const st=$('#stage'),hide=(p.cut.backdrop||'black')==='black';
       const under=async()=>{if(!link)applyBright(i,hide);if(link||bg!==prevBg)await bgReveal(bg,true,link,i)};
@@ -2241,6 +2244,7 @@ async function begin(i){
     const bg=effBg(i),play=p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id))&&!writing;
     const link=bg&&card?bgPrep(bg,i):null;   // the title card always shows the page's background behind it
     if(card){await titleCard(sc,cc,link);if(hasT(p.section)||hasT(p.chapter))markSeen('tc-'+p.id)}
+    if(release&&!play)setTimeout(release,SONG_IN_MS);
     if(play){const hide=(p.cut.backdrop||'black')==='black';if(bg)await bgReveal(bg,true,link,i);else setPageColors(null);showText();
       if(hide){s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition='';await playCut(p.cut)}
       else{const cp=playCut(p.cut);await sleep(cutIntro(p.cut));s.style.opacity='1';await cp}
