@@ -25,7 +25,7 @@ button{cursor:pointer}
 #stage{will-change:opacity}
 .bgl{position:absolute;inset:-40px;will-change:opacity;background:center/cover no-repeat;filter:blur(var(--blur)) brightness(calc(.72 * var(--bgbh,1)));opacity:0;transform:scale(calc(var(--bgs,1) * var(--bgx,1)),calc(var(--bgs,1) * var(--bgy,1)));transition:opacity 1.2s,transform 1.5s ease}
 /* darkening is a black layer whose opacity fades (smooth on any computer); brightening past 100% uses a filter */
-#bgw{position:absolute;inset:0;transform-origin:50% 50%}
+#bgw{position:absolute;inset:0;transform-origin:50% 50%;isolation:isolate}
 .bgl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .bgl.wglon{filter:brightness(calc(.72 * var(--bgbh,1)))}   /* warp canvas is pre-blurred: skip the per-frame blur */
 .warpc{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
@@ -306,7 +306,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T07:45:47Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T07:53:54Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -528,14 +528,14 @@ let curBg=null,bgFlip=false;const palCache={};
 const effNum=(i,k,lo,hi)=>{const e=effective(i,k,v=>typeof v==='number');return e?clamp(e.v,lo,hi):1};
 const effBright=i=>effNum(i,'bgBright',0,2),effScale=i=>effNum(i,'bgScale',.5,3),effSx=i=>effNum(i,'bgSx',.5,3),effSy=i=>effNum(i,'bgSy',.5,3);
 let pInk=null,pgPrev=-1,pgBnd=0;
-function applyPageStyle(i){
+function applyPageStyle(i,now){
   const r=document.documentElement.style,v=effective(i,'pstyle',x=>!!x)?.v||{},a=clamp(num(v.alpha,1),0,1);
   if(v.mode==='autog'){const bg=effBg(i),ang=num(v.angle,172),viv=clamp(num(v.vivid,.6),0,1);
     autoGrad(bg,ang,viv).then(g=>{if(cur!==i&&effBg(cur)!==bg)return;if(g)r.setProperty('--pgbg',g);else r.removeProperty('--pgbg')})}
   else if(v.mode==='solid')r.setProperty('--pgbg',v.c1||'#222');else if(v.mode==='gradient')r.setProperty('--pgbg',`linear-gradient(${num(v.angle,172)}deg,${v.c1||'#2a2530'},${v.c2||'#1a1820'})`);else r.removeProperty('--pgbg');
   // the change belongs to the later of the two pages, so turning back past a "snap" page snaps too
   const bnd=pgPrev>=0&&Math.abs(pgPrev-i)===1?Math.max(pgPrev,i):i;pgPrev=i;pgBnd=bnd;
-  r.setProperty('--pgat',pageAt(bnd)?.pgFade===false?'0s':clamp(num(pageAt(bnd)?.pgFadeS,1),.1,10)+'s');r.setProperty('--pga',String(a));   // snap or fade, set by the page being turned to
+  r.setProperty('--pgat',pageAt(bnd)?.pgFade===false?'0s':Math.max(0,clamp(num(pageAt(bnd)?.pgFadeS,1),.1,10)-(now?1.5:0))+'s');r.setProperty('--pga',String(a));   // snap or fade, set by the page being turned to
 
   const ink=v.ink&&v.ink!=='auto'?v.ink:null;if(ink!==pInk){pInk=ink;if(pInk)r.setProperty('--ink',pInk);else setPageColors(curBg)}
   const bf=effective(i,'bgfill',x=>!!x)?.v;
@@ -656,11 +656,12 @@ function applyBgFx(i){
     const tick=t=>{warpRaf=requestAnimationFrame(tick);if(t-last<33)return;last=t;const s=t/1000*v.warpSpeed;T.setAttribute('baseFrequency',`${(f0*(1+.25*Math.sin(s))).toFixed(5)} ${(f0*(1+.25*Math.cos(s*.8))).toFixed(5)}`)};warpRaf=requestAnimationFrame(tick)}
 }
 let zAnim=false;
-function applyBright(i){
-  applyPageStyle(i);
+// now: put everything on in one go. Used while a reveal covers the screen, about 1.5 s after the click
+function applyBright(i,now){
+  applyPageStyle(i,now);
   // a page can snap straight to its brightness (e.g. a sudden dark scene) instead of fading
   // like the page opacity, the change belongs to the later of the two pages (so going back uses the same speed)
-  const bp=pageAt(pgBnd)||pageAt(i),snap=bp?.bgFade===false;
+  const bp=pageAt(pgBnd)||pageAt(i),snap=now||bp?.bgFade===false;
   // size/stretch changes jump straight to the new size unless the page asks for the zoom animation;
   // when the picture also changes, the outgoing one keeps its old size while it fades out
   const zs=document.documentElement.style,zOld=['--bgs','--bgx','--bgy'].map(k=>zs.getPropertyValue(k)||'1').join(),zNew=[effScale(i),effSx(i),effSy(i)].map(String).join();
@@ -673,17 +674,14 @@ function applyBright(i){
 /* Brightness changes are played frame by frame with the same "ease" curve and duration as the page-opacity fade,
    and as ONE number: above 100% it brightens the picture, below 100% a black layer darkens it. Done as two separate
    CSS fades, a change like 200% → 0% darkened much faster than the page faded, so the two looked out of step. */
-let brNow=null,brRaf=0,brTo=null;
+let brNow=null,brRaf=0,brTo=null,brEnd=0;
 function cssEase(x){   // cubic-bezier(.25,.1,.25,1), the CSS "ease" curve
   let lo=0,hi=1,t=x;for(let k=0;k<20;k++){t=(lo+hi)/2;const bx=3*.25*t*(1-t)*(1-t)+3*.25*t*t*(1-t)+t*t*t;if(bx<x)lo=t;else hi=t}
   return 3*.1*t*(1-t)*(1-t)+3*1*t*t*(1-t)+t*t*t}
 function brApply(v){const r=document.documentElement.style;brNow=v;r.setProperty('--bgb',String(v));r.setProperty('--bgbh',String(Math.max(1,v)));r.setProperty('--bgdim',String(Math.max(0,1-v)))}
-function brPin(){const on=[...document.querySelectorAll('.bgl')].filter(e=>+getComputedStyle(e).opacity>0),d=$('#bgdim');
-  for(const e of on)e.style.filter=getComputedStyle(e).filter;if(d)d.style.opacity=getComputedStyle(d).opacity;
-  if(brTo!=null){cancelAnimationFrame(brRaf);brApply(brTo)}
-  return ()=>{for(const e of on)e.style.filter='';if(d)d.style.opacity=''}}
-function setBright(b,dur){cancelAnimationFrame(brRaf);brTo=b;
+function setBright(b,dur){cancelAnimationFrame(brRaf);brTo=b;brEnd=0;
   if(brNow==null||dur<=0||Math.abs(b-brNow)<.001){brApply(b);return}
+  brEnd=performance.now()+dur;
   const b0=brNow,t0=performance.now(),step=t=>{const k=Math.min(1,(t-t0)/dur);brApply(b0+(b-b0)*cssEase(k));if(k<1)brRaf=requestAnimationFrame(step)};brRaf=requestAnimationFrame(step)}
 function setBgVars(i){const r=document.documentElement.style;r.setProperty('--bgs',String(effScale(i)));r.setProperty('--bgx',String(effSx(i)));r.setProperty('--bgy',String(effSy(i)))}
 function effBg(i){const e=effective(i,'bg',v=>!!v);return e&&e.v!=='-'?e.v:null}
@@ -1092,14 +1090,20 @@ function loBlur(el,id){
   requestAnimationFrame(tick)}
 // instant: the swap happens hidden under the full-screen reveal copy, so skip the 1.2s crossfade; otherwise the old
 // background is still half visible when the reveal copy fades away (a brief flicker of the previous page's lighting)
+let swapT=0;
 function setBgLayer(id,instant){
-  const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
+  clearTimeout(swapT);const a=$('#bgA'),b=$('#bgB');const [on,off]=bgFlip?[a,b]:[b,a];bgFlip=!bgFlip;
+  on.style.zIndex='1';off.style.zIndex='0';
   // looping videos play in the layer itself (muted); GIFs animate as images
   const lo=!!id&&(isVid(id)||/\.gif$/i.test(id))&&num(meta?.blur,6)>0;
   on.querySelectorAll('.bglc,.bgsrc').forEach(e=>e.remove());on.classList.toggle('lo',lo);
   bglSet(on,id&&!isVid(id)&&!lo?`url("${url(id)}")`:'none',false);on.dataset.bid=id||'';
   preBlur(id).then(u=>{if(u&&on.dataset.bid===id)bglSet(on,`url("${u}")`,true)});bgVideo(on,id,()=>Math.max(0,Math.round(num(effective(cur,'bgfx',x=>!!x)?.v?.vidLoops,0))));if(instant){for(const e of [on,off])e.classList.add('notr');requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const e of [on,off])e.classList.remove('notr')}))}
+  // a new picture fades in on top of the old one, which stays put until it is covered: with both fading at once, the
+  // black behind them showed through halfway (a short dip in brightness)
+  const cover=!instant&&!!id&&!isVid(id);if(cover){off.style.transition='opacity 0s 1.2s';void off.offsetWidth}
   on.classList.add('on');off.classList.remove('on');curBg=id;
+  if(cover){void off.offsetWidth;off.style.transition=''}
   if(lo)loBlur(on,id);
   setTimeout(()=>{if(!off.classList.contains('on')){off.querySelector('video')?.remove();off.querySelectorAll('.bglc,.bgsrc').forEach(e=>e.remove())}},1400);
 }
@@ -1107,36 +1111,41 @@ function setBgLayer(id,instant){
    blurred backdrop while the page blurs in. Only opacity is animated (a sharp copy crossfades over a pre-blurred
    copy), which the browser can run on the GPU, so it stays smooth even on big images. */
 const fadeEl=(el,a,b,ms,easing='ease')=>el.animate([{opacity:a},{opacity:b}],{duration:ms,fill:'forwards',easing}).finished.catch(()=>{});
-async function bgLoad(id){preBlur(id);try{const im=new Image();im.src=url(id);await Promise.race([im.decode(),sleep(4000)])}catch(e){}}
+async function bgLoad(id){preBlur(id);palette(id);try{const im=new Image();im.src=url(id);await Promise.race([im.decode(),sleep(4000)])}catch(e){}}
 // the blurred copy (#flashB) uses the pre-blurred picture when there is one, so the title card / reveal fade
-// isn't a full-screen live blur on every frame (same trick as the page background)
-function flashSet(id){for(const el of [$('#flash'),$('#flashB')]){el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0';el.style.backgroundImage=`url("${url(id)}")`}
+// isn't a full-screen live blur on every frame (same trick as the page background). Both copies carry page i's own
+// brightness and size, so what they cover can stay exactly as it was
+function flashSet(id,i){const br=effBright(i),look={'--bgbh':Math.max(1,br),'--bgdim':Math.max(0,1-br),'--bgs':effScale(i),'--bgx':effSx(i),'--bgy':effSy(i)};
+  for(const el of [$('#flash'),$('#flashB')]){el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0';el.style.backgroundImage=`url("${url(id)}")`;for(const k in look)el.style.setProperty(k,String(look[k]))}
   const B=$('#flashB');B.dataset.fid=id||'';B.style.filter='';preBlur(id,true).then(u=>{if(u&&B.dataset.fid===id){B.style.backgroundImage=`url("${u}")`;B.style.filter='brightness(calc(.72 * var(--bgbh,1)))'}})}
 // used while a title card is up: the blurred image fades in with the card, and comes into focus as the card fades out
-function bgPrep(id){
-  const link={};document.body.classList.add('undercard');flashSet(id);{const s=$('#stage');s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition=''}
+function bgPrep(id,i){
+  const link={};document.body.classList.add('undercard');flashSet(id,i);{const s=$('#stage');s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition=''}
   bgLoad(id);$('#flashB').animate([{opacity:0},{opacity:1}],{duration:850,delay:200,fill:'forwards',easing:'ease-out'});
   link.onEnd=()=>{link.sharp=fadeEl($('#flash'),0,1,550,'ease-in-out')};
   return link;
 }
-async function bgReveal(id,quick,link){
+/* Page i's look (page colours, brightness, size, effects) goes on while the reveal covers the whole screen. Put on at the
+   click, it showed on the old page and its background while they were still fading out, like a flicker of light.
+   Without a cover (quick, no title card), turn() and refreshBg() have already put it on. */
+async function bgReveal(id,quick,link,i){
   if(isVid(id))quick=true;
-  setPageColors(id);
-  const F=$('#flash'),B=$('#flashB'),st=$('#stage'),pg=$('#page');
+  const F=$('#flash'),B=$('#flashB'),st=$('#stage'),covered=()=>{setBgLayer(id,true);applyBright(i,true);setPageColors(id)};
   if(quick||!id){
     if(link&&id){   // coming out of a title card: let its sharp image finish, then dissolve it away (into the page or a cutscene)
-      if(link.sharp)await link.sharp;setBgLayer(id,true);document.body.classList.remove('undercard');st.style.opacity='1';
+      if(link.sharp)await link.sharp;covered();document.body.classList.remove('undercard');st.style.opacity='1';
       for(const el of [F,B]){const o=getComputedStyle(el).opacity;el.getAnimations().forEach(a=>a.cancel());el.style.opacity=o;fadeEl(el,+o,0,600,'ease-in-out').then(()=>{el.getAnimations().forEach(a=>a.cancel());el.style.opacity='0'})}
       return}
-    if(link){flashSet(id);document.body.classList.remove('undercard');st.style.opacity='1'}setBgLayer(id);return}
+    setPageColors(id);
+    // fading to black: the old picture goes dark first and the new one takes its place unseen
+    const dark=id&&curBg&&brTo<=.02?brEnd-performance.now():0;clearTimeout(swapT);
+    if(dark>0)swapT=setTimeout(()=>{if(effBg(cur)===id&&curBg!==id)setBgLayer(id,true)},dark+50);else setBgLayer(id);
+    return}
   document.body.classList.add('bgrev');tlRun();
-  // a new picture comes in at its own brightness straight away, and the old one keeps its brightness while it's still
-  // showing (before, a brightness change played on the outgoing picture during the reveal, like a flicker of light)
-  const pin=brPin();
   if(link&&link.sharp){await link.sharp}
-  else{await bgLoad(id);document.body.classList.remove('undercard');flashSet(id);st.style.opacity='0';await fadeEl(B,0,1,650);await fadeEl(F,0,1,900,'ease-in-out')}
+  else{await bgLoad(id);document.body.classList.remove('undercard');flashSet(id,i);st.style.opacity='0';await fadeEl(B,0,1,650);await fadeEl(F,0,1,900,'ease-in-out')}
   B.getAnimations().forEach(a=>a.cancel());B.style.opacity='0';
-  setBgLayer(id,true);pin();
+  covered();
   await sleep(clamp(num(meta?.bgHold,0.4),0,10)*1000);
   $('#box').scrollTop=0;showText();
   st.style.transition='opacity .7s ease';st.style.opacity='1';
@@ -1553,6 +1562,7 @@ function drawPart(tg,it,t,dpr,W,H){
   for(const T of tg){if(T.m<=0)continue;const x=T.x;x.setTransform(dpr,0,0,dpr,0,0);x.globalAlpha=a*T.m;x.translate(px,py);if(rot)x.rotate(rot);x.drawImage(c,-w/2,-h/2,w,h)}
   return true}
 function runLayer(S,cfg,kind){
+  if(cfg&&num(cfg.opacity,1)<=0)cfg=null;   // 0% opacity counts as off: nothing would show, so nothing is animated
   if(cfg){S.over=!!cfg.over;S.sink=cfg.sink?{d:Math.max(0,num(cfg.sinkDelay,8)),f:Math.max(.1,num(cfg.sinkFade,3))}:null}
   const key=kind+JSON.stringify(cfg);if(key===S.key)return;S.key=key;
   // the text changed: phrases from before fade away quickly instead of finishing their trip
@@ -2031,25 +2041,28 @@ async function turn(i,dir){
     setTimeout(()=>preload(i),0);
     const p=pageAt(i);const t=$('#text');t.style.setProperty('--dir',dir||1);
     if(dir){const fx=effFlip(i);if(fx)playSfx(fx.id,fx.vol)}
-    soundsHold(i);applyText(i);applyBright(i);
+    soundsHold(i);applyText(i);
     const play=!writing&&p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id));
     // a pitch-black background has nothing to reveal, so it switches straight away
     const bg=effBg(i),quickBg=writing||!dir&&!started||effBright(i)<=.02;
     // a title card always shows the page's background behind it, even when the picture is the same as the last page's
-    const link=dir>0&&bg&&!quickBg&&cardDue(p)?bgPrep(bg):null;
+    const link=dir>0&&bg&&!quickBg&&cardDue(p)?bgPrep(bg,i):null;
+    // the page's look goes on now, unless a title card, cutscene or background reveal is about to cover the old page
+    if(!link&&!play&&(!bg||bg===prevBg||quickBg||isVid(bg)))applyBright(i);
     if(dir>0)await maybeCard(p,link);
     // with a cutscene, the page turns first (new text and background in place), then the cutscene plays over it
     if(play){const st=$('#stage'),hide=(p.cut.backdrop||'black')==='black';
+      const under=async()=>{if(!link)applyBright(i,hide);if(link||bg!==prevBg)await bgReveal(bg,true,link,i)};
       if(hide){
         // the old page fades out as the cutscene fades in; the page only turns (new text and background) once the
         // cutscene fully covers the screen, so the next page is never seen early; it fades in after the cutscene
         st.style.transition='opacity .5s';st.style.opacity='0';const cp=playCut(p.cut);
-        await sleep(650);if(link||bg!==prevBg)await bgReveal(bg,true,link);st.style.opacity='0';$('#box').scrollTop=0;showText();
+        await sleep(650);await under();st.style.opacity='0';$('#box').scrollTop=0;showText();
         await cp;markSeen(p.id);st.style.transition='';st.style.opacity='1'}
       else{   // see-through cutscene: it fades in over the OLD page first; the page turns underneath once its fades are done
         const cp=playCut(p.cut);await sleep(cutIntro(p.cut));
-        if(link||bg!==prevBg)await bgReveal(bg,true,link);$('#box').scrollTop=0;showText();await cp;markSeen(p.id)}}
-    else{if(link||bg!==prevBg)await bgReveal(bg,quickBg,link);$('#box').scrollTop=0;showText()}
+        await under();$('#box').scrollTop=0;showText();await cp;markSeen(p.id)}}
+    else{if(link||bg!==prevBg)await bgReveal(bg,quickBg,link,i);$('#box').scrollTop=0;showText()}
     soundsGo(i);navLockStart(i,dir);
   }finally{busy=false}
 }
@@ -2148,13 +2161,13 @@ async function begin(i){
     const bg=effBg(i),play=p.cut?.items?.length&&(p.cut.replay!==false||!seen.has(p.id))&&!writing;
     // starting or resuming always re-introduces where you are: the current section/chapter card, then the image reveal
     const {s:es,c:ec}=secChap(i),sc=es?.v||null,cc=ec?.v||null,card=!writing&&!!(sc||cc);
-    const link=bg&&card?bgPrep(bg):null;   // the title card always shows the page's background behind it
+    const link=bg&&card?bgPrep(bg,i):null;   // the title card always shows the page's background behind it
     if(card){await titleCard(sc,cc,link);if(hasT(p.section)||hasT(p.chapter))markSeen('tc-'+p.id)}
-    if(play){const hide=(p.cut.backdrop||'black')==='black';if(bg)await bgReveal(bg,true,link);else setPageColors(null);showText();
+    if(play){const hide=(p.cut.backdrop||'black')==='black';if(bg)await bgReveal(bg,true,link,i);else setPageColors(null);showText();
       if(hide){s.style.transition='none';s.style.opacity='0';void s.offsetWidth;s.style.transition='';await playCut(p.cut)}
       else{const cp=playCut(p.cut);await sleep(cutIntro(p.cut));s.style.opacity='1';await cp}
       markSeen(p.id);s.style.opacity='1'}   // the page fades in only once the cutscene is over
-    else{if(bg){await bgReveal(bg,effBright(i)<=.02,link)}else setPageColors(null);showText();s.style.opacity='1'}
+    else{if(bg){await bgReveal(bg,effBright(i)<=.02,link,i)}else setPageColors(null);showText();s.style.opacity='1'}
     soundsGo(i);navLockStart(i,1);
   }finally{busy=false}
 }
@@ -3167,7 +3180,7 @@ function delPage(){
   delArm=false;histCommit();const id=order()[cur];meta.pages=meta.pages.filter(x=>x!==id);delete pages[id];saveMeta();
   cur=clamp(cur,0,Math.max(0,order().length-1));showText();refreshBg();
 }
-function refreshBg(){applyBright(cur);const b=effBg(cur);if(b!==curBg)bgReveal(b,true);else setPageColors(b)}
+function refreshBg(){applyBright(cur);const b=effBg(cur);if(b!==curBg)bgReveal(b,true,null,cur);else setPageColors(b)}
 $('#wbtn').onclick=()=>{writing=!writing;document.body.classList.toggle('writing',writing);$('#wbtn').classList.toggle('act',writing);$('#wbtn').textContent=writing?'✓ Done writing':'✎ Write';if(writing){renderPanel()}else{showText();flush()}};
 
 /* ---------- cutscene editor ---------- */
