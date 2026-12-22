@@ -306,7 +306,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-20T12:02:41Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T07:45:47Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -331,6 +331,16 @@ try{for(const k of JSON.parse(sessionStorage.getItem('seen')||'[]'))seen.add(k)}
 const markSeen=id=>{seen.add(id);try{sessionStorage.setItem('seen',JSON.stringify([...seen]))}catch(e){}};
 
 /* ---------- text formatting ---------- */
+/* Quotation marks and apostrophes are shown all one way, whatever was typed or pasted: curly (“ ” ‘ ’, the default,
+   like printed books) or straight (" '), chosen in story settings (meta.quotes). Only the display changes, never the text. */
+function smartQuotes(t){if(!t)return t;
+  if(meta?.quotes==='straight')return t.replace(/[“”„‟″]/g,'"').replace(/[‘’‚‛′]/g,"'");
+  const open=c=>c==null||/[\s([{\-–—\u00a0>*_]/.test(c);
+  let o='';for(let i=0;i<t.length;i++){const c=t[i],p=i?t[i-1]:null,n=t[i+1];
+    if(c==='"')o+=open(p)&&!(n==null||/\s/.test(n)&&p!=null)?'“':'”';
+    else if(c==="'")o+=open(p)&&n!=null&&/[A-Za-zÀ-ÿ0-9]/.test(n)&&!/^(?:tis|twas|em|cause|bout|til|round|n|s)\b/i.test(t.slice(i+1,i+7))?'‘':'’';
+    else o+=c}
+  return o}
 function inline(h){
   return h.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
           .replace(/\*(?!\s)(.+?)\*/g,'<em>$1</em>')
@@ -349,7 +359,7 @@ function render(src){
     // (a dash with no space after it, like cut-off speech "-pranks on me", stays plain text)
     const lines=p.split('\n');
     lines.forEach((ln,li)=>{
-      const bul=/^- /.test(ln),h=inline(esc(bul?ln.slice(2):ln));
+      const bul=/^- /.test(ln),h=inline(esc(smartQuotes(bul?ln.slice(2):ln)));
       if(bul)o+='</span>'.repeat(stack.length)+'<span class="bul"><span class="bdot">•</span>'+stack.map(openTag).join('');
       else if(li&&!/^- /.test(lines[li-1]))o+='<br>';
       for(const part of h.split(/(\[f:[^\]<\n]{1,60}\]|\[s:[\d.]{1,5}\]|\[c:#[0-9a-fA-F]{6}\]|\[h:#[0-9a-fA-F]{8}\]|\[\/[fsch]\])/)){
@@ -1208,7 +1218,7 @@ function scatXY(o){if(!o?.scat)return {sx:0,sy:0};const X=clamp(num(o.scX,4),0,2
 // a font that finishes loading after phrases were laid out: lay their letters out again with the real letter widths
 if(document.fonts)document.fonts.addEventListener('loadingdone',()=>{if(!tlMeas)return;for(const k in TL)for(const it of TL[k].items||[]){if(!it.chars||!it.font)continue;
   tlMeas.font=it.font;const g=it.gap||0;let txt='',push=0,prev=null;it.chars.forEach((c,i)=>{if(prev!=null&&c.ch.trim()&&(c.sx||0)<prev)push+=prev-(c.sx||0);if(c.ch.trim())prev=c.sx||0;c.x=tlMeas.measureText(txt).width+i*g+push;txt+=c.ch});const l=it.chars[it.chars.length-1];it.w=l?l.x+tlMeas.measureText(l.ch).width:0}});
-function tlItem(cfg,ph,size){
+function tlItem(cfg,ph,size){ph=smartQuotes(ph);
   const font=tlFont(cfg,size);tlMeas=tlMeas||document.createElement('canvas').getContext('2d');tlMeas.font=font;
   // letters get a little extra room for an outside outline and for scattering, so neighbours don't pile into each other
   // scattered letters never move closer to the letter before them than their normal spacing: when one would, the rest
@@ -1659,7 +1669,7 @@ function itemEnd(it){
 }
 function sceneLen(c){return num(c?.len,0)||Math.max(0,...(c?.items||[]).map(itemEnd))}
 let cutAbort=null;
-function letters(el,text,font,it){
+function letters(el,text,font,it){text=smartQuotes(text);
   el.innerHTML='';const spans=[];
   for(const ch of text){const s=document.createElement('span');s.textContent=ch;if(it?.scat&&ch.trim()){const {sx,sy}=scatXY({scat:1,scX:it.scx,scY:it.scy});s.style.position='relative';s.style.left=sx.toFixed(1)+'px';s.style.top=sy.toFixed(1)+'px'}el.appendChild(s);spans.push(s)}
   if(font)el.style.fontFamily=fontCss(font,el.classList.contains('boss')?'Oswald,sans-serif':'serif');
@@ -3104,6 +3114,8 @@ function renderPanel(){
   const fd=document.createElement('label');fd.innerHTML='<div class="note">Default text font</div>';
   const fsel=document.createElement('select');fsel.innerHTML=fontOpts(meta.font,'Serif');
   fsel.onchange=()=>{meta.font=fsel.value;saveMeta();loadFonts()};fd.append(fsel);P.append(fd);
+  {const l=field('Quotation marks',`<select><option value="">Curly “like this” (as in printed books)</option><option value="straight"${meta.quotes==='straight'?' selected':''}>Straight "like this"</option></select>`);
+   l.querySelector('select').onchange=e=>{meta.quotes=e.target.value||null;saveMeta();showText()};P.append(l,Object.assign(document.createElement('div'),{className:'note',textContent:'All quotation marks and apostrophes in the story are shown this way, however they were typed or pasted. Your text itself isn\'t changed.'}))}
   {const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox"${meta.noBionic?'':' checked'}> Readers may turn on Bionic Reading (ADHD text) <span class="xbadge">EXPERIMENTAL</span>`;
    l.querySelector('input').onchange=e=>{meta.noBionic=e.target.checked?null:true;saveMeta();bioApply();setUI();showText()};P.append(l)}
   P.append(textStyleUI(meta.pts,v=>{meta.pts=v;saveMeta();loadFonts()},'Page text: outline & shadow'),textStyleUI(meta.tts,v=>{meta.tts=v;saveMeta()},'Title cards: outline & shadow'));
