@@ -315,7 +315,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T10:20:05Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T19:39:33Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -2082,7 +2082,7 @@ function navFail(preview){
    carry on, and the previous page's own sound effects stop. */
 // the song playing on page i (its settings come from the page that started it)
 function musicOf(i){const e=effective(i,'music',m=>m&&(m.mode==='play'||m.mode==='stop'));return e&&e.v.mode==='play'?e.v:null}
-const SONG_IN_MS=400;   // with "delay song until title card finishes": how long after the page starts fading in the song starts
+const SONG_IN_MS=600;   // with "delay song until title card finishes": how long after the page starts fading in the song starts
 function soundsHold(i,gate,noDelay){
   if(!AC)return;applyMusic(i,true,gate,noDelay);const c=fxOf(i);
   if(JSON.stringify([c.loops,c.rand])!==FX.key){fxStop(FX.lp);FX.key=''}   // the same looping set carries on without a restart
