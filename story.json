@@ -848,7 +848,7 @@
     "loop": true,
     "resume": true,
     "xfade": true,
-    "delay": 0,
+    "delay": 3,
     "stopS": 1.5,
     "song": "assets/33rqxt6arca4-fantasy-lied-re-zero-ost-extended.mp3"
    },
