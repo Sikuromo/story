@@ -851,7 +851,8 @@
     "delay": 4,
     "stopS": 1.5,
     "song": "assets/33rqxt6arca4-fantasy-lied-re-zero-ost-extended.mp3",
-    "fadeInS": 0.9
+    "fadeInS": 0.9,
+    "vol": 0.3
    },
    "sfx": "assets/n0dwk6zh3aax-page-flip.mp3",
    "sfxVol": 0.3,
