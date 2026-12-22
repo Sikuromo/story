@@ -172,6 +172,13 @@ body.editor #tools{display:flex}
 body.editor #ver{display:block}#ver.new{opacity:1;background:var(--acc);pointer-events:auto;cursor:pointer}
 #tools button{background:#000a;border:1px solid #fff3;border-radius:8px;padding:8px 12px;color:#fff}
 #tools .act{background:var(--acc);border-color:var(--acc)}
+#tools button:disabled{opacity:.45;cursor:default}
+@media(max-width:700px){#tools{left:8px;right:8px;top:6px;gap:6px;flex-wrap:wrap;justify-content:flex-end}#tools button{padding:5px 9px;font-size:13px;white-space:nowrap}#tools #sstat{order:1;margin:0;padding:2px 8px!important;font-size:11px}#sstat:empty{display:none}}
+#twov{position:fixed;inset:0;z-index:105;display:grid;place-items:center;background:#000c}
+#twov>div{width:min(1080px,94vw);height:min(660px,92vh);background:#15131a;border:1px solid #fff3;border-radius:14px;padding:20px 22px;color:#fff;font:14px/1.5 Inter,sans-serif;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 80px #000c;outline:none}
+#twov h3,#twov h4,#twov p{margin:0}#twov .tv{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:16px}#twov section{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+#twov .tx{flex:1;min-height:0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0006;border:1px solid #fff2;border-radius:10px;padding:12px;font:15px/1.55 serif;color:#ffffff80;user-select:text}#twov .tx b{font-weight:400;color:#fff}
+#twov button{background:var(--acc);border:1px solid var(--acc);border-radius:8px;padding:8px 12px;color:#fff}#twov .ghost{background:none;border-color:#fff3}
 #panel{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);z-index:32;background:var(--ui);border-left:1px solid var(--uiline);overflow:auto;padding:58px 16px 40px;transform:translateX(105%);transition:transform .3s;font-size:14px}
 body.writing #panel{transform:none}
 body.writing #stage{right:min(380px,92vw);left:0}
@@ -288,7 +295,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 <div id="cut"><div id="cam"><div id="camT"><div id="camS"><div id="camW"><div id="camWF"><div id="camF"><div id="cstage"></div></div></div></div></div></div></div><div id="cfl"></div><div id="cvig"></div><div id="ctext"></div><button id="skip">Skip ›</button><div id="cclick">Click to continue ▸</div></div>
 <div id="hud"><button id="menub" aria-label="Main menu" title="Main menu"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><button id="fsb" aria-label="Full screen" title="Full screen"><svg width="18" height="18" viewBox="0 0 24 24"><path id="fsp" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fxb" aria-label="Effects over the page" title="Effects over the page"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#fff"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="#fff"/><path id="fxx" d="M4 20L20 4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><span id="setw"><button id="setb" aria-label="Reading settings" title="Reading settings"><svg width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></g></svg></button><span id="setpop"></span></span><span id="volw"><button id="volb" aria-label="Volume" title="Volume"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path id="volw1" d="M16 9a4 4 0 010 6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path id="volw2" d="M18.5 6.5a7.5 7.5 0 010 11" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><span id="volpop"><input type="range" min="0" max="100" step="1" aria-label="Volume"><b></b></span></span></div>
 <div id="volwarn" role="dialog"><div>🔊 Sound is really important in this story, so please make sure it's audible.<br><button class="big">OK</button></div></div>
-<div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button><button id="nbtn" title="Your notes (general and per page)">🗒 Notes</button></div>
+<div id="tools"><span id="sstat" class="note" style="align-self:center;background:#000a;padding:6px 10px;border-radius:6px"></span><button id="svbtn" disabled title="Put your changes online now (Ctrl+S)">💾 Save now</button><button id="wbtn">✎ Write</button><button id="cbtn" style="display:none">Cutscene editor</button><button id="nbtn" title="Your notes (general and per page)">🗒 Notes</button></div>
 <div id="notes" role="dialog" aria-label="Notes"></div>
 <div id="ver"></div>
 <aside id="panel"></aside>
@@ -308,7 +315,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T08:20:48Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-22T08:59:51Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -1071,8 +1078,9 @@ async function deleteAsset(a,nPages){
   flStopAudio();histCommit();
   for(const pid of order()){const q=pages[pid];if(!q||!JSON.stringify(q).includes('"'+a.id+'"'))continue;const c=scrubAsset(JSON.parse(JSON.stringify(q)),a.id);pages[pid]={...c,id:pid};savePage(pid,{})}
   meta.lib=meta.lib.filter(x=>x.id!==a.id);saveMeta();refreshBg();applyMusic(cur,false);applyAmb(cur);applyText(cur);applyFx(cur,false);
-  try{if(a.id.startsWith('assets/'))await commit([{path:a.id,del:true}],'Delete '+a.kind+': '+a.name);toast('✓ Deleted '+a.name+(nPages?' and removed it from '+nPages+' page'+(nPages>1?'s':''):'')+'. Ctrl+Z puts the pages back (the file itself would need uploading again).',5000,'ok')}
-  catch(e){toast('Removed from your pages, but the file itself could not be deleted from GitHub right now: '+e.message,6000)}
+  // the file goes in the same save that takes it out of the pages, so readers never meet a page with a missing file
+  if(a.id.startsWith('assets/'))dels.add(a.id);scheduleSave();
+  toast('✓ Deleted '+a.name+(nPages?' and removed it from '+nPages+' page'+(nPages>1?'s':''):'')+'. Ctrl+Z brings it back until the next save.',5000,'ok');
 }
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#flib')?.classList.contains('on'))closeFiles()});
 // takes every use of a file out of a page: removed from lists, cutscene items using it removed, settings cleared
@@ -2236,81 +2244,219 @@ async function begin(i){
 const GH={token:'',owner:'',repo:'',branch:'main'};
 try{Object.assign(GH,JSON.parse(localStorage.getItem('story-gh')||'{}'))}catch(e){}
 function guessRepo(){const h=location.hostname.match(/^([\w-]+)\.github\.io$/i);if(!h)return {};const seg=location.pathname.split('/').filter(Boolean)[0];return {owner:h[1],repo:seg&&!/\./.test(seg)?seg:h[1]+'.github.io'}}
+const ghUrl=path=>'https://api.github.com/repos/'+encodeURIComponent(GH.owner)+'/'+encodeURIComponent(GH.repo)+path;
+const ghHead=(body,accept)=>({Authorization:'Bearer '+GH.token,Accept:accept||'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})});
 async function gh(path,opt={}){
-  const r=await fetch('https://api.github.com/repos/'+encodeURIComponent(GH.owner)+'/'+encodeURIComponent(GH.repo)+path,{method:opt.method||'GET',body:opt.body,cache:'no-store',
-    headers:{Authorization:'Bearer '+GH.token,Accept:opt.accept||'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  const r=await fetch(ghUrl(path),{method:opt.method||'GET',body:opt.body,cache:'no-store',headers:ghHead(opt.body,opt.accept)});
   if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}const e=new Error(`GitHub said ${r.status}${m?': '+m:''}`);e.status=r.status;throw e}
   return opt.raw?r.text():r.status===204?null:r.json();
 }
-const b64=buf=>{let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const b64=buf=>{let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)},b64Text=t=>b64(new TextEncoder().encode(t));
 let commitQ=Promise.resolve();
-function commit(files,msg){
-  const run=async()=>{
+// from: git's name for the story.json that this copy started from, when the story itself is being saved. If a different one
+// is online by now, another device or tab has saved since, and nothing is written (status 409)
+function commit(files,msg,from){
+  const run=async(again=2)=>{
     const ref=await gh('/git/ref/heads/'+GH.branch);const head=ref.object.sha;
     const c=await gh('/git/commits/'+head);const tree=[];
+    if(from&&(await gh('/git/trees/'+c.tree.sha)).tree.some(f=>f.path==='story.json'&&f.sha!==from))throw Object.assign(new Error('The story was also changed somewhere else.'),{status:409,ref:head});
     for(const f of files){if(f.del){tree.push({path:f.path,mode:'100644',type:'blob',sha:null});continue}   // removes the file
-      const bl=await gh('/git/blobs',{method:'POST',body:JSON.stringify({content:f.b64,encoding:'base64'})});tree.push({path:f.path,mode:'100644',type:'blob',sha:bl.sha})}
+      f.sha=f.sha||(await gh('/git/blobs',{method:'POST',body:JSON.stringify({content:f.b64,encoding:'base64'})})).sha;tree.push({path:f.path,mode:'100644',type:'blob',sha:f.sha})}
     const t=await gh('/git/trees',{method:'POST',body:JSON.stringify({base_tree:c.tree.sha,tree})});
     const nc=await gh('/git/commits',{method:'POST',body:JSON.stringify({message:msg,tree:t.sha,parents:[head]})});
-    await gh('/git/refs/heads/'+GH.branch,{method:'PATCH',body:JSON.stringify({sha:nc.sha})});
+    try{await gh('/git/refs/heads/'+GH.branch,{method:'PATCH',body:JSON.stringify({sha:nc.sha})})}
+    catch(e){if((e.status===422||e.status===409)&&again)return run(again-1);throw e}   // something else was saved in this very moment: once more, on top of that
+    return {ref:nc.sha,sha:tree.find(f=>f.path==='story.json')?.sha};
   };
-  const q=commitQ.catch(()=>{}).then(run);commitQ=q;return q;
+  const q=commitQ.catch(()=>{}).then(()=>run());commitQ=q;return q;
 }
 
-/* ---------- saving ---------- */
-let dirty=false,saveT=null,failed=false;
-const knownKey=()=>'story-known:'+GH.owner+'/'+GH.repo;
-function keepKnown(json){try{localStorage.setItem(knownKey(),json)}catch(e){}}
-const draftKey=()=>'story-draft:'+GH.owner+'/'+GH.repo;
-function keepDraft(){try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.now(),meta,pages}));return true}catch(e){return false}}
-function dropDraft(){try{localStorage.removeItem(draftKey())}catch(e){}}
-function setStatus(t){const e=$('#sstat');if(e)e.textContent=t}
-function scheduleSave(ms=2500){if(!editor)return;dirty=true;keepDraft();setStatus(failed?'Offline. Changes kept on this device.':'Unsaved changes…');clearTimeout(saveT);saveT=setTimeout(flush,ms)}
+/* ---------- saving ----------
+   Every edit is kept on this device at once. GitHub rebuilds the whole site each time the story is saved there (it takes
+   about a minute, and GitHub asks for no more than 10 rebuilds an hour), so edits go online together: 10 minutes after the
+   first one, right away with "Save now", or when the tab is closed. */
+const SAVE_EVERY=10*60*1000,TAB=uid();
+let dirty=false,sending=false,saving=Promise.resolve();
+let saveT=0,saveAt=0,failed=0;   // saveAt: when the next save is due (0: none planned). failed: tries in a row that didn't get through
+let base=null;                   // the version on GitHub that this copy builds on: {sha, meta, pages}, sha being git's name for that file
+let parked=false;                // files uploaded offline are waiting (see the upload queue below)
+const dels=new Set(),had=new Map();   // files to delete with the next save; versions this copy built on before, and when they were replaced
+const repoKey=()=>GH.owner+'/'+GH.repo,knownKey=()=>'story-known:'+repoKey(),draftKey=()=>'story-draft:'+repoKey()+':'+TAB;
+function setBase(sha,d){
+  if(base?.sha&&base.sha!==sha)had.set(base.sha,Date.now());
+  const j=JSON.stringify({v:1,sha,meta:d.meta,pages:d.pages});base=JSON.parse(j);try{localStorage.setItem(knownKey(),j)}catch(e){}}
+// what this tab still has to save, next to the version it was changed from. Every tab keeps its own
+let draftT=0,draftBase='';
+function keepDraft(){try{const k=draftKey();
+  if(base&&draftBase!==base.sha){localStorage.setItem(k+':base',JSON.stringify(base));draftBase=base.sha}
+  localStorage.setItem(k,JSON.stringify({t:draftT=Date.now(),at:saveAt,base:base?.sha,dels:[...dels],meta,pages}));return true}catch(e){return false}}
+function dropDraft(k=draftKey()){try{localStorage.removeItem(k);localStorage.removeItem(k+':base')}catch(e){}if(k===draftKey())draftBase=''}
+function readCopy(k){try{const d=readStory(localStorage.getItem(k)||'null');return d?.meta&&d.pages?{...d,...norm(d)}:null}catch(e){return null}}
+// from: the version it was changed from; if that is not known, every difference counts as a change
+function drafts(){
+  const pre='story-draft:'+repoKey(),known=readCopy(knownKey()),out=[];let ks=[];try{ks=Object.keys(localStorage)}catch(e){}
+  for(const key of ks){if(key!==pre&&!key.startsWith(pre+':')||key.endsWith(':base'))continue;   // (one without a tab is from an older version of the site)
+    const d=readCopy(key),b=readCopy(key+':base');if(d)out.push({...d,key,from:b&&b.sha===d.base?b:known&&(!d.base||known.sha===d.base)?known:{meta:{},pages:{}}})}
+  return out.sort((a,b)=>a.t-b.t)}
+function setStatus(t){$('#sstat').textContent=t;$('#svbtn').disabled=!dirty||sending}
+function saveStatus(){setStatus(!navigator.onLine?'Offline. Changes kept on this device.':!dirty?'':failed?'Couldn\'t save online yet. Changes kept on this device.':
+  `Kept on this device. Goes online at ${new Date(saveAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}.`)}
+function saveIn(ms){clearTimeout(saveT);saveAt=Date.now()+ms;saveT=setTimeout(flush,ms)}
+function scheduleSave(){
+  if(!editor)return;if(!dirty)lookOnline();
+  dirty=true;if(!saveAt)saveIn(SAVE_EVERY);
+  if(keepDraft())saveStatus();else{saveIn(2500);setStatus('Unsaved changes…')}}   // no room for a copy here: online as soon as the typing pauses
+function saveNow(){if(!editor||!meta)return;if(writing)flowNow();if(dirty)flush();else if(!sending)toast('Everything is already online.',2000)}
+$('#svbtn').onclick=saveNow;
+addEventListener('keydown',e=>{if(editor&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='s'){e.preventDefault();saveNow()}},true);
 /* ---------- offline upload queue ----------
    Files uploaded with no connection wait in this browser's storage (IndexedDB), survive restarts,
    and go to GitHub in the same commit as the next story save, files first, so readers never get a page
    pointing at a file that isn't online yet. */
-const repoKey=()=>GH.owner+'/'+GH.repo;
 function qdb(){return new Promise((ok,no)=>{const r=indexedDB.open('story-offline',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'path'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function qAll(){try{const d=await qdb();return await new Promise((ok,no)=>{const q=d.transaction('files').objectStore('files').getAll();q.onsuccess=()=>ok(q.result.filter(x=>x.repo===repoKey()));q.onerror=()=>no(q.error)})}catch(e){return []}}
 async function qPut(o){const d=await qdb();await new Promise((ok,no)=>{const tx=d.transaction('files','readwrite');tx.objectStore('files').put(o);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)})}
 async function qDel(paths){if(!paths.length)return;const d=await qdb();await new Promise(ok=>{const tx=d.transaction('files','readwrite');const st=tx.objectStore('files');paths.forEach(p=>st.delete(p));tx.oncomplete=ok;tx.onerror=ok})}
-async function qRestoreUrls(){for(const q of await qAll())if(!localUrls[q.path])localUrls[q.path]=URL.createObjectURL(q.blob)}
-async function flush(){
-  clearTimeout(saveT);if(!dirty||!editor)return;dirty=false;setStatus('Saving…');
-  const data=JSON.stringify({v:1,meta,pages},null,1);
+async function qRestoreUrls(){for(const q of await qAll()){parked=true;if(!localUrls[q.path])localUrls[q.path]=URL.createObjectURL(q.blob)}}
+// puts everything online now, one save at a time. Resolves to true once nothing is left to save
+function flush(){const q=saving.then(()=>pushStory());saving=q.catch(()=>{});return q}
+async function pushStory(tries=0){
+  clearTimeout(saveT);saveAt=0;if(!editor||!meta||!dirty)return !dirty;
+  sending=true;setStatus('Saving…');
   try{
-    const queued=await qAll(),files=[];
-    for(const q of queued){setStatus(`Uploading ${files.length+1} of ${queued.length} waiting file${queued.length>1?'s':''}…`);files.push({path:q.path,b64:b64(await q.blob.arrayBuffer())})}
-    files.push({path:'story.json',b64:b64(new TextEncoder().encode(data))});
-    await commit(files,queued.length?`Update story (+${queued.length} file${queued.length>1?'s':''} uploaded after reconnecting)`:'Update story');
-    await qDel(queued.map(q=>q.path));
+    await adoptSent();if(base&&!base.sha)await joinOnline();   // (a copy kept before versions were noted)
+    const all=await qAll(),gone=[...dels].filter(id=>!(meta.lib||[]).some(a=>a.id===id)),queued=all.filter(q=>!gone.includes(q.path));
+    const files=gone.filter(id=>!all.some(q=>q.path===id)).map(path=>({path,del:true}));
+    for(const [k,q] of queued.entries()){setStatus(`Uploading ${k+1} of ${queued.length} waiting file${queued.length>1?'s':''}…`);files.push({path:q.path,b64:b64(await q.blob.arrayBuffer())})}
+    clearTimeout(saveT);saveAt=0;dirty=false;   // edits from here on belong to the next save
+    const text=JSON.stringify({v:1,meta,pages},null,1);let ref;
+    if(files.length||!base||!same([meta,pages],[base.meta,base.pages])){   // (nothing to send if every edit was undone again)
+      const r=await commit([...files,{path:'story.json',b64:b64Text(text)}],queued.length?`Update story (+${queued.length} file${queued.length>1?'s':''} uploaded after reconnecting)`:'Update story',base?.sha);
+      setBase(r.sha,JSON.parse(text));ref=r.ref}
+    gone.forEach(id=>dels.delete(id));await qDel(all.map(q=>q.path));parked=(await qAll()).length>0;
     if(offAll()&&'caches' in window)for(const q of queued)caches.open('media-v1').then(c=>c.put(assetAbs(q.path),new Response(q.blob,{headers:{'Content-Type':q.blob.type||'application/octet-stream','Content-Length':String(q.blob.size)}}))).catch(()=>{});
-    keepKnown(data);
-    if(!dirty){dropDraft();setStatus('Saved. Readers see it in about a minute.');if(failed)toast(`✓ You're back online. All your changes${queued.length?` and ${queued.length} waiting file${queued.length>1?'s':''}`:''} are saved.`,6000,'ok')}
-    failed=false;
+    const back=failed;failed=0;sending=false;handed=null;lookedAt=Date.now();if(ref)tabs?.postMessage({repo:repoKey(),saved:base.sha,ref});
+    if(dirty){keepDraft();saveStatus()}
+    else{dropDraft();setStatus('Saved. Readers see it in about a minute.');if(back)toast(`✓ All your changes${queued.length?` and ${queued.length} waiting file${queued.length>1?'s':''}`:''} are online now.`,6000,'ok')}
+    return !dirty;
   }catch(e){
-    dirty=true;keepDraft();
+    sending=false;dirty=true;
+    if(e.status===409&&tries<3)try{await joinOnline(e.ref);return await pushStory(tries+1)}catch(x){e=x}
+    if(e.status===422&&dels.size&&tries<3){dels.clear();return await pushStory(tries+1)}   // a file to delete that isn't there any more
     const offline=!navigator.onLine||e instanceof TypeError;
-    if(!failed)toast(offline?'You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.':'Could not save. '+e.message+' Retrying…',8000,offline?'':'bad');
-    failed=true;setStatus(offline?'Offline. Changes kept on this device.':'Save failed, retrying…');
-    clearTimeout(saveT);saveT=setTimeout(flush,15000);
+    if(!failed)toast(offline?'You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.':'Could not save online. '+e.message+' Your changes are kept on this device. Trying again…',8000,offline?'':'bad');
+    saveIn(Math.min(15000*2**failed++,300000));keepDraft();setStatus(offline?'Offline. Changes kept on this device.':'Couldn\'t save online yet. Changes kept on this device.');
+    return false;
   }
 }
-addEventListener('online',async()=>{if(editor&&!dirty&&(await qAll()).length)dirty=true;if(dirty&&editor){setStatus('Back online, saving…');flush()}if(editor&&meta&&offAll())setTimeout(()=>saveAllMedia(true),5000)});
-addEventListener('offline',()=>{if(editor){failed=true;setStatus('Offline. Changes kept on this device.');toast('You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.',8000)}});
-// unsaved work is kept on this device (and saved on the next visit), so only warn if that copy couldn't be made
-addEventListener('beforeunload',e=>{if(dirty){const kept=keepDraft();if(navigator.onLine)flush();if(!kept){e.preventDefault();e.returnValue=''}}});
-function offerRestore(){
-  // A draft only exists while changes have not reached GitHub (it is deleted after every successful save),
-  // so it always holds the newest work: put it back and save it before anything else.
-  let d=null;try{d=readStory(localStorage.getItem(draftKey())||'null')}catch(e){}
-  if(!d?.meta||!d.pages)return;
-  if(JSON.stringify({meta:d.meta,pages:d.pages})===JSON.stringify({meta,pages})){dropDraft();return}
-  meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages))pages[id]={...p,id};
-  loadFonts();loadAllFonts();if(started)showText();else showReady();
-  failed=true;dirty=true;setStatus('Saving your offline changes…');flush();
-}
+addEventListener('online',async()=>{if(!editor||!meta)return;lookedAt=0;if((await qAll()).length)parked=dirty=true;if(dirty&&(failed||parked))flush();else{saveStatus();lookOnline()}if(offAll())setTimeout(()=>saveAllMedia(true),5000)});
+addEventListener('offline',()=>{if(editor&&meta){saveStatus();toast('You\'re offline. Keep writing; your changes are kept on this device and will save when you reconnect.',8000)}});
+// unsaved work is kept on this device and goes online on the next visit, so only warn if that copy couldn't be made
+addEventListener('beforeunload',e=>{if(dirty&&!keepDraft()){e.preventDefault();e.returnValue=''}});
+/* Closing the tab before a save was due: a closing page can't finish sending anything, so it hands the story to the service
+   worker (sw.js), which can. The copy on this device stays until a later visit finds the worker's note that it arrived. */
+let handed=null,swReg=null;
+addEventListener('pagehide',()=>{
+  const sw=swReg?.waiting||navigator.serviceWorker?.controller||swReg?.active;   // (waiting: a newer worker that takes over once the one before it is done)
+  if(!sw||!editor||!meta||!dirty&&!sending||!base?.sha||parked||!navigator.onLine||same([meta,pages],[base.meta,base.pages]))return;
+  if(dirty)keepDraft();const text=JSON.stringify({v:1,meta,pages},null,1),key=TAB+'-'+draftT;handed={key,...JSON.parse(text)};
+  const body=JSON.stringify({message:'Update story (tab closed)',branch:GH.branch,sha:base.sha,content:b64Text(text)});
+  sw.postMessage({key,repo:repoKey(),url:ghUrl('/contents/story.json'),init:{method:'PUT',headers:ghHead(body),body}})});
+// git's name for the version the service worker saved, if it did
+async function sentAs(key){try{const u=new URL('sent/'+key,location.href).href,c=await caches.open('story-sent'),r=await c.match(u);if(r)await c.delete(u);return r?await r.text():''}catch(e){return ''}}
+async function adoptSent(){const sha=handed&&await sentAs(handed.key);if(sha){setBase(sha,handed);handed=null}}
+// puts back changes made on this device that didn't get online before their tab was closed
+async function restoreDrafts(left){
+  const list=[];let now={meta,pages},at=Infinity;
+  for(const d of left)try{
+    const key=(d.key.split(':')[2]||'')+'-'+d.t;
+    if(!await sentAs(key)){now=await join(d.from,()=>d,now);at=Math.min(at,d.at||0);handed={key,meta:d.meta,pages:d.pages}}   // (otherwise it did arrive)
+    for(const id of d.dels||[])dels.add(id);list.push(d)}catch(e){console.warn('Kept changes that could not be read:',d.key,e)}
+  if(!same([now.meta,now.pages],[meta,pages])){
+    meta=now.meta;pages=now.pages;loadFonts();loadAllFonts();histReset();if(started)showText();else showReady();
+    dirty=true;saveIn(clamp(at-Date.now(),0,SAVE_EVERY));saveStatus();if(saveAt<=Date.now())toast('Your last changes on this device weren\'t online yet. Saving them now.',5000);
+    if(handed)setTimeout(()=>{saving=saving.then(allSent).catch(()=>{})},5000)}
+  else if(dels.size){dirty=true;saveIn(SAVE_EVERY);saveStatus()}
+  if(!dirty||keepDraft())for(const d of list)if(d.key!==draftKey())dropDraft(d.key)}
+// after a refresh the service worker may still be sending: if everything has arrived by now, there is nothing left to save
+async function allSent(){await adoptSent();if(dirty&&!sending&&!parked&&!dels.size&&same([meta,pages],[base.meta,base.pages])){clearTimeout(saveT);saveAt=0;dirty=false;dropDraft();setStatus('Saved. Readers see it in about a minute.')}}
+
+/* ---------- the story changed in two places ----------
+   If another device or tab has saved the story since this copy was loaded, saving this copy over it would undo that work.
+   Instead the two are joined. Text is joined a chapter at a time, because it flows from page to page inside a chapter: a
+   chapter changed on one side only is taken from that side, and if both changed it the writer chooses. */
+const PAGE='\uE000';
+const canon=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(n=>[n,v[n]])):v),same=(a,b)=>a===b||canon(a??null)===canon(b??null);
+// old: the version both sides started from. pick: a chapter (its first page's id) → 'here' or 'on' (online), as chosen.
+// A page setting changed on both sides stays as it is here
+function joinStories(old,here,on,pick={}){
+  const side=(o,h,n)=>same(h,o)?n:h;
+  const V=[old,here,on].map(s=>{const p=s.pages,ids=(s.meta.pages||[]).filter(id=>p[id]),chs=[];
+    ids.forEach((id,i)=>!i||hasT(p[id].section)||hasT(p[id].chapter)?chs.push([id]):chs[chs.length-1].push(id));return {p,ids,chs}});
+  // chapters that share a page (one side moved it, or split or joined chapters) form a group, and a group is taken from one side
+  const groups=[],all=V.flatMap(s=>s.chs),starts=new Set(all.map(l=>l[0]));
+  for(const l of all){const g=new Set(l);for(const x of groups.filter(x=>l.some(id=>x.has(id)))){x.forEach(id=>g.add(id));groups.splice(groups.indexOf(x),1)}groups.push(g)}
+  const [O,H,N]=V.map(s=>{const m=new Map();let k;for(const id of s.ids){if(starts.has(id))m.set(k=id,[]);m.get(k).push(id)}return m});   // first page → pages, cut at the chapter starts of all three
+  const pgs={},clash=[],took=new Map();
+  for(const g of groups){
+    const [o,h,n]=[O,H,N].map((m,v)=>{const p=V[v].p,l=[...m].filter(([k])=>g.has(k)),ids=l.flatMap(x=>x[1]);
+      const text=ids.map((id,i)=>(i?p[id].cont||'\n\n':'')+(p[id].text&&(old.pages[id]||isPlain(p[id]))?'':PAGE+id+PAGE)+(p[id].text||'')).join('');   // (a page that is more than its text counts as a difference too)
+      return {l,text,flat:text.replace(/\s+/g,''),sig:canon(l.map(x=>x[1].map(id=>[id,p[id].text||'',p[id].cont??null])))}});
+    let w='here';
+    if(h.sig!==n.sig&&n.sig!==o.sig){
+      const k=(h.l[0]||n.l[0])[0],has=(a,b)=>a.flat===b.flat||b.flat===o.flat||a.flat.includes(b.flat)&&b.flat.length>o.flat.length;   // a has all that changed in b
+      w=h.sig===o.sig?'on':pick[k]||(has(h,n)?'here':has(n,h)?'on':!n.l.length?'here':!h.l.length?'on':'');   // (a chapter deleted on one side but changed on the other stays)
+      if(!w){clash.push({k,a:h.text,b:n.text,p:here.pages[k],n:here.meta.pages.indexOf(k)+1});w='here'}}
+    for(const [k,ids] of (w==='here'?h:n).l){took.set(k,ids);
+      for(const id of ids){const a=here.pages[id],b=on.pages[id],o=old.pages[id]||{},p=pgs[id]={};
+        for(const f of new Set([...Object.keys(a||{}),...Object.keys(b||{})])){const v=!a||!b||f==='text'||f==='cont'?(w==='here'?a:b)[f]:side(o[f],a[f],b[f]);if(v!==undefined)p[f]=v}}}}
+  // the order of the chapters: as on the side that moved any, with the other side's new ones after the chapter they followed there
+  const kept=(a,b)=>[...a.keys()].filter(k=>b.has(k)),[lead,more]=same(kept(H,O),kept(O,H))?[N,H]:[H,N],seq=[...lead.keys()];
+  [...more.keys()].forEach((k,i,l)=>{if(seq.includes(k))return;while(--i>=0&&!seq.includes(l[i]));seq.splice(i<0?0:seq.indexOf(l[i])+1,0,k)});
+  const m={};for(const f of new Set([...Object.keys(here.meta),...Object.keys(on.meta)])){const o=old.meta[f],h=here.meta[f],n=on.meta[f];
+    if(!['lib','fonts','tlayers'].includes(f)||!h||!n){m[f]=side(o,h,n);continue}
+    const by=(l,id)=>(l||[]).find(x=>x.id===id);   // lists of files, fonts and layers: item by item
+    m[f]=[...new Set([...h,...n].map(x=>x.id))].flatMap(id=>{const a=by(o,id),b=by(h,id),c=by(n,id);return b&&c?[side(a,b,c)]:!a||!same(b||c,a)?[b||c]:[]})}
+  m.pages=seq.flatMap(k=>took.get(k)||[]);
+  return {meta:m,pages:pgs,clash}}
+// joins, asking about each chapter that was changed on both sides (here is a function, because writing goes on meanwhile)
+async function join(old,here,on){const pick={};let m;while((m=joinStories(old,here(),on,pick)).clash.length){const c=m.clash[0];pick[c.k]=await askVersion(c)}return m}
+// brings in what another device or tab has saved. ref: a certain version of the repository, otherwise the newest
+let lookedAt=0;
+async function joinOnline(ref){
+  lookedAt=Date.now();if(!base||!meta)return;const on=await fetchStory(ref);
+  if(!on||on.sha===base.sha||Date.now()-(had.get(on.sha)||0)<60000)return;   // (just after a save GitHub may still answer with the version before it)
+  const m=await join(base,()=>({meta,pages}),on),mine=!same([meta,pages],[base.meta,base.pages]);
+  const pid=pageAt(cur)?.id,was=pages[pid]?.text,at=document.activeElement===ed?ed.selectionStart:null;
+  meta=m.meta;pages=m.pages;setBase(on.sha,on);if(dirty)keepDraft();
+  const i=order().indexOf(pid);cur=clamp(i<0?cur:i,0,Math.max(0,order().length-1));loadFonts();loadAllFonts();histReset();
+  if(!started)showReady();
+  else{const moved=pageAt(cur)?.text!==was;if(moved)ed.dataset.pid='';showText();if(moved&&at!=null)ed.setSelectionRange(Math.min(at,ed.value.length),Math.min(at,ed.value.length));
+    refreshBg();applyMusic(cur,false);applyAmb(cur);applyText(cur);applyFx(cur,false);cseSync()}
+  if(mine)toast('The story was also changed on another device or tab. Both sets of changes are together now.',8000,'ok')}
+// looks for newer changes when writing starts again after a pause and on coming back to the tab, at most once a minute
+function lookOnline(){if(!editor||Date.now()-lookedAt<60000)return;lookedAt=Date.now();saving=saving.then(()=>joinOnline()).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!editor||!meta)return;if(!dirty)lookOnline();else if(saveAt&&Date.now()>=saveAt)flush()});   // (a save that came due while the computer slept)
+function askVersion({k,a,b,p,n}){return new Promise(ok=>{
+  const name=[p?.section?.title,p?.chapter?.title].filter(Boolean).join(' · '),L=Math.min(a.length,b.length);
+  let i=0,j=0;while(i<L&&a[i]===b[i])i++;while(j<L-i&&a[a.length-1-j]===b[b.length-1-j])j++;while(i&&/\S/.test(a[i-1]))i--;while(j&&/\S/.test(a[a.length-j]))j--;   // where they differ, in whole words
+  const marks=new RegExp(PAGE+'[^'+PAGE+']*'+PAGE,'g'),show=t=>esc(t).replace(marks,'<i>[page]</i> ');
+  const W=document.createElement('div');W.id='twov';W.setAttribute('role','dialog');W.setAttribute('aria-modal','true');
+  W.innerHTML=`<div tabindex="-1"><h3>${name?`“${esc(name)}” was`:`The pages from page ${n} on were`} changed in two places</h3><p>You changed this text here, and it was also changed on another device or tab. Which version should stay? The parts that differ are bright. If you want something from the other version too, copy its text first. Your other changes from both places are all kept.</p><div class="tv"></div></div>`;
+  for(const [t,x,v] of [['On this device',a,'here'],['Online',b,'on']]){const c=document.createElement('section');
+    c.innerHTML=`<h4>${t}</h4><div class="tx">${i>500?'…'+show(x.slice(i-500,i).replace(/^\S*/,'')):show(x.slice(0,i))}<b>${show(x.slice(i,x.length-j))}</b>${j>500?show(x.slice(x.length-j,x.length-j+500).replace(/\S*$/,''))+'…':show(x.slice(x.length-j))}</div><div class="row"><button>Keep this version</button><button class="ghost">Copy its text</button></div>`;
+    const [keep,copy]=c.querySelectorAll('button');keep.onclick=()=>{W.remove();ok(v)};copy.onclick=()=>navigator.clipboard.writeText(x.replace(marks,'')).then(()=>copy.textContent='Copied ✓',()=>toast('This browser didn\'t allow copying.'));
+    W.querySelector('.tv').append(c)}
+  W.addEventListener('keydown',e=>e.stopPropagation());document.body.append(W);W.firstChild.focus();W.querySelectorAll('.tx b').forEach(x=>x.scrollIntoView({block:'center'}))})}
+// Other tabs of this browser. A tab that opens while changes are waiting in another one has them saved first, so that it starts
+// from the newest text, and after each save the tabs without changes of their own take over the new version
+const tabs='BroadcastChannel' in window?new BroadcastChannel('story-writer'):null;
+if(tabs)tabs.addEventListener('message',async e=>{const m=e.data;if(!editor||!meta||m.repo!==repoKey())return;
+  if(m.ask&&(dirty||sending)){tabs.postMessage({repo:m.repo,busy:m.ask});await flush();tabs.postMessage({repo:m.repo,done:m.ask})}
+  if(m.saved&&m.saved!==base?.sha&&!dirty)saving=saving.then(()=>joinOnline(m.ref)).catch(()=>{})});
+function otherTabsSave(){return new Promise(ok=>{if(!tabs||!drafts().length)return ok();
+  const id=uid(),end=()=>{clearTimeout(t);tabs.removeEventListener('message',hear);ok()},hear=e=>{if(e.data.busy===id){clearTimeout(t);t=setTimeout(end,20000)}if(e.data.done===id)end()};
+  let t=setTimeout(end,400);tabs.addEventListener('message',hear);tabs.postMessage({repo:repoKey(),ask:id})})}
 function saveMeta(){meta={...meta};scheduleSave();histTouch()}
 function savePage(id,patch){pages[id]={...pages[id],...patch};scheduleSave();histTouch()}
 
@@ -2399,7 +2545,7 @@ async function storeAsset(kind,out,ext,name,label){
     localUrls[path]=URL.createObjectURL(out);prog(.4);
     let waiting=false;
     const park=async()=>{
-      try{await qPut({path,repo:repoKey(),blob:out,kind,name,t:Date.now()})}
+      try{await qPut({path,repo:repoKey(),blob:out,kind,name,t:Date.now()});parked=true}
       catch(e){throw new Error(e?.name==='QuotaExceededError'?'There isn\'t enough free space on this device to keep this file until you reconnect.':'This browser couldn\'t keep the file offline.')}
       try{navigator.storage?.persist?.()}catch(e){}
       waiting=true;
@@ -2500,7 +2646,7 @@ function repackChapter(){
 }
 let flowT=null;
 function flowNow(paste){
-  clearTimeout(flowT);const p=pageAt(cur);if(!p||!writing)return;
+  clearTimeout(flowT);const p=pageAt(cur);if(!p||!writing||ed.dataset.pid!==p.id)return;   // (the page is just being turned: the box still holds the one before)
   if(ed.value!==p.text)savePage(p.id,{text:ed.value});
   const before=order().length,{pos}=flow(cur,ed.selectionStart),added=order().length-before;
   if(!pos&&!added&&pages[p.id].text===ed.value)return;
@@ -2511,7 +2657,7 @@ function flowNow(paste){
   if(paste&&order().length>before)toast(`✓ Your paste flowed onto ${added} new page${added>1?'s':''}.`,5000,'ok');
 }
 ed.addEventListener('input',e=>{
-  const p=pageAt(cur);if(p)savePage(p.id,{text:ed.value});
+  const p=pages[ed.dataset.pid]||pageAt(cur);if(p)savePage(p.id,{text:ed.value});
   clearTimeout(flowT);
   if(e.inputType==='insertFromPaste'||e.inputType==='insertFromDrop')flowNow(true);else flowT=setTimeout(()=>flowNow(false),400);
 });
@@ -3326,7 +3472,7 @@ function renderPanel(){
   sm.querySelector('input').onchange=e=>{try{localStorage.setItem('story-offline-all',e.target.checked?'1':'0')}catch(x){}if(e.target.checked)saveAllMedia(false)};r3.append(sm);
   if(installEvt)r3.append(b('Install as an app',async()=>{installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;renderPanel()}));
   P.append(r3);
-  P.append(Object.assign(document.createElement('p'),{className:'note',textContent:'Formatting: *italic*, **bold**, ##### for redacted. Highlight text and right-click for fonts and sizes. Readers can only read; your changes save automatically.'}));
+  P.append(Object.assign(document.createElement('p'),{className:'note',textContent:'Formatting: *italic*, **bold**, ##### for redacted. Highlight text and right-click for fonts and sizes. Readers can only read. Your changes are kept on this device as you type. They go online every 10 minutes, when you close the tab, or right away with "Save now" (Ctrl+S).'}));
   ROOT.scrollTop=keep;
 }
 async function addPage(){
@@ -3352,7 +3498,7 @@ function delPage(){
   cur=clamp(cur,0,Math.max(0,order().length-1));showText();refreshBg();
 }
 function refreshBg(){applyBright(cur);const b=effBg(cur);if(b!==curBg)bgReveal(b,true,null,cur);else setPageColors(b)}
-$('#wbtn').onclick=()=>{writing=!writing;document.body.classList.toggle('writing',writing);$('#wbtn').classList.toggle('act',writing);$('#wbtn').textContent=writing?'✓ Done writing':'✎ Write';if(writing){renderPanel()}else{showText();flush()}};
+$('#wbtn').onclick=()=>{writing=!writing;document.body.classList.toggle('writing',writing);$('#wbtn').classList.toggle('act',writing);$('#wbtn').textContent=writing?'✓ Done writing':'✎ Write';if(writing)renderPanel();else showText()};
 
 /* ---------- cutscene editor ---------- */
 const COLORS={ftext:'#9be7ff',stext:'#d6c2ff',fimg:'#ffe08a',sfx:'#5fb3ff',image:'#7bd389',video:'#c18cff',camera:'#ffb454',text:'#ffffff',boss:'#e0262f'};
@@ -3538,7 +3684,7 @@ $('#cbtn').onclick=openCse;
  const check=async()=>{if(!document.body.classList.contains('editor')||document.hidden)return;
    try{const t=await (await fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store'})).text(),m=/^const BUIL[D]='([^']+)'/m.exec(t);
      if(m&&m[1]>BUILD){V.classList.add('new');V.textContent=`Newer version out (${fmt(m[1])}) · click to refresh`;V.title='Refresh to load the new version of the site'}}catch(e){}};
- V.onclick=()=>{if(V.classList.contains('new'))location.reload()};setTimeout(check,5000);setInterval(check,60000)}
+ V.onclick=async()=>{if(!V.classList.contains('new'))return;if(dirty){V.textContent='Saving your changes first…';await Promise.race([flush(),sleep(10000)])}location.reload()};setTimeout(check,5000);setInterval(check,60000)}
 
 /* ---------- writer's notes ----------
    General notes plus a note per page, for the writer only. Kept on their own branch (writer-notes) of the repository,
@@ -3588,15 +3734,18 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#notes').classList.contai
    under a tenth of the size, and the story uses that one (the PNGs are still in assets/). */
 const WEBP=new Set(['63u7swd1i2lk-boy-pillar-reflection-v3','gxbhdx90198g-white-snow-mountains','n9t0x7xj0ydt-metro-dirty-hallway','wu13wn9bwura-metro-big-room','ykwx8kyy2qph-metro-hallway']);
 const readStory=t=>JSON.parse(t.replace(/assets\/([\w-]+)\.png/g,(m,n)=>WEBP.has(n)?`assets/${n}.webp`:m));
+const norm=d=>({meta:{lib:[],fonts:[],pages:[],...d.meta},pages:Object.fromEntries(Object.entries(d.pages||{}).map(([id,p])=>[id,{...p,id}]))});
+// the story as it is on GitHub, with git's name for that version of the file
+async function fetchStory(ref=GH.branch){
+  let f;try{f=await gh('/contents/story.json?ref='+encodeURIComponent(ref))}catch(e){if(e.status===404)return null;throw e}
+  const t=f.content?new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\s/g,'')),c=>c.charCodeAt(0))):await gh('/git/blobs/'+f.sha,{accept:'application/vnd.github.raw+json',raw:true});   // (GitHub leaves the text out for files over 1 MB)
+  return {sha:f.sha,...norm(readStory(t))}}
 async function loadStory(){
-  if(editor){
-    try{return readStory(await gh('/contents/story.json?ref='+encodeURIComponent(GH.branch),{accept:'application/vnd.github.raw+json',raw:true}))}
-    catch(e){if(e.status===404)return null;throw e}
-  }
+  if(editor){await otherTabsSave();return fetchStory()}
   const r=await fetch('story.json?t='+Date.now(),{cache:'no-store'});
   if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);return readStory(await r.text());
 }
-function setStory(d){meta={lib:[],fonts:[],pages:[],...d.meta};pages={};for(const [id,p] of Object.entries(d.pages||{}))pages[id]={...p,id}}
+function setStory(d){({meta,pages}=norm(d))}
 function useStory(d){
   setStory(d);loadFonts();loadAllFonts();document.title=meta.title||'Story';histReset();showReady();preload(lastPage());if(editor)setTimeout(()=>reflowAll(false),0);
 }
@@ -3604,32 +3753,25 @@ async function reload(){
   startScreen('Opening the story…');
   if(editor)await qRestoreUrls();
   try{
-    const d=await loadStory();
-    if(!d){meta=null;pages={};if(editor)startScreen('Your story is empty.',[['Start writing',createStory],['Sign out of writer',logout,'big ghost']]);else startScreen('Nothing has been published here yet.');return}
+    let d,offline=false;
+    try{d=await loadStory()}catch(e){   // no connection: the writer goes on from the last version this device has seen online
+      d=editor&&(e instanceof TypeError||!navigator.onLine)?readCopy(knownKey()):null;if(!d)throw e;offline=true}
+    if(!d){base=meta=null;pages={};if(editor)startScreen('Your story is empty.',[['Start writing',createStory],['Sign out of writer',logout,'big ghost']]);else startScreen('Nothing has been published here yet.');return}
     if(canKeep()){setStory(d);await Promise.race([keptLoad(lastPage()).catch(()=>{}),sleep(1500)])}
     useStory(d);
-    if(editor){keepKnown(JSON.stringify({v:1,meta:d.meta,pages:d.pages}));offerRestore();if(!dirty&&(await qAll()).length){dirty=true;flush()}if(offAll())setTimeout(()=>saveAllMedia(true),4000)}
+    if(editor){
+      const left=drafts();base=null;setBase(d.sha,{meta,pages});lookedAt=Date.now();failed=offline?1:0;await restoreDrafts(left);
+      if(offline){if(dirty)saveIn(15000);saveStatus();toast('You\'re offline. Working from the copy on this device; changes will save when you reconnect.',8000);return}
+      if(parked){dirty=true;flush()}
+      if(offAll())setTimeout(()=>saveAllMedia(true),4000)}
   }catch(e){
-    if(editor&&(e instanceof TypeError||!navigator.onLine)){
-      let draft=null,known=null;
-      try{draft=readStory(localStorage.getItem(draftKey())||'null')}catch(x){}
-      try{known=readStory(localStorage.getItem(knownKey())||'null')}catch(x){}
-      const d=draft?.meta?draft:known?.meta?known:null;
-      if(d){
-        useStory(d);failed=true;
-        if(d===draft){dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,15000)}
-        setStatus('Offline. Changes kept on this device.');
-        toast('You\'re offline. Working from the copy on this device; changes will save when you reconnect.',8000);
-        return;
-      }
-    }
     startScreen(editor?'Could not load from GitHub. '+e.message:'The story could not be loaded. Try refreshing.',editor?[['Retry',reload],['Sign out of writer',logout,'big ghost']]:[['Retry',reload]]);
   }
 }
 /* ---------- offline app (author only) ---------- */
 let installEvt=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(writing)renderPanel()});
-function registerSW(){if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
+function registerSW(){if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(()=>{})}
 const offAll=()=>{try{return localStorage.getItem('story-offline-all')==='1'}catch(e){return false}};
 const assetAbs=id=>new URL((/^https:/.test(meta?.assetBase||'')?meta.assetBase:'')+id,location.href).href;
 let syncing=false;
@@ -3664,7 +3806,10 @@ $('#login form').onsubmit=async e=>{
   }catch(x){GH.token='';msg.textContent=x.message}
 };
 $('#lcancel').onclick=()=>{$('#login').style.display='none'};
-function logout(){try{localStorage.removeItem('story-gh')}catch(e){}GH.token='';editor=false;writing=false;document.body.classList.remove('editor','writing');started=false;reload()}
+async function logout(){
+  if(dirty&&!await flush())toast('Your last changes couldn\'t go online. They are kept on this device and go online the next time you sign in here.',9000);
+  clearTimeout(saveT);saveAt=0;dirty=false;base=null;dels.clear();setStatus('');
+  try{localStorage.removeItem('story-gh')}catch(e){}GH.token='';editor=false;writing=false;document.body.classList.remove('editor','writing');started=false;reload()}
 async function boot(){
   if(GH.token){editor=true;document.body.classList.add('editor');registerSW()}
   await reload();

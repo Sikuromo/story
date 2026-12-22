@@ -1,7 +1,7 @@
 // Offline support for the author's editor.
 // Page and story: always fetched fresh when online; the cached copy is only used offline.
 // Media (assets/): file names never change, so a saved copy is reused, also offline.
-const SHELL = 'shell-v2', MEDIA = 'media-v1';
+const SHELL = 'shell-v2', MEDIA = 'media-v1', SENT = 'story-sent';
 const SCOPE = new URL(self.registration.scope);
 const k = p => new URL(p, SCOPE).href;
 // Converters for HEIC/TIFF images and non-MP3 audio, so offline uploads can still be converted.
@@ -14,8 +14,21 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(x => x !== SHELL && x !== MEDIA).map(x => caches.delete(x))))
+    .then(ks => Promise.all(ks.filter(x => ![SHELL, MEDIA, SENT].includes(x)).map(x => caches.delete(x))))
     .then(() => self.clients.claim()));
+});
+// The editor's tab was closed before its last changes went online. A closing page can't finish sending them, so it hands
+// them over here. GitHub refuses them if the story was changed somewhere else in the meantime. They also stay on the
+// device; the note left here tells the editor, the next time it opens, that they did arrive.
+self.addEventListener('message', e => {
+  const { key, repo, url, init } = e.data || {};
+  if (!key || !url) return;
+  e.waitUntil(fetch(url, init).then(async res => {
+    if (!res.ok) return;
+    const { content, commit } = await res.json();
+    await (await caches.open(SENT)).put(k('sent/' + key), new Response(content.sha));
+    new BroadcastChannel('story-writer').postMessage({ repo, saved: content.sha, ref: commit.sha });
+  }).catch(() => {}));
 });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
