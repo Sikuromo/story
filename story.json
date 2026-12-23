@@ -1049,7 +1049,7 @@
     "stopS": 1.5,
     "song": "assets/33rqxt6arca4-fantasy-lied-re-zero-ost-extended.mp3",
     "fadeInS": 0.5,
-    "vol": 0.4,
+    "vol": 0.45,
     "seek": 0.47,
     "musicWait": true,
     "musicNoDelay": true,
