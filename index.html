@@ -222,6 +222,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 .crr{position:absolute;box-shadow:0 0 0 9999px #000a;outline:1.5px solid #fff;cursor:move;touch-action:none}
 .crh{position:absolute;width:18px;height:18px;border:3px solid #fff;box-sizing:border-box}.crh.nw{left:0;top:0;cursor:nwse-resize;border-width:3px 0 0 3px}.crh.ne{right:0;top:0;cursor:nesw-resize;border-width:3px 3px 0 0}.crh.sw{left:0;bottom:0;cursor:nesw-resize;border-width:0 0 3px 3px}.crh.se{right:0;bottom:0;cursor:nwse-resize;border-width:0 3px 3px 0}
 .satfs{position:fixed;inset:0;z-index:90;background:#0d0c12;padding:20px 24px;display:flex;flex-direction:column;gap:8px;outline:none}.satfh{display:flex;gap:14px;align-items:center}.satfh .note{flex:1;margin:0}.satbig{width:100%;border-radius:8px;cursor:crosshair;touch-action:none}.satru{width:100%;height:22px}.satov{width:100%;height:40px;border-radius:6px;cursor:grab;touch-action:none}.satz{flex:1;min-width:120px;accent-color:var(--acc)}
+.lpk{margin:4px 0 10px}.lpc{display:block;width:100%;height:60px;border-radius:6px;cursor:pointer;touch-action:none}.lph{margin:6px 0 4px}.lptop{display:flex;flex-direction:column;gap:2px;margin:4px 0}.lpsr{display:flex;gap:8px;align-items:center;margin:6px 0 4px}.lpsr select{width:auto;flex:0 0 auto}.lpl{max-height:260px;overflow:auto;border-radius:6px;background:#ffffff08}.lpr{display:flex;gap:8px;align-items:center;padding:3px 8px;border-radius:6px;cursor:pointer;font-size:13px}.lpr:hover{background:#ffffff12}.lpr.on{background:#ffffff1f}.lpr.pv{background:#c8323a33}.lpr .lpt{flex:1;font-variant-numeric:tabular-nums}.lpd{opacity:.7;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}.lpq{font-size:10px;letter-spacing:1px}.lpp{background:none;border:0;color:inherit;cursor:pointer;width:22px;padding:2px}.lpu{padding:3px 10px;font-size:12px}.lpu:disabled{opacity:.6}.lpo .lpm{width:22px;text-align:center}
 .sat{margin:4px 0 10px}.satw{display:block;width:100%;height:64px;border-radius:6px;cursor:ew-resize;touch-action:none}.satr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.satr .inp{width:96px}
 .crwave{width:min(1100px,100%);height:120px;border-radius:8px;cursor:ew-resize;touch-action:none}
 .crsl{width:min(900px,75vw)}#crop select{width:auto}
@@ -315,7 +316,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-22T19:39:33Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-23T07:35:40Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -468,7 +469,7 @@ function setFxLock(p,on){
     for(const k of fxFields()){const is=fxSet[k]||fxSet.float;if(is(p[k]))continue;const e=effective(i,k,is);
       const none={amb:{mode:'stop',sounds:[]},music:{mode:'stop'},bg:'-',sfx:'none'};
       if(!e&&!(k in none)&&!k.startsWith('tx_')&&k!=='float'&&k!=='still')continue;   // numeric/style settings with nothing set stay at their defaults
-      const v=e?JSON.parse(JSON.stringify(e.v)):(none[k]||{mode:'off'});if(k==='music'&&e&&v.mode==='play')v.from=e.v.from||e.p.id;   // same song keeps playing
+      const v=e?JSON.parse(JSON.stringify(e.v)):(none[k]||{mode:'off'});if(k==='music'&&e&&v.mode==='play'){v.from=e.v.from||e.p.id;const l=loopAt(i);if(l&&l.j>e.j)v.lp=l.L||'off'}   // same song keeps playing (in the same loop)
       patch[k]=v;snap[k]=JSON.stringify(v);
       if(k==='sfx'&&e&&e.p.sfxVol!=null&&p.sfxVol==null){patch.sfxVol=e.p.sfxVol;snap.sfxVol=JSON.stringify(e.p.sfxVol)}}
     patch.lockSnap=snap;savePage(p.id,patch)}
@@ -504,9 +505,11 @@ function songFades(tr,st,vol,loops,cfg,max=0){
 function applyMusic(i,turned,gate,noDelay){
   if(!AC)return;
   const e=effective(i,'music',m=>m&&(m.mode==='play'||m.mode==='stop'));
-  const cfg=e&&e.v.mode==='play'&&e.v.song?e.v:null;
-  const key=cfg?(cfg.from||e.p.id)+'|'+cfg.song+'|'+(cfg.second?.song||'')+'|'+(cfg.loop!==false)+(cfg.second?.loop!==false)+'|'+num(cfg.plays,0)+'|'+num(cfg.second?.plays,0):'none';
-  if((M.cur?.key||'none')===key){const c=M.cur;if(c&&!c.pending){c.sec?ramp(c.sec.g,vol2(cfg),.4):c.tr&&ramp(c.tr.g,vol1(cfg),.4)}return}
+  const cfg=e&&e.v.mode==='play'&&e.v.song?e.v:null,lpOn=!!cfg&&lpSpan(e);   // lpOn: the song loops part of itself somewhere, so it plays from memory
+  const key=cfg?(cfg.from||e.p.id)+'|'+cfg.song+'|'+(cfg.second?.song||'')+'|'+(cfg.loop!==false)+(cfg.second?.loop!==false)+'|'+num(cfg.plays,0)+'|'+num(cfg.second?.plays,0)+(lpOn?'|lp':''):'none';
+  if((M.cur?.key||'none')===key){const c=M.cur;if(c&&!c.pending){c.sec?ramp(c.sec.g,vol2(cfg),.4):c.tr&&ramp(c.tr.g,vol1(cfg),.4)}
+    if(c?.tr?.lp){const l=loopAt(i);c.tr.lp.goTo(l?.L||null,c.tr.ana,l?.quick&&l.j===i)}   // the same song goes on, moving to this page's loop
+    return}
   const gen=++M.gen,old=M.cur,xf=num(meta?.xf,3);
   const useX=cfg?cfg.xfade!==false:true;
   const delay=cfg&&turned&&e.j===i&&!noDelay?num(cfg.delay,0):0;
@@ -517,7 +520,7 @@ function applyMusic(i,turned,gate,noDelay){
   M.cur=cfg?{key,cfg,tr:null,sec:null,pending:true}:null;
   if(!cfg)return;
   const st=M.cur;
-  const start=()=>{
+  const plain=()=>{
     if(gen!==M.gen)return;
     const hasSec=!!cfg.second?.song;
     const pm=Math.max(0,Math.round(num(cfg.plays,0)));   // with a secondary song, max loops = times the first plays before it
@@ -539,9 +542,236 @@ function applyMusic(i,turned,gate,noDelay){
       tr.el.addEventListener('ended',kick);
     }
   };
+  const start=()=>{if(gen!==M.gen)return;if(lpOn){lpStart(st,cfg,e,useX&&!delay&&old?xf:(cfg.fadeIn!==false?fdIn(cfg):0),plain);return}plain()};
   const run=()=>{if(gen!==M.gen)return;delay>0?setTimeout(start,delay*1000):start()};
   gate?gate.then(run):run();
 }
+
+/* ---------- song loops ----------
+   A song can repeat part of itself (a loop) for as long as the reader stays on, and a later page can move it to another
+   loop. The editor finds every loop a song has by itself (lpFind); the writer only picks one.
+   Finding: the song is split into beats, and each beat gets a fingerprint of its harmony (which notes sound) and its tone
+   colour. Two places where 16 beats in a row match are places the song can jump between without a seam: back from the
+   later one to the earlier one (a loop), or across from one part to another (moving between loops). Each match is then
+   checked on the sound itself, 1 second either side, and lined up to the exact sample where the recording repeats.
+   Playing: a song with loops plays from memory instead of streaming. The file is decoded once into an audio buffer and
+   played as pieces, each one started on the exact sample where the last one hands over, with a 30 ms blend on the beat.
+   Moving to another loop takes the soonest good jump (often within a bar or two), or the song's own lead-in when the
+   loop is just ahead; when no jump matches within about 20 seconds (or the page asks for a quick change) it blends across
+   on the next beat instead. */
+const LPV=1;
+const lpYield=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();r()};c.port2.postMessage(0)});
+async function lpFind(x,sr,prog){
+  const N=2048,H=256,NB=64,F=Math.max(0,Math.floor((x.length-N)/H)+1),fps=sr/H;
+  if(F<fps*20)return null;   // (under about 20 seconds: nothing worth looping)
+  let tk=performance.now();const pause=async f=>{if(performance.now()-tk>12){prog?.(f);await lpYield();tk=performance.now()}};
+  // spectrum of every 1/86 s, two frames per transform
+  const lg=11,rev=new Uint16Array(N);for(let i=0;i<N;i++){let r=0;for(let b=0;b<lg;b++)r|=((i>>b)&1)<<(lg-1-b);rev[i]=r}
+  const cs=new Float64Array(N/2),sn=new Float64Array(N/2);for(let i=0;i<N/2;i++){cs[i]=Math.cos(2*Math.PI*i/N);sn[i]=-Math.sin(2*Math.PI*i/N)}
+  const win=new Float64Array(N);for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+  const re=new Float64Array(N),im=new Float64Array(N);
+  const fft=()=>{for(let i=0;i<N;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+    for(let s=2;s<=N;s<<=1){const h=s>>1,st=N/s;for(let i=0;i<N;i+=s)for(let k=0;k<h;k++){const c=cs[k*st],d=sn[k*st],a=i+k,b=a+h,tr=re[b]*c-im[b]*d,ti=re[b]*d+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}};
+  const nb=N/2+1,bw=sr/N,hz2m=f=>2595*Math.log10(1+f/700),m2hz=m=>700*(10**(m/2595)-1);
+  const mlo=hz2m(30),mhi=hz2m(Math.min(11000,sr/2*.95)),ed=[...Array(NB+2)].map((_,i)=>m2hz(mlo+(mhi-mlo)*i/(NB+1)));
+  const fb=[];for(let b=0;b<NB;b++){const l=ed[b],c=ed[b+1],r=ed[b+2],ks=[],ws=[];
+    for(let k=Math.max(0,Math.floor(l/bw));k<=Math.ceil(r/bw)&&k<nb;k++){const f=k*bw,w=f<=c?(f-l)/(c-l):(r-f)/(r-c);if(w>0){ks.push(k);ws.push(w)}}
+    if(!ks.length){ks.push(Math.min(nb-1,Math.round(c/bw)));ws.push(1)}fb.push([ks,ws])}
+  const pc=new Int8Array(nb).fill(-1);for(let k=1;k<nb;k++){const f=k*bw;if(f>=80&&f<=5000)pc[k]=((Math.round(12*Math.log2(f/440))+69)%12+12)%12}
+  const L=new Float32Array(F*NB),C=new Float32Array(F*12),PA=new Float64Array(nb),PB=new Float64Array(nb);
+  const put=(f,P)=>{for(let b=0;b<NB;b++){const [ks,ws]=fb[b];let s=0;for(let q=0;q<ks.length;q++)s+=ws[q]*P[ks[q]];L[f*NB+b]=10*Math.log10(s+1e-10)}
+    for(let k=1;k<nb;k++)if(pc[k]>=0)C[f*12+pc[k]]+=Math.sqrt(P[k])};
+  for(let f=0;f<F;f+=2){
+    const a=f*H,b=(f+1)*H,two=f+1<F;for(let i=0;i<N;i++){re[i]=x[a+i]*win[i];im[i]=two?x[b+i]*win[i]:0}fft();
+    for(let k=0;k<nb;k++){const j=(N-k)%N,zr=re[k],zi=im[k],yr=re[j],yi=im[j];PA[k]=((zr+yr)/2)**2+((zi-yi)/2)**2;PB[k]=((zi+yi)/2)**2+((yr-zr)/2)**2}
+    put(f,PA);if(two)put(f+1,PB);if(!(f&63))await pause(.5*f/F)}
+  {let mx=-1e9;for(let i=0;i<L.length;i++)if(L[i]>mx)mx=L[i];for(let i=0;i<L.length;i++)if(L[i]<mx-80)L[i]=mx-80}
+  // onsets (how much louder each band got since the last frame), the tempo they repeat at, and the beats (dynamic programming, as in Ellis 2007)
+  const on=new Float64Array(F);for(let f=1;f<F;f++){let s=0;for(let b=0;b<NB;b++){const d=L[f*NB+b]-L[(f-1)*NB+b];if(d>0)s+=d}on[f]=s/NB}
+  let om=0;for(const v of on)om+=v;om/=F;
+  const lmin=Math.floor(fps*60/240),lmax=Math.min(F-1,Math.ceil(fps*60/40)),sc=new Float64Array(lmax+2);
+  for(let l=lmin;l<=lmax;l++){let s=0;for(let t=0;t+l<F;t++)s+=(on[t]-om)*(on[t+l]-om);sc[l]=s/(F-l)*Math.exp(-.5*Math.log2(60*fps/l/120)**2)}
+  let bl=lmin+1;for(let l=lmin+1;l<lmax;l++)if(sc[l]>sc[bl])bl=l;
+  const dn=sc[bl-1]-2*sc[bl]+sc[bl+1],per=bl+(dn<0?.5*(sc[bl-1]-sc[bl+1])/dn:0),bpm=60*fps/per;
+  let sd=0;for(const v of on)sd+=(v-om)**2;sd=Math.sqrt(sd/(F-1))||1;
+  const R=Math.round(per),gw=[];for(let k=-R;k<=R;k++)gw.push(Math.exp(-.5*(k*32/per)**2));
+  const ls=new Float64Array(F);for(let f=0;f<F;f++){let s=0;for(let k=-R;k<=R;k++){const g=f+k;if(g>=0&&g<F)s+=on[g]/sd*gw[k+R]}ls[f]=s}
+  const cum=new Float64Array(F),back=new Int32Array(F),lp=Math.log(per),P2=Math.round(2*per),Ph=Math.round(per/2);
+  {let mx=0;for(const v of ls)if(v>mx)mx=v;const th=.01*mx;let first=true;
+   for(let i=0;i<F;i++){let best=-Infinity,loc=-1;for(let l=i-Ph;l>=i-P2&&l>=0;l--){const s=cum[l]-100*(Math.log(i-l)-lp)**2;if(s>best){best=s;loc=l}}
+     cum[i]=loc>=0?ls[i]+best:ls[i];if(first&&ls[i]<th)back[i]=-1;else{back[i]=loc;first=false}}}
+  let last=-1;{const mx=[];for(let i=1;i<F-1;i++)if(cum[i]>cum[i-1]&&cum[i]>=cum[i+1])mx.push(cum[i]);mx.sort((a,b)=>a-b);const th=.5*(mx[mx.length>>1]||0);
+   for(let i=F-2;i>0;i--)if(cum[i]>cum[i-1]&&cum[i]>=cum[i+1]&&cum[i]>th){last=i;break}}
+  if(last<0)return null;
+  let bf=[];for(let i=last;i>=0;i=back[i])bf.push(i);bf.reverse();
+  {const v=bf.map(f=>ls[f]),hw=[.25,.75,1,.75,.25],sm=v.map((_,k)=>hw.reduce((s,w,q)=>s+w*(v[k+q-2]||0),0));let ms=0;for(const s of sm)ms+=s*s;const th=.5*Math.sqrt(ms/sm.length);
+   let a=sm.findIndex(s=>s>th),b=sm.length-1;while(b>0&&!(sm[b]>th))b--;bf=bf.slice(Math.max(0,a),Math.max(a+1,b))}
+  const n=bf.length;if(n<40)return null;
+  const bt=Float64Array.from(bf,f=>(f*H+N/2)/sr);
+  await pause(.6);
+  // a fingerprint for every beat: its harmony (12 note classes) and tone colour (12 cepstral numbers)
+  const D=24,Fv=new Float64Array(n*D);
+  for(let k=0;k<n;k++){const a=bf[k],b=k+1<n?bf[k+1]:Math.min(F,a+R),cnt=Math.max(1,b-a),lm=new Float64Array(NB);
+    for(let f=a;f<b;f++){for(let q=0;q<12;q++)Fv[k*D+q]+=C[f*12+q];for(let q=0;q<NB;q++)lm[q]+=L[f*NB+q]/cnt}
+    for(let m=1;m<=12;m++){let s=0;for(let q=0;q<NB;q++)s+=lm[q]*Math.cos(Math.PI*m*(q+.5)/NB);Fv[k*D+11+m]=s}}
+  for(const [o,w] of [[0,12],[12,12]]){for(let q=o;q<o+w;q++){let m=0;for(let k=0;k<n;k++)m+=Fv[k*D+q];m/=n;for(let k=0;k<n;k++)Fv[k*D+q]-=m}
+    for(let k=0;k<n;k++){let s=0;for(let q=o;q<o+w;q++)s+=Fv[k*D+q]**2;s=Math.sqrt(s)||1;for(let q=o;q<o+w;q++)Fv[k*D+q]/=s*Math.SQRT2}}
+  const S=new Float32Array(n*n);for(let i=0;i<n;i++)for(let j=i;j<n;j++){let s=0;for(let q=0;q<D;q++)s+=Fv[i*D+q]*Fv[j*D+q];S[i*n+j]=S[j*n+i]=s}
+  await pause(.65);
+  // pairs of beats where the 16 beats around both match (8 before, 8 after)
+  const W=8,cand=[];
+  for(let d=4;d<n-2*W;d++){const c=new Float64Array(n-d+1);for(let t=0;t<n-d;t++)c[t+1]=c[t]+S[t*n+t+d];
+    // the best spot of each match, and every 4th beat along a strong one (more ways across for moving between loops)
+    let pv=-1,last=-9;for(let i=W;i<=n-d-W;i++){const v=(c[i+W]-c[i-W])/(2*W),nx=i+1<=n-d-W?(c[i+1+W]-c[i+1-W])/(2*W):-1;
+      if(v>=.5&&v>=pv&&v>=nx||v>=.6&&i-last>=4){cand.push([v,i,i+d]);last=i}pv=v}
+    if(!(d&15))await pause(.65+.1*d/n)}
+  cand.sort((a,b)=>b[0]-a[0]);
+  const kept=[],grid=new Map(),gk=(i,d)=>(i>>2)+','+(d>>1);
+  for(const c of cand){const i=c[1],d=c[2]-c[1];let clash=false;
+    for(let a=(i>>2)-1;a<=(i>>2)+1&&!clash;a++)for(let e=(d>>1)-1;e<=(d>>1)+1&&!clash;e++)for(const k of grid.get(a+','+e)||[])if(Math.abs(k[1]-i)<4&&Math.abs(k[2]-k[1]-d)<=1){clash=true;break}
+    if(clash)continue;kept.push(c);const key=gk(i,d);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(c);if(kept.length>=1600)break}
+  // check each on the sound itself (1 second either side, each band's own level taken out), shifted up to 0.1 s to line them up exactly
+  const K=Math.round(fps),Sh=Math.round(.1*fps),cB=new Float64Array((F+1)*NB),cQ=new Float64Array((F+1)*NB);
+  for(let f=0;f<F;f++)for(let b=0;b<NB;b++){const v=L[f*NB+b];cB[(f+1)*NB+b]=cB[f*NB+b]+v;cQ[(f+1)*NB+b]=cQ[f*NB+b]+v*v}
+  const fr=t=>Math.round((t*sr-N/2)/H);
+  const match=(c1,c2)=>{let best=-2,bo=0,lv=0;if(c1-K<0||c1+K>F)return null;
+    for(let o=-Sh;o<=Sh;o++){const c=c2+o;if(c-K<0||c+K>F)continue;let xy=0,nx=0,ny=0,m1=0,m2=0;
+      for(let b=0;b<NB;b++){const s1=cB[(c1+K)*NB+b]-cB[(c1-K)*NB+b],s2=cB[(c+K)*NB+b]-cB[(c-K)*NB+b],q1=cQ[(c1+K)*NB+b]-cQ[(c1-K)*NB+b],q2=cQ[(c+K)*NB+b]-cQ[(c-K)*NB+b];
+        let d=0;for(let u=-K;u<K;u++)d+=L[(c1+u)*NB+b]*L[(c+u)*NB+b];
+        xy+=d-s1*s2/(2*K);nx+=q1-s1*s1/(2*K);ny+=q2-s2*s2/(2*K);m1+=s1;m2+=s2}
+      const r=xy/Math.sqrt(nx*ny+1e-9);if(r>best){best=r;bo=o;lv=(m1-m2)/(2*K*NB)}}
+    return best>-2?{r:best,o:bo,lv}:null};
+  const pairs=[];
+  for(let q=0;q<kept.length;q++){const [v,i,j]=kept[q],m=match(fr(bt[i]),fr(bt[j]));
+    if(m){const s=m.r-.08*Math.max(0,Math.abs(m.lv)-2);if(s>=.4)pairs.push({i,j,t1:bt[i],t2:bt[j]+m.o/fps,q:+s.toFixed(3),v:+v.toFixed(3)})}
+    if(!(q&7))await pause(.75+.25*q/kept.length)}
+  // line each pair up to the sample where the waveforms themselves match (when they do: exact repeats in the recording)
+  {const W2=2048,SH=H;for(let q=0;q<pairs.length;q++){const p=pairs[q],c1=Math.round(p.t1*sr),c2=Math.round(p.t2*sr);
+    if(c1-W2<0||c2-W2-SH<0||c1+W2>x.length||c2+W2+SH>x.length)continue;
+    let e1=0;for(let u=-W2;u<W2;u++)e1+=x[c1+u]*x[c1+u];let e2=0;for(let u=-W2;u<W2;u++)e2+=x[c2-SH+u]*x[c2-SH+u];
+    let best=-1,bs=0;for(let s=-SH;s<=SH;s++){if(s>-SH){const o=c2+s-W2-1,i2=c2+s+W2-1;e2+=x[i2]*x[i2]-x[o]*x[o]}let d=0;for(let u=-W2;u<W2;u++)d+=x[c1+u]*x[c2+s+u];const r=d/Math.sqrt(e1*e2+1e-12);if(r>best){best=r;bs=s}}
+    p.wr=+best.toFixed(3);if(best>.6)p.t2+=bs/sr;if(!(q&3))await pause(.97)}}
+  prog?.(1);
+  // loops: jumps back of 16 beats or more; of loops the same length starting within 8 beats of each other, the smoothest one
+  const loops=[];for(const p of pairs.filter(p=>p.j-p.i>=16).sort((a,b)=>b.q-a.q)){if(loops.some(l=>Math.abs((l.j-l.i)-(p.j-p.i))<=1&&Math.abs(l.i-p.i)<8))continue;loops.push(p);if(loops.length>=80)break}
+  loops.sort((a,b)=>a.t1-b.t1||a.t2-b.t2);
+  return {v:LPV,bpm:+bpm.toFixed(2),bt:Array.from(bt,t=>+t.toFixed(4)),pairs:pairs.map(p=>[p.i,p.j,+p.t1.toFixed(4),+p.t2.toFixed(4),p.q]),loops:loops.map(p=>({a:+p.t1.toFixed(4),b:+p.t2.toFixed(4),q:p.q}))};
+}
+const LP_MAX=8*60;   // (seconds) the longest song that can loop: all of it is held in memory while it plays, about 23 MB a minute
+const lpBufs=new Map(),lpAnas={},lpProg={};
+// a song's length, from the start of the file only
+const lpDurs={};
+function lpDur(id){return lpDurs[id]||(lpDurs[id]=new Promise(ok=>{const a=new Audio();a.preload='metadata';const done=d=>{ok(d);a.removeAttribute('src');try{a.load()}catch(e){}};a.onloadedmetadata=()=>done(a.duration);a.onerror=()=>{delete lpDurs[id];done(NaN)};a.src=url(id)}))}
+// the song decoded into memory (the last two songs used are kept)
+function lpBuf(id){
+  let p=lpBufs.get(id);if(p){lpBufs.delete(id);lpBufs.set(id,p);return p}
+  if(!AC)audioInit();
+  p=fetch(url(id)).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(a=>{if(a.byteLength>LP_MAX*42000)throw new Error('too long');return new Promise((ok,no)=>AC.decodeAudioData(a,ok,no))})
+   .then(b=>{if(b.duration>LP_MAX+2)throw new Error('too long');return b});
+  lpBufs.set(id,p);p.catch(()=>{if(lpBufs.get(id)===p)lpBufs.delete(id)});
+  const busy=new Set([M.cur?.tr?.id,lpPv?.id,id].filter(Boolean));
+  for(const k of [...lpBufs.keys()])if(lpBufs.size>2&&!busy.has(k))lpBufs.delete(k);
+  return p}
+// one channel at about 22-24 kHz, enough to find the beats and loops
+function lpMono(b){const st=b.sampleRate>32000?2:1,n=Math.floor(b.length/st),d=new Float32Array(n),chs=[...Array(b.numberOfChannels)].map((_,c)=>b.getChannelData(c)),w=1/(st*chs.length);
+  for(const c of chs)for(let i=0;i<n;i++){let s=0;for(let q=0;q<st;q++)s+=c[i*st+q];d[i]+=s*w}return {d,sr:b.sampleRate/st}}
+// the song's beats and loops: worked out once, then kept on this device
+function lpAna(id){
+  if(lpAnas[id])return lpAnas[id];const k='story-lp'+LPV+':'+id;
+  try{const s=localStorage.getItem(k);if(s)return lpAnas[id]=Promise.resolve(JSON.parse(s))}catch(e){}
+  lpProg[id]=0;
+  return lpAnas[id]=lpBuf(id).then(async b=>{const x=lpMono(b),r=await lpFind(x.d,x.sr,f=>lpProg[id]=f);lpProg[id]=1;if(r)try{localStorage.setItem(k,JSON.stringify(r))}catch(e){}return r})
+    .catch(e=>{delete lpAnas[id];delete lpProg[id];throw e})}
+// the loop playing on page i: the nearest page back to where the song started that picked one ('off' = none, the song plays on)
+function loopAt(i){const e=effective(i,'music',fxSet.music);if(!e||e.v.mode!=='play'||!e.v.song)return null;const s=e.v.song,ok=l=>l==='off'||!!l&&l.s===s;
+  for(let j=i;j>e.j;j--){const m=pageAt(j)?.music;if(m&&m.mode==='keep'&&ok(m.lp))return {L:m.lp==='off'?null:m.lp,j,e,quick:!!m.lpQuick}}
+  return {L:ok(e.v.lp)&&e.v.lp!=='off'?e.v.lp:null,j:e.j,e}}
+// does the song started at e (an effective() result) loop anywhere while it plays? Then it plays from memory
+function lpSpan(e){const v=e?.v;if(!v?.song||v.second?.song)return false;const s=v.song,ok=l=>!!l&&l!=='off'&&l.s===s;if(ok(v.lp))return true;
+  const n=order().length,id=v.from||e.p.id;
+  for(let j=e.j+1;j<n;j++){const p=pageAt(j),m=p?.music;
+    if(m?.mode==='play'||m?.mode==='stop'){if(m.mode==='play'&&(m.from||p.id)===id&&m.song===s){if(ok(m.lp))return true;continue}break}
+    if(m&&ok(m.lp))return true}
+  return false}
+// the soonest way from song time pos into loop L: natural playing plus jumps, each jump costing more the less it matches
+function lpPath(A,pos,L){
+  const bt=A.bt,n=bt.length;let s0=0;while(s0<n&&bt[s0]<pos)s0++;if(s0>=n)return null;
+  if(!A.adj){A.adj=bt.map(()=>[]);for(const [i,j,t1,t2,q] of A.pairs){A.adj[i].push([j,t1,t2,q]);A.adj[j].push([i,t2,t1,q])}}
+  // a state is a beat, reached by playing (k) or by a jump (n+k): after a jump at least one beat plays before the next jump
+  const PEN=10,MAXC=20,N2=2*n,dist=new Float64Array(N2).fill(Infinity),prev=new Int32Array(N2).fill(-1),how=new Array(N2).fill(null),done=new Uint8Array(N2);
+  const inL=k=>bt[k%n]>=L.a-.02&&bt[k%n]<L.b-1;dist[s0]=bt[s0]-pos;let end=-1;
+  for(;;){let k=-1,b=Infinity;for(let q=0;q<N2;q++)if(!done[q]&&dist[q]<b){b=dist[q];k=q}
+    if(k<0||b>MAXC)break;if(inL(k)){end=k;break}done[k]=1;const kb=k%n;
+    if(kb+1<n){const c=b+bt[kb+1]-bt[kb];if(c<dist[kb+1]){dist[kb+1]=c;prev[kb+1]=k;how[kb+1]=null}}
+    if(k<n)for(const [j,t1,t2,q] of A.adj[kb]){if(t1<pos)continue;const c=b+PEN*(1-q);if(c<dist[n+j]){dist[n+j]=c;prev[n+j]=k;how[n+j]=[t1,t2]}}}
+  if(end<0)return null;
+  const jumps=[];for(let k=end;prev[k]>=0;k=prev[k])if(how[k])jumps.unshift({from:how[k][0],to:how[k][1]});
+  return jumps}
+// plays a decoded song into 'out' as pieces; P.loop is the loop it repeats, P.goTo moves it to another
+function lpPlayer(buf,out){
+  const P={dur:buf.duration,segs:[],loop:null,path:[],wrap:null,endFade:0,faded:false,tm:0},LA=2.5;   // LA: how far ahead (s) a hand-over is set up
+  const blend=(g,t,d,up)=>{const n=24,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*Math.PI/2;c[i]=up?Math.sin(x):Math.cos(x)}
+    try{g.gain.setValueCurveAtTime(c,t,Math.max(.005,d))}catch(e){try{g.gain.setTargetAtTime(up?1:0,t,d/3)}catch(x){}}};
+  const piece=(t0,off,on)=>{const s=AC.createBufferSource(),g=AC.createGain();s.buffer=buf;g.gain.value=on?1:0;s.connect(g).connect(out);
+    t0=Math.max(t0,AC.currentTime);off=clamp(off,0,P.dur);s.start(t0,off);const x={s,g,t0,off,out:null};
+    s.onended=()=>{try{g.disconnect()}catch(e){}const k=P.segs.indexOf(x);if(k>=0&&k<P.segs.length-1)P.segs.splice(k,1)};P.segs.push(x);return x};
+  P.at=t=>{let c=null;for(const x of P.segs)if(x.t0<=t+1e-4)c=x;c=c||P.segs[0];return c?Math.min(P.dur,c.off+Math.max(0,t-c.t0)):0};
+  P.pos=()=>P.at(AC.currentTime);
+  const next=at=>{while(P.path.length&&P.path[0].from<at-.002)P.path.shift();
+    let j=P.path[0]||null;const L=P.loop;
+    if(L&&at<L.b-.002&&(!j||L.b<j.from))j={from:L.b,to:L.a};
+    if(!j&&!L&&P.wrap)j={from:P.dur,to:P.wrap.to,soft:true};
+    return j};
+  const tick=()=>{
+    const now=AC.currentTime,S=P.segs[P.segs.length-1];if(!S||S.out!=null)return;
+    const at=S.off+Math.max(0,now-S.t0),L=P.loop;
+    // the page was asleep (a phone's locked screen) while the sound went on: back into the loop, or the start, with a short fade
+    if(!P.path.length&&(L&&at>L.b+.15||at>=P.dur-.05&&(L||P.wrap))){const to=L?L.a:P.wrap.to;S.out=at;try{S.g.gain.setTargetAtTime(0,now,.08);S.s.stop(now+.5)}catch(e){}
+      const n=piece(now+.05,to,false);n.g.gain.setValueAtTime(0,now+.05);n.g.gain.linearRampToValueAtTime(1,now+.6);return}
+    let j=next(at);
+    if(!j){if(P.endFade>0&&!P.faded){const T=S.t0+(P.dur-S.off);if(T-now<=P.endFade+.3){P.faded=true;try{S.g.gain.setValueAtTime(1,now);S.g.gain.linearRampToValueAtTime(0,Math.max(now+.05,T))}catch(e){}}}return}
+    let T=S.t0+(j.from-S.off);
+    if(T-now>(j.soft?Math.max(LA,P.wrap.fo+.3):LA))return;
+    if(P.path[0]===j)P.path.shift();
+    if(T<now+.03){T=now+.05;j={...j,from:S.off+(T-S.t0)}}   // (missed while the page was asleep: it hands over straight away)
+    S.out=j.from;P.faded=false;
+    if(j.soft){const w=P.wrap,t=Math.max(now,T-w.fo);
+      if(w.fo>0)try{S.g.gain.setValueAtTime(1,t);S.g.gain.linearRampToValueAtTime(0,T)}catch(e){}
+      try{S.s.stop(T+.05)}catch(e){}
+      const n=piece(T,j.to,!(w.fi>0));if(w.fi>0){n.g.gain.setValueAtTime(0,T);n.g.gain.linearRampToValueAtTime(1,T+w.fi)}return}
+    const [pre0,post]=j.xf||[.02,.01],pre=Math.max(0,Math.min(pre0,j.to,T-now-.01));
+    const n=piece(T-pre,j.to-pre,false);blend(n.g,T-pre,pre+post,true);blend(S.g,T-pre,pre+post,false);
+    try{S.s.stop(T+post+.02)}catch(e){}};
+  P.start=off=>{P.stop();piece(AC.currentTime+.06,off,true);P.tm=setInterval(tick,100);tick()};
+  P.stop=()=>{clearInterval(P.tm);for(const x of P.segs){x.s.onended=null;try{x.s.stop()}catch(e){}try{x.g.disconnect()}catch(e){}}P.segs=[]};
+  const same=(x,y)=>x===y||!!x&&!!y&&Math.abs(x.a-y.a)<.005&&Math.abs(x.b-y.b)<.005;
+  P.goTo=(L,ana,quick)=>{
+    L=L||null;if(same(L,P.loop))return;P.loop=L;P.path=[];if(!L)return;
+    const now=AC.currentTime,S=P.segs[P.segs.length-1];if(!S)return;
+    const pos=S.off+(Math.max(now+.35,S.t0+.35)-S.t0);   // the soonest point a jump can be set up (and not right where the last one landed)
+    if(pos>=L.a-.01&&pos<L.b-.3)return;   // already inside it: it loops there by itself
+    if(pos<L.a&&L.a-pos<=10)return;   // just ahead: the song's own lead-in carries it there
+    const pl=ana&&!quick?lpPath(ana,pos,L):null;
+    if(pl)P.path=pl;
+    else{let f=pos;if(ana){const k=ana.bt.find(v=>v>=pos);if(k!=null)f=k}P.path=[{from:f,to:L.a,xf:[.35,.35]}]}   // nothing matches soon: a short blend on the next beat, onto the loop's first beat
+    tick()};
+  return P}
+// starts a song with loops (instead of the streamed kind); fallback: plays it normally if it can't be decoded
+function lpStart(st,cfg,e,fadeT,fallback){
+  const g=AC.createGain();g.gain.value=0;g.connect(musicBus);
+  const tr={id:cfg.song,g,lp:null,ana:null,dead:false};
+  tr.el={pause(){tr.dead=true;tr.lp?.stop()},removeAttribute(){},load(){},get currentTime(){return tr.lp?tr.lp.pos():0},get duration(){return tr.lp?tr.lp.dur:NaN}};
+  st.tr=tr;st.pending=false;
+  const p0=cfg.resume!==false?num(M.pos[cfg.song],0):0,seek=Math.max(0,num(cfg.seek,0));
+  lpBuf(cfg.song).then(buf=>{
+    if(M.cur!==st||st.stopping||tr.dead)return;
+    const P=tr.lp=lpPlayer(buf,g),now=loopAt(cur);P.loop=now?.L||null;
+    P.wrap=cfg.loop!==false?{to:seek,fo:cfg.fadeLoop!==false?fdOut(cfg):0,fi:cfg.fadeLoop!==false?fdIn(cfg):0}:null;P.endFade=cfg.fadeOut!==false?fdOut(cfg):0;
+    // where it starts: where it left off (resume), or in the loop a later page moved it to (reading on from there), or the start
+    let off=p0>seek&&p0<buf.duration-1?p0:seek;if(!(p0>seek)&&now?.L&&now.j>e.j)off=now.L.a;
+    P.start(off);ramp(g,vol1(cfg),fadeT);
+    lpAna(cfg.song).then(a=>{tr.ana=a}).catch(()=>{});
+  }).catch(err=>{console.warn('This song could not be loaded into memory for looping, so it plays normally.',err);try{g.disconnect()}catch(x){}if(st.tr===tr&&M.cur===st){st.tr=null;fallback()}})}
 
 /* ---------- backgrounds & page gradient ---------- */
 let curBg=null,bgFlip=false;const palCache={};
@@ -1929,18 +2159,22 @@ $('#skip').onclick=()=>cutAbort&&cutAbort();
    Songs and videos (large): 1 page back and 2 ahead, to spare readers' data. */
 const pool=new Map();
 function take(kind,id){const k=kind+':'+id,v=pool.get(k);if(!v)return null;pool.delete(k);return v}
+// a song with loops: decoded (and its loops worked out) ahead of the page that plays it
+let lpNeed=null;
+function lpWarm(id){if(!id)return;lpNeed?.add(id);if(AC&&url(id))lpAna(id).catch(()=>{})}
 function preload(i){
   if(!meta)return;const n=order().length;if(!n)return;
+  lpNeed=new Set();
   const W={i:new Set(),a:new Set(),v:new Set()},at={},add=(k,id,from)=>{if(id&&url(id)){W[k].add(id);if(from>0)at[id]=from}};   // at: songs set to start part-way
   for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){const p=pageAt(j);add('i',effBg(j));add('a',effFlip(j)?.id);for(const x of p.fx?.sounds||[])add('a',x.id,x.seek);for(const x of p.amb?.sounds||[])add('a',x.id,x.seek);for(const t of meta.tlayers||[])if(t.kind==='particle')for(const im of p['tx_'+t.id]?.images||[])add('i',im);for(const x of p.fx?.rand?.on?p.fx.rand.ids||[]:[])add('a',x);
     for(const it of p.cut?.items||[]){if(it.type==='image')add('i',it.asset);if(it.type==='sfx')add('a',it.asset);if(it.bsnd)add('a',it.bsnd)}}
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++)preBlur(effBg(j));
   for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+2);j++){const p=pageAt(j),m=p.music;
-    if(m?.mode==='play'){add('a',m.song,m.seek);add('a',m.second?.song,m.second?.seek)}
+    if(m?.mode==='play'){if(lpSpan({v:m,j,p}))lpWarm(m.song);else add('a',m.song,m.seek);add('a',m.second?.song,m.second?.seek)}
     for(const it of p.cut?.items||[])if(it.type==='video')add('v',it.asset)}
   // music and background sounds carried over from an earlier page: continuing the story from here needs them right away
-  {const m=effective(i,'music',fxSet.music)?.v,a=effective(i,'amb',fxSet.amb)?.v;
-    if(m?.mode==='play'){add('a',m.song,m.seek);add('a',m.second?.song,m.second?.seek)}if(a?.mode==='play')for(const x of a.sounds||[])add('a',x?.id,x?.seek)}
+  {const em=effective(i,'music',fxSet.music),m=em?.v,a=effective(i,'amb',fxSet.amb)?.v;
+    if(m?.mode==='play'){if(lpSpan(em))lpWarm(m.song);else add('a',m.song,m.seek);add('a',m.second?.song,m.second?.seek)}if(a?.mode==='play')for(const x of a.sounds||[])add('a',x?.id,x?.seek)}
   if(AC)for(let j=Math.max(0,i-2);j<=Math.min(n-1,i+2);j++){const p=pageAt(j);sfxWarm(effFlip(j)?.id);for(const x of p.fx?.sounds||[])if(!x.loop)sfxWarm(x.id);
     for(const id of p.fx?.rand?.on?p.fx.rand.ids||[]:[])sfxWarm(id);for(const it of p.cut?.items||[]){if(it.type==='sfx')sfxWarm(it.asset);if(it.bsnd)sfxWarm(it.bsnd)}for(const x of p.noSwitch?.sound?[p.noSwitch.sound]:[])sfxWarm(x)}
   const playing=new Set([M.cur?.tr?.id,M.cur?.sec?.id,...(AMB.g?.live||[]).map(t=>t.id)].filter(Boolean));
@@ -1956,6 +2190,7 @@ function preload(i){
     pool.set(key,el);
   }
   for(const [key,el] of pool)if(!keep.has(key)){if(key[0]!=='i'){el.removeAttribute('src');try{el.load()}catch(e){}}pool.delete(key)}
+  for(const k of [...lpBufs.keys()])if(!lpNeed.has(k)&&k!==M.cur?.tr?.id&&k!==lpPv?.id)lpBufs.delete(k);   // (decoded songs take a lot of memory)
   keptLoad(i).catch(()=>{});keepTries=0;keepSoon(6000);
 }
 /* ---------- files kept on the reader's device ----------
@@ -3046,6 +3281,77 @@ function satFull(S,id){
   O.querySelector('.satd').onclick=close;
   // open zoomed in on about 30 seconds around the current start, so seconds can be picked straight away
   span=clamp(30,minSpan,maxSpan);a=clamp(S.t-span*.2,0,Math.max(0,S.dur-span));zTo();requestAnimationFrame(()=>draw());O.tabIndex=-1;O.focus()}
+/* ---------- loop picker (editor) ----------
+   The song's waveform with every loop found drawn under it as a bar (green: seamless, yellow: smooth, orange: the jump
+   might be heard). Clicking a bar or a row plays that loop from a few seconds before its end, so the jump back is heard
+   straight away; on a later page it plays the move from the loop before that page into the one clicked. */
+let lpPv=null;   // the loop being listened to in the editor
+function lpPvStop(){const v=lpPv;if(!v)return;lpPv=null;cancelAnimationFrame(v.raf);v.P?.stop();try{v.g?.disconnect()}catch(e){}if(musicBus)ramp(musicBus,1,.3);v.done?.()}
+async function lpPvPlay(id,L,o={}){   // o.from: start in that loop and move to L (o.quick: the quick way), o.vol, o.tick(t) each frame, o.done
+  lpPvStop();satStop?.();audioInit();const v=lpPv={id,L,raf:0,done:o.done};
+  let buf;try{buf=await lpBuf(id)}catch(e){if(lpPv===v)lpPvStop();toast('This song couldn\'t be loaded for loops.',4000);return}
+  if(lpPv!==v)return;if(AC.state!=='running')AC.resume();
+  v.g=AC.createGain();v.g.gain.value=clamp(num(o.vol,1),0,1.5);v.g.connect(master);ramp(musicBus,0,.25);
+  const P=v.P=lpPlayer(buf,v.g);
+  if(o.from){P.loop=o.from;P.start(Math.max(o.from.a,o.from.b-4.5));lpAna(id).then(a=>setTimeout(()=>{if(lpPv===v)P.goTo(L,a,o.quick)},1500)).catch(()=>{})}
+  else{P.loop=L;P.start(L?Math.max(L.a,L.b-4):0)}
+  const tk=()=>{if(lpPv!==v)return;if(o.tick?.(P.pos())===false){lpPvStop();return}v.raf=requestAnimationFrame(tk)};tk()}
+// o: cur (loop in use here; 'off' = none; undefined = following earlier pages), inh (the loop before this page), inhAt (its page number),
+// later (a page after the song's start), vol (song volume), pick(L) with L a loop, null (no loop / follow earlier pages) or 'off'
+function lpPickUI(box,id,o){
+  const w=document.createElement('div');w.className='lpk';box.append(w);
+  w.innerHTML=`<canvas class="lpc" title="Click a bar to hear that loop"></canvas><div class="note lph">Looking for loops in this song…</div><div class="lptop"></div><div class="lpsr"></div><div class="lpl"></div>`;
+  const cv=w.querySelector('canvas'),hint=w.querySelector('.lph'),top=w.querySelector('.lptop'),sr=w.querySelector('.lpsr'),list=w.querySelector('.lpl');
+  const S={dur:0,pk:null,loops:[],nl:1,hov:-1,pt:null,pv:-1,msg:''},LH=8,LG=3,WH=38,MAXL=14;
+  const same=(x,y)=>!!x&&!!y&&typeof x==='object'&&typeof y==='object'&&Math.abs(x.a-y.a)<.005&&Math.abs(x.b-y.b)<.005;
+  const tier=q=>q>=.7?0:q>=.55?1:2,TC=['#7fd18b','#e8c45f','#e8895f'],TN=['seamless','smooth','might be heard'];
+  const live=o.cur===undefined?o.inh:o.cur==='off'?null:o.cur;   // the loop readers hear on this page
+  const desc=l=>`${fmtT(l.a)} → ${fmtT(l.b)} (${Math.round(l.b-l.a)} s)`;
+  const draw=()=>{const dpr=Math.min(2,devicePixelRatio||1),W=cv.clientWidth||300,H=WH+6+Math.min(MAXL,S.nl)*(LH+LG);
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.height=H+'px'}
+    const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);x.fillStyle='#ffffff0d';x.fillRect(0,0,W,H);if(!S.dur)return;
+    const X=t=>t/S.dur*W,sh=S.hov>=0?S.loops[S.hov]:S.pv>=0?S.loops[S.pv]:live;
+    if(sh){x.fillStyle='#ffffff1a';x.fillRect(X(sh.a),0,Math.max(1,X(sh.b)-X(sh.a)),H)}
+    if(S.pk){const P=S.pk,sp=S.dur/W;for(let i=0;i<W;i++){const i0=Math.floor(i*sp*SAT_RES),i1=Math.max(i0+1,Math.floor((i+1)*sp*SAT_RES));let m=0;for(let k=i0;k<Math.min(P.length,i1);k++)if(P[k]>m)m=P[k];const h=Math.max(1,m*(WH-4));x.fillStyle='#ffffff70';x.fillRect(i,(WH-h)/2,1,h)}}
+    S.loops.forEach((l,k)=>{if(l.lane<0)return;const y=WH+6+l.lane*(LH+LG),x0=X(l.a),x1=Math.max(x0+3,X(l.b)),on=same(l,live);
+      x.globalAlpha=k===S.hov||k===S.pv||on?1:.42;x.fillStyle=TC[tier(l.q)];x.beginPath();x.roundRect?x.roundRect(x0,y,x1-x0,LH,3):x.rect(x0,y,x1-x0,LH);x.fill();
+      if(on){x.globalAlpha=1;x.strokeStyle='#fff';x.lineWidth=1.5;x.stroke()}});
+    x.globalAlpha=1;if(S.pt!=null){x.fillStyle='#ff4d5a';x.fillRect(Math.round(X(S.pt))-1,0,2,H)}};
+  const say=t=>{hint.textContent=t};
+  const hit=e=>{const r=cv.getBoundingClientRect(),y=e.clientY-r.top,t=(e.clientX-r.left)/r.width*S.dur;if(y<WH+4)return -1;const lane=Math.floor((y-WH-6)/(LH+LG));
+    let best=-1;S.loops.forEach((l,k)=>{if(l.lane===lane&&t>=l.a-S.dur*.004&&t<=l.b+S.dur*.004)best=k});return best};
+  const play=k=>{if(S.pv===k){lpPvStop();return}const l=S.loops[k];S.pv=k;rows();
+    lpPvPlay(id,{a:l.a,b:l.b,s:id},{vol:o.vol,quick:o.quick,from:o.later&&o.inh&&!same(o.inh,l)?o.inh:null,tick:t=>{if(!cv.isConnected)return false;S.pt=t;draw()},done:()=>{S.pv=-1;S.pt=null;if(cv.isConnected){draw();rows()}}})};
+  cv.onpointermove=e=>{const k=hit(e);if(k!==S.hov){S.hov=k;draw();say(k>=0?`${desc(S.loops[k])} · ${TN[tier(S.loops[k].q)]} · click to hear it`:S.msg)}};
+  cv.onpointerleave=()=>{if(S.hov>=0){S.hov=-1;draw();say(S.msg)}};
+  cv.onclick=e=>{const k=hit(e);if(k>=0)play(k)};
+  const pick=L=>{lpPvStop();o.pick(L)};
+  const opt=(label,on,fn)=>{const r=document.createElement('div');r.className='lpr lpo'+(on?' on':'');r.innerHTML=`<span class="lpm">${on?'●':'○'}</span><span class="lpt">${esc(label)}</span>`;r.onclick=fn;return r};
+  let order='time';
+  const rows=()=>{top.innerHTML='';list.innerHTML='';
+    if(o.later){top.append(opt(o.inh?`Same as before: ${desc(o.inh)}${o.inhAt?', set on page '+o.inhAt:''}`:'Same as before: no loop',o.cur===undefined,()=>pick(null)),
+      opt('No loop from here: the song plays on',o.cur==='off',()=>pick('off')))}
+    else top.append(opt('No loop: play the whole song',!o.cur,()=>pick(null)));
+    if(!S.loops.length)return;
+    const by={time:(a,b)=>a.a-b.a||a.b-b.b,best:(a,b)=>b.q-a.q,short:(a,b)=>(a.b-a.a)-(b.b-b.a),long:(a,b)=>(b.b-b.a)-(a.b-a.a)}[order];
+    for(const k of S.loops.map((_,k)=>k).sort((i,j)=>by(S.loops[i],S.loops[j]))){const l=S.loops[k],on=same(l,o.cur),t=tier(l.q);
+      const r=document.createElement('div');r.className='lpr'+(on?' on':'')+(k===S.pv?' pv':'');
+      r.innerHTML=`<button class="lpp" title="${o.later&&o.inh?'Hear the change into this loop':'Hear this loop'}">${k===S.pv?'■':'▶'}</button><span class="lpt">${fmtT(l.a)} → ${fmtT(l.b)}</span><span class="lpd">${Math.round(l.b-l.a)} s</span><span class="lpq" style="color:${TC[t]}" title="${TN[t]}">${'●'.repeat(3-t)}${'○'.repeat(t)}</span>`;
+      const u=document.createElement('button');u.className='ghost lpu';u.textContent=on?'✓ In use':'Use';u.disabled=on;u.onclick=e=>{e.stopPropagation();pick({a:l.a,b:l.b,s:id})};r.append(u);
+      r.onclick=()=>play(k);r.onpointerenter=()=>{S.hov=k;draw()};r.onpointerleave=()=>{S.hov=-1;draw()};list.append(r)}};
+  rows();
+  lpDur(id).then(d=>d>LP_MAX+2?{dur:d,long:true}:satPeaks(id)).then(r=>{S.dur=r.dur;S.pk=r.peaks||null;draw();
+    if(r.long){S.msg=`This song is ${Math.floor(r.dur/60)} minutes long. Loops work on songs up to ${LP_MAX/60} minutes, because the whole song is kept in memory while it plays. To loop it, make a shorter copy with ✂ Trim in Files (for an extended version, one round of the song is enough).`;say(S.msg);return}
+    const pg=setInterval(()=>{if(!cv.isConnected){clearInterval(pg);return}if(lpProg[id]!=null&&lpProg[id]<1)say(`Looking for loops in this song… ${Math.round(lpProg[id]*100)}%`)},250);
+    lpAna(id).then(a=>{clearInterval(pg);if(!cv.isConnected)return;
+      const ls=(a?.loops||[]).map(l=>({...l,lane:-1})),ends=[];[...ls].sort((x,y)=>x.a-y.a).forEach(l=>{let k=ends.findIndex(e=>e<=l.a-.3);if(k<0){k=ends.length;ends.push(0)}ends[k]=l.b;l.lane=k<MAXL?k:-1});
+      S.loops=ls;S.nl=Math.max(1,ends.length);
+      S.msg=ls.length?`${ls.length} loop${ls.length>1?'s':''} found. Click a bar or ▶ to hear one${o.later&&o.inh?': it plays the change from the loop before this page into it.':', starting a few seconds before it jumps back.'}`:'No loops found. This song doesn\'t repeat itself closely enough anywhere to jump back without a seam.';
+      say(S.msg);
+      if(ls.length){sr.innerHTML=`<span class="note">Sort</span><select><option value="time">In song order</option><option value="best">Smoothest first</option><option value="short">Shortest first</option><option value="long">Longest first</option></select>`;
+        const se=sr.querySelector('select');se.onchange=()=>{order=se.value;rows()}}
+      draw();rows()}).catch(()=>{clearInterval(pg);S.msg='Couldn\'t read this song to find loops.';say(S.msg)})}).catch(()=>say('Couldn\'t read this song.'));
+  const onR=()=>{if(!cv.isConnected){removeEventListener('resize',onR);return}draw()};addEventListener('resize',onR);requestAnimationFrame(draw)}
 // a seconds slider (0-30) with a box for the exact number
 function secSlider(label,v,onSet){const l=document.createElement('label');l.className='vol vnum';v=+num(v,0).toFixed(2);
   l.innerHTML=`<span class="note">${esc(label)}</span><input type="range" min="0" max="30" step="0.1" value="${v}"><span class="nb"><input class="inp" type="number" min="0" max="30" step="0.1" value="${v}"><i>s</i></span>`;
@@ -3318,9 +3624,15 @@ function renderPanel(){
     const ms=document.createElement('select');ms.innerHTML=[['keep','Keep whatever is playing'],['play','Play a song'],['stop','Stop the music']].map(([v,l])=>`<option value="${v}"${m.mode===v?' selected':''}>${l}</option>`).join('');
     const setM=patch=>{savePage(p.id,{music:{...m,...patch}});applyMusic(cur,false);renderPanel()};
     ms.onchange=()=>setM({mode:ms.value});P.append(ms);
+    if(m.mode==='keep'){const e=effective(cur,'music',fxSet.music);
+      if(e&&e.j<cur&&e.v.mode==='play'&&e.v.song&&!e.v.second?.song){const s=e.v.song,own=m.lp==='off'||!!m.lp&&m.lp.s===s,inh=loopAt(cur-1);
+        P.append(H('LOOP FROM THIS PAGE ON'),Object.assign(document.createElement('div'),{className:'note',textContent:`The song from page ${e.j+1} keeps playing. Pick a loop to move it there when the reader reaches this page. It changes over on the beat, at the soonest place where the two parts match.`}));
+        lpPickUI(P,s,{later:true,quick:!!m.lpQuick,cur:own?m.lp:undefined,inh:inh?.L||null,inhAt:inh?.L?inh.j+1:null,vol:vol1(e.v),pick:L=>setM({lp:L||null})});
+        if(own&&m.lp!=='off'){const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m.lpQuick?' checked':''}> Change straight away (a short blend on the next beat)`;
+          c.querySelector('input').onchange=ev=>setM({lpQuick:ev.target.checked||null});P.append(c,Object.assign(document.createElement('div'),{className:'note',textContent:'Off: the song waits for a place where the two parts match and moves over without a seam, which can take up to about 20 seconds. On: it changes within a beat, with a short blend you may hear.'}))}}}
     if(m.mode==='stop')P.append(secSlider('Fade out takes',m.stopS!=null?clamp(num(m.stopS,2),0,30):fdOut(effective(Math.max(0,cur-1),'music',x=>x&&x.mode==='play')?.v),v=>setM({stopS:v})));
     if(m.mode==='play'){
-      P.append(assetPicker('audio',m.song||'',[['','Choose a song…']],v=>{const pv=cur>0&&effective(cur-1,'music',x=>x&&(x.mode==='play'||x.mode==='stop'));const same=pv&&pv.v.mode==='play'&&pv.v.song===v;setM(same?{song:v,fadeIn:pv.v.fadeIn,fadeOut:pv.v.fadeOut,fadeLoop:pv.v.fadeLoop,fadeInS:pv.v.fadeInS,fadeOutS:pv.v.fadeOutS,musicWait:pv.v.musicWait,musicNoDelay:pv.v.musicNoDelay}:{song:v})}));
+      P.append(assetPicker('audio',m.song||'',[['','Choose a song…']],v=>{const pv=cur>0&&effective(cur-1,'music',x=>x&&(x.mode==='play'||x.mode==='stop'));const same=pv&&pv.v.mode==='play'&&pv.v.song===v;setM(same?{song:v,fadeIn:pv.v.fadeIn,fadeOut:pv.v.fadeOut,fadeLoop:pv.v.fadeLoop,fadeInS:pv.v.fadeInS,fadeOutS:pv.v.fadeOutS,musicWait:pv.v.musicWait,musicNoDelay:pv.v.musicNoDelay,lp:null}:{song:v,lp:null})}));
       const g=document.createElement('div');g.className='row';
       const dl=field('Start delay (seconds)',`<input class="inp" type="number" min="0" step="0.1" value="${num(m.delay,0)}">`);
       dl.querySelector('input').onchange=e=>setM({delay:Math.max(0,num(e.target.value,0))});g.append(dl);P.append(g);
@@ -3329,6 +3641,11 @@ function renderPanel(){
       const liveVol=(k,v)=>{const c=M.cur;if(c&&c.key.startsWith(p.id+'|')){if(k==='a'&&c.tr&&!c.sec)ramp(c.tr.g,v,.1);if(k==='b'&&c.sec)ramp(c.sec.g,v,.1)}};
       if(m.song)P.append(volSlider('Volume',m.vol,1.5,v=>setM({vol:v}),v=>liveVol('a',v)));
       if(m.song)startAtUI(P,m.song,m.seek,v=>setM({seek:v}));
+      if(m.song&&!m.second?.song){P.append(H('LOOP'),Object.assign(document.createElement('div'),{className:'note',textContent:'Pick a part of the song to repeat. The song plays from its start, and once it reaches the loop it repeats it seamlessly for as long as the reader stays. A later page can move it to another loop (under Music on that page).'}));
+        const lp=m.lp&&m.lp!=='off'&&m.lp.s===m.song?m.lp:null;
+        lpPickUI(P,m.song,{cur:lp,vol:vol1(m),pick:L=>setM({lp:L||null,...(lp&&m.seek!=null&&Math.abs(m.seek-lp.a)<.01?{seek:L?L.a:null}:{})})});
+        if(lp){const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m.seek!=null&&Math.abs(m.seek-lp.a)<.01?' checked':''}> Start the song at the loop (skip what comes before it)`;
+          c.querySelector('input').onchange=ev=>setM({seek:ev.target.checked?lp.a:null});P.append(c)}}
       {const g5=document.createElement('div');g5.className='row';g5.append(ck2('musicWait','Delay song until title card finishes'),ck2('musicNoDelay','Skip the start delay when a title card shows'));P.append(g5,
         Object.assign(document.createElement('div'),{className:'note',textContent:'A title card shows when a chapter starts, and also when a reader opens the story or resumes on any page. With the first option the song waits until the card is gone and the page has faded in (its start delay then counts from there, unless the second option skips it). Later pages that keep this song follow these settings too.'}))}
       const g2=document.createElement('div');g2.className='row';g2.append(ck('loop','Loop',!!m.second),ck('resume','Resume where it left off'),ck('xfade','Crossfade'));P.append(g2);
