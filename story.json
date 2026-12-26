@@ -66,6 +66,11 @@
     "id": "assets/33rqxt6arca4-fantasy-lied-re-zero-ost-extended.mp3",
     "name": "Fantasy Lied ~ Re：Zero OST [Extended]",
     "kind": "audio"
+   },
+   {
+    "id": "assets/dtcq9dipi4sn-caught-off-guard.mp3",
+    "name": "Caught Off Guard",
+    "kind": "audio"
    }
   ],
   "fonts": [],
@@ -95,7 +100,8 @@
    "nsjaa9ow6vc7",
    "t9rhyo127z4n",
    "5b3zjtlj2qsj",
-   "lswucw8n2uap"
+   "lswucw8n2uap",
+   "szbod6h9h6ds"
   ],
   "title": "The Book of Clément Hermón",
   "flip": null,
@@ -1337,6 +1343,20 @@
     "float": "{\"mode\":\"off\",\"phrases\":[\"Diddy lost his way....\",\"Forsaken, diddy is...\",\"How will diddy recover?\",\"The fall of diddy....\"],\"rate\":0.6,\"speed\":70,\"size\":48,\"color\":\"#e0262f\",\"font\":\"@bold\",\"angled\":true,\"typed\":true,\"typeSpeed\":18,\"opacity\":1,\"scat\":true,\"scX\":3,\"scY\":7,\"ts\":{\"so\":true,\"sw\":3,\"sp\":\"out\",\"sc\":\"#000000\",\"sa\":1,\"sh\":true,\"shc\":\"#000000\",\"sha\":0.9,\"ang\":90,\"dist\":3,\"blur\":14},\"over\":true}",
     "still": "{\"mode\":\"off\"}",
     "tx_zaeqiaj79oaw": "{\"mode\":\"on\",\"images\":[],\"rate\":51.9,\"speed\":205,\"speedVar\":0.1,\"dir\":120,\"spread\":0,\"sway\":82,\"swayRate\":0.25,\"curve\":0,\"spin\":15,\"size\":8,\"sizeVar\":0.25,\"opacity\":0,\"flicker\":0.15,\"life\":5.5,\"origin\":\"edges\",\"face\":false,\"shakeRate\":8,\"shakeAmt\":3,\"sinkDelay\":8,\"sinkFade\":12.3,\"pcolor\":\"#ffffff\",\"hueVar\":0,\"soft\":1,\"glow\":0,\"over\":false,\"look\":\"flake\",\"sink\":true,\"shake\":false}"
+   }
+  },
+  "szbod6h9h6ds": {
+   "id": "szbod6h9h6ds",
+   "text": "",
+   "music": {
+    "mode": "play",
+    "loop": true,
+    "resume": true,
+    "xfade": true,
+    "delay": 0,
+    "song": "assets/dtcq9dipi4sn-caught-off-guard.mp3",
+    "lp": null,
+    "seek": null
    }
   }
  }
