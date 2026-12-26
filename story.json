@@ -1355,8 +1355,13 @@
     "xfade": true,
     "delay": 0,
     "song": "assets/dtcq9dipi4sn-caught-off-guard.mp3",
-    "lp": null,
-    "seek": null
+    "lp": {
+     "a": 97.686,
+     "b": 154.4887,
+     "s": "assets/dtcq9dipi4sn-caught-off-guard.mp3"
+    },
+    "seek": null,
+    "musicWait": null
    }
   }
  }
