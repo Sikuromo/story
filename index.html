@@ -316,7 +316,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-26T20:45:33Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-26T21:51:21Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -553,17 +553,20 @@ function applyMusic(i,turned,gate,noDelay){
    Finding: the song is split into beats, and each beat gets a fingerprint of its harmony (which notes sound), its tone
    colour and its loudness. A jump from one place to another sounds right when the music leading into it matches (the same
    bars, or the same fill before a new part), when the music going on from it matches, or when it sounds like a step the
-   song takes somewhere else. Each jump is checked on the sound itself (1.5 seconds on the side that matches), lined up on
+   song takes somewhere else. Each jump is checked on the sound itself (1.5 seconds each side of it), lined up on
    the beat and to the sample where the recording repeats, and cut where the two sides go their own ways. The song is also
    split into its parts (the fewest stretches that each keep one sound and loudness), and every part's end is tried against
-   every part's start, as someone looping it by hand would. The editor lists, part by part, the loop that covers the most of
-   each part, then loops over several parts; the rest on request.
+   every part's start, as someone looping it by hand would. Any good jump can move the song between loops once, but a
+   loop's own jump is heard every time round, so it has to match on both sides, or sound like a moment in the steady middle
+   of a part: one that sounds like the change into a part (a fill, a drop, a lead-in) would replay that change each round.
+   The editor lists, part by part, the loop that covers the most of each part, then loops over several parts; the rest on
+   request.
    Playing: a song with loops plays from memory instead of streaming. The file is decoded once into an audio buffer and
    played as pieces, each one started on the exact sample where the last one hands over, with a 30 ms blend on the beat.
    Moving to another loop takes the soonest good jump (often within a bar or two), or the song's own lead-in when the
    loop is just ahead; when no jump matches within about 20 seconds (or the page asks for a quick change) it blends across
    on the next beat instead. */
-const LPV=2;
+const LPV=3;
 const lpYield=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();r()};c.port2.postMessage(0)});
 async function lpFind(x,sr,prog){
   const N=2048,H=256,NB=64,F=Math.max(0,Math.floor((x.length-N)/H)+1),fps=sr/H;
@@ -637,6 +640,14 @@ async function lpFind(x,sr,prog){
   const lds=Float64Array.from(ld).sort(),p10=lds[Math.floor(n*.1)],p90=lds[Math.floor(n*.9)],rng=Math.max(3,p90-p10);
   const parts=[];{let s=0;for(const e of cuts){const m=e-s,t3=Math.max(1,Math.floor(m/3));let mean=0,f1=0,f2=0;for(let k=s;k<e;k++)mean+=ld[k];for(let k=s;k<s+t3;k++)f1+=ld[k];for(let k=e-t3;k<e;k++)f2+=ld[k];
     parts.push({s,e,a:s?bt[s]:0,b:e<n?bt[e]:dur,lv:Math.min(1,Math.max(0,(mean/m-p10)/rng)),tr:(f2-f1)/t3});s=e}}
+  // where the music changes: the 8 beats before a beat against the 8 after it (sound and loudness). A jump whose seam sounds
+  // like such a moment replays a change of part every time round, so only seams that sound like the steady body of a part
+  // count for loops (unless both sides of the jump match, which is a plain repeat)
+  const NW=8,nov=new Float64Array(n).fill(9),dlv=new Float64Array(n).fill(99);
+  for(let k=NW;k<=n-NW;k++){let wi=0,cr=0;for(let u=k-NW;u<k+NW;u++)for(let v=k-NW;v<k+NW;v++){const z=S[u*n+v];if(u<k===v<k)wi+=z;else cr+=z}
+    nov[k]=(wi-cr)/(2*NW*NW);let a=0,b=0;for(let u=k-NW;u<k;u++)a+=ld[u];for(let u=k;u<k+NW;u++)b+=ld[u];dlv[k]=(b-a)/NW}
+  const nvs=Array.from(nov).filter(v=>v<9).sort((a,b)=>a-b),nvT=nvs[Math.floor(nvs.length*.6)]??0;
+  const body=k=>k>=0&&k<n&&nov[k]<=nvT&&Math.abs(dlv[k])<=2.5;
   // how alike the music is in the 12 beats before (PRE) and from (POST) any two beats
   const W=12,PRE=new Float32Array(n*n).fill(-1),POST=new Float32Array(n*n).fill(-1),cd=new Float64Array(n+1);
   for(let d=1;d<n;d++){const m=n-d;for(let t=0;t<m;t++)cd[t+1]=cd[t]+S[t*n+t+d];
@@ -676,12 +687,22 @@ async function lpFind(x,sr,prog){
     return {r:xy/Math.sqrt(nx*ny+1e-9),lv:(m1-m2)/(K*NB)}};
   const align=(c,c0,side,sh=Sh)=>{let bm=null,bo=0;const tr=o=>{const m=corr(c+o,c0,side);if(m&&(!bm||m.r>bm.r)){bm=m;bo=o}};
     for(let o=-sh;o<=sh;o+=3)tr(o);const o0=bo;for(let o=o0-2;o<=o0+2;o++)if(o!==o0&&Math.abs(o)<=sh)tr(o);return bm&&{r:bm.r-.08*Math.max(0,Math.abs(bm.lv)-2),o:bo}};
-  const pairs=[];
-  for(let q=0;q<kept.length;q++){const c=kept[q];let rp=1,of=0,ro=1,ot=0,ok=true;
-    if(c.X!==c.f){const m=align(fr(bt[c.f]),fr(bt[c.X]),-1);if(m){rp=m.r;of=m.o}else ok=false}
-    if(ok&&c.X!==c.t){const m=align(fr(bt[c.t]),fr(bt[c.X]),1);if(m){ro=m.r;ot=m.o}else ok=false}
-    const s=Math.min(rp,ro);if(ok&&s>=.4)pairs.push({f:c.f,t:c.t,X:c.X,dir:c.dir,q:+s.toFixed(3),tf:bt[c.f]+of/fps,tt:bt[c.t]+ot/fps,side:c.X===c.t?-1:c.X===c.f?1:0});
-    if(!(q&7))await pause(.75+.15*q/kept.length)}
+  // both sides at once, for a jump from frame cf to frame ct: the best line-up for the music before, for after, and for both
+  const both=(cf,ct,sh=Sh)=>{const memo=new Map(),ev=o=>{let m=memo.get(o);if(!m){const p=corr(cf+o,ct,-1),q=corr(cf+o,ct,1);m={p:p?p.r-.08*Math.max(0,Math.abs(p.lv)-2):-1,q:q?q.r-.08*Math.max(0,Math.abs(q.lv)-2):-1};memo.set(o,m)}return m};
+    const best=f=>{let bo=0,bv=-9;for(let o=-sh;o<=sh;o+=3){const v=f(ev(o));if(v>bv){bv=v;bo=o}}const o0=bo;for(let o=o0-2;o<=o0+2;o++)if(o!==o0&&Math.abs(o)<=sh){const v=f(ev(o));if(v>bv){bv=v;bo=o}}return [bv,bo]};
+    const [p,op]=best(m=>m.p),[q,oq]=best(m=>m.q),[b2,o2]=best(m=>Math.min(m.p,m.q));return {p,op,q,oq,b2,o2}};
+  // a checked jump: q (how well it works once, for moving between loops), ql (how well it works as a loop seam), side: -1 the
+  // music before matches, 1 after, 2 both, 0 through another beat X
+  const pairs=[],mk=(c,m,sec)=>{let side,q,o;if(m.b2>=.5){side=2;q=Math.max(m.p,m.q);o=m.o2}else if(m.p>=m.q){side=-1;q=m.p;o=m.op}else{side=1;q=m.q;o=m.oq}
+    // the seam of the loop (the jump back from the later beat to the earlier) sounds like the place whose far side doesn't match
+    const M=side<0?Math.min(c.f,c.t):Math.max(c.f,c.t),ql=side===2?m.b2:!sec&&body(M)?q:Math.max(-1,m.b2);return {q,ql,side,o}};
+  for(let k=0;k<kept.length;k++){const c=kept[k];
+    if(c.two){const m=both(fr(bt[c.f]),fr(bt[c.t]));const r=mk(c,m,false);if(r.q>=.4)pairs.push({f:c.f,t:c.t,X:c.X,dir:0,q:+r.q.toFixed(3),ql:+r.ql.toFixed(3),tf:bt[c.f]+r.o/fps,tt:bt[c.t],side:r.side})}
+    else{let rp=1,of=0,ro=1,ot=0,ok=true;
+      {const m=align(fr(bt[c.f]),fr(bt[c.X]),-1);if(m){rp=m.r;of=m.o}else ok=false}
+      if(ok){const m=align(fr(bt[c.t]),fr(bt[c.X]),1);if(m){ro=m.r;ot=m.o}else ok=false}
+      const s=Math.min(rp,ro);if(ok&&s>=.4)pairs.push({f:c.f,t:c.t,X:c.X,dir:c.dir,q:+s.toFixed(3),ql:body(c.X)?+s.toFixed(3):-1,tf:bt[c.f]+of/fps,tt:bt[c.t]+ot/fps,side:0})}
+    if(!(k&7))await pause(.75+.15*k/kept.length)}
   // section restarts: a jump between two part boundaries (or the song's start and end) where the music just before both (a fill
   // leading in) or just after both matches. Searched at every 4th frame within 2.5 s of each boundary, on a coarse picture of
   // the 1.5 s (16 bands x 8 steps), then checked on the sound itself
@@ -699,11 +720,11 @@ async function lpFind(x,sr,prog){
         for(let u=0;u<nx;u++){if(!oF[u])continue;const o1=u*VD;for(let y=0;y<ny;y++){if(!oT[y])continue;let d=0;const o2=y*VD;for(let q=0;q<VD;q++)d+=VF[o1+q]*VT[o2+q];G2[u*ny+y]=d}}
         for(let k=0;k<2;k++){let bi=-1,bv=.55;for(let z=0;z<G2.length;z++)if(G2[z]>bv){bv=G2[z];bi=z}if(bi<0)break;const u=Math.floor(bi/ny),y=bi%ny,w=Math.ceil(fps*.5/ST);
           for(let a=Math.max(0,u-w);a<=Math.min(nx-1,u+w);a++)for(let b=Math.max(0,y-w);b<=Math.min(ny-1,y+w);b++)G2[a*ny+b]=-1;
-          const cF=bF.ps[u],cT=bT.ps[y],m=align(cF,cT,side,5);if(m&&m.r>=.5){const tf=ft(cF+m.o),tt=ft(cT),f=bAt(tf),t=bAt(tt);
-            pairs.push({f,t,X:side<0?t:f,dir:0,q:+m.r.toFixed(3),tf,tt,side,sec:1})}}}}
+          const cF=bF.ps[u],cT=bT.ps[y],m=both(cF,cT,5),r=side<0?[m.p,m.op]:[m.q,m.oq];if(r[0]>=.5){const tf=ft(cF+r[1]),tt=ft(cT),f=bAt(tf),t=bAt(tt);
+            pairs.push({f,t,X:side<0?t:f,dir:0,q:+r[0].toFixed(3),ql:m.b2>=.5?+m.b2.toFixed(3):-1,tf,tt,side:m.b2>=.5?2:side,sec:1})}}}}
     await pause(.93)}
   // one jump for each way across: of two the same length (within 0.05 s) landing within a second of each other, the smoother
-  pairs.sort((p,q)=>q.q-p.q);{const keep=[];for(const p of pairs){const lag=Math.abs(p.tf-p.tt),lo=Math.min(p.tf,p.tt);if(keep.some(k=>Math.abs(Math.abs(k.tf-k.tt)-lag)<.05&&Math.abs(Math.min(k.tf,k.tt)-lo)<1&&(k.dir===0||k.dir===p.dir)))continue;keep.push(p)}pairs.length=0;pairs.push(...keep)}
+  pairs.sort((p,q)=>Math.max(q.q,q.ql+.15)-Math.max(p.q,p.ql+.15));{const keep=[];for(const p of pairs){const lag=Math.abs(p.tf-p.tt),lo=Math.min(p.tf,p.tt);if(keep.some(k=>Math.abs(Math.abs(k.tf-k.tt)-lag)<.05&&Math.abs(Math.min(k.tf,k.tt)-lo)<1&&(k.dir===0||k.dir===p.dir)))continue;keep.push(p)}pairs.length=0;pairs.push(...keep)}
   // line the good ones up exactly: by where the beats fall (the onsets over 3 s, the sound over 1.5 s, to a fraction of a frame),
   // then to the sample where the waveforms themselves match (when they do: exact repeats in the recording)
   {const cO=new Float64Array(F+1),cO2=new Float64Array(F+1);for(let f=0;f<F;f++){cO[f+1]=cO[f]+on[f];cO2[f+1]=cO2[f]+on[f]*on[f]}
@@ -711,16 +732,17 @@ async function lpFind(x,sr,prog){
       const A=cO[s1+WN]-cO[s1],B=cO[s2+WN]-cO[s2],AA=cO2[s1+WN]-cO2[s1],BB=cO2[s2+WN]-cO2[s2];let d=0;for(let u=0;u<WN;u++)d+=on[s1+u]*on[s2+u];
       return (d-A*B/WN)/Math.sqrt((AA-A*A/WN)*(BB-B*B/WN)+1e-12)};
     // the time of the moving point tm that best matches the fixed point t0 (side<0: the music before them, >0: after)
-    const ref=(tm,t0,side)=>{const c=fr(tm),c0=fr(t0),sc=[];for(let o=-10;o<=10;o++){const m=corr(c+o,c0,side);sc.push(m?onc(c+o,c0,side)+.5*m.r:-9)}
+    const ref=(tm,t0,side)=>{const c=fr(tm),c0=fr(t0),sc=[];for(let o=-10;o<=10;o++){if(side===2){const a=corr(c+o,c0,-1),b=corr(c+o,c0,1);sc.push(a&&b?(onc(c+o,c0,-1)+onc(c+o,c0,1))/2+.5*Math.min(a.r,b.r):-9)}else{const m=corr(c+o,c0,side);sc.push(m?onc(c+o,c0,side)+.5*m.r:-9)}}
       let k=10;for(let i=0;i<21;i++)if(sc[i]>sc[k])k=i;let d=0;if(k>0&&k<20){const p=sc[k-1],q=sc[k],e=sc[k+1],den=p-2*q+e;if(den<0)d=Math.max(-.5,Math.min(.5,.5*(p-e)/den))}
       return [ft(c+k-10+d),ft(c0)]};
     const W2=2048,SH=H>>1,wal=(c,c0,side)=>{const a0=side<0?c0-W2:c0,b0=(side<0?c-W2:c)-SH;if(a0<0||a0+W2>x.length||b0<0||b0+W2+2*SH>x.length)return 0;
       let e1=0;for(let u=0;u<W2;u++)e1+=x[a0+u]*x[a0+u];let e2=0;for(let u=0;u<W2;u++)e2+=x[b0+u]*x[b0+u];let bs=0,br=-1;
       for(let s=0;s<=2*SH;s++){const st=b0+s;if(s){const o=st-1,i2=st+W2-1;e2+=x[i2]*x[i2]-x[o]*x[o]}let d=0;for(let u=0;u<W2;u++)d+=x[a0+u]*x[st+u];const r=d/Math.sqrt(e1*e2+1e-12);if(r>br){br=r;bs=s-SH}}
       return br>.6?bs:0};
-    const fix=(tm,t0,side)=>{const [m,z]=ref(tm,t0,side);return [m+wal(Math.round(m*sr),Math.round(z*sr),side)/sr,z]};
+    const fix=(tm,t0,side)=>{const [m,z]=ref(tm,t0,side);return [m+wal(Math.round(m*sr),Math.round(z*sr),side===2?-1:side)/sr,z]};
     for(let q=0;q<pairs.length;q++){const p=pairs[q];if(p.q<.5)continue;
-      if(p.side<0)[p.tf,p.tt]=fix(p.tf,p.tt,-1);
+      if(p.side===2)[p.tf,p.tt]=fix(p.tf,p.tt,2);
+      else if(p.side<0)[p.tf,p.tt]=fix(p.tf,p.tt,-1);
       else if(p.side>0)[p.tt,p.tf]=fix(p.tt,p.tf,1);
       else{const tX=bt[p.X];p.tf=fix(p.tf,tX,-1)[0];p.tt=fix(p.tt,tX,1)[0]}
       if(!(q&3))await pause(.94+.04*q/pairs.length)}}
@@ -731,21 +753,23 @@ async function lpFind(x,sr,prog){
     const fs=(c1,c2)=>{if(c1<0||c2<0||c1>=F||c2>=F)return 0;let sx=0,sy=0,sxx=0,syy=0,sxy=0;for(let b=0;b<NB;b++){const u=L[c1*NB+b]-mu[b],v=L[c2*NB+b]-mu[b];sx+=u;sy+=v;sxx+=u*u;syy+=v*v;sxy+=u*v}
       return (sxy-sx*sy/NB)/Math.sqrt((sxx-sx*sx/NB)*(syy-sy*sy/NB)+1e-9)};
     const M=Math.round(.5*fps),TH2=.55;
-    for(const p of pairs){let m=p.side<0?-.01:p.side>0?.02:-.015;
-      if(p.side){const c1=fr(p.tf),c2=fr(p.tt),s=[];for(let u=-M-2;u<=M+2;u++)s.push(fs(c1+u,c2+u));const av=u=>(s[u+M]+s[u+M+1]+s[u+M+2]+s[u+M+3]+s[u+M+4])/5;
+    for(const p of pairs){let m=p.side===2?0:p.side<0?-.01:p.side>0?.02:-.015;
+      if(p.side===-1||p.side===1){const c1=fr(p.tf),c2=fr(p.tt),s=[];for(let u=-M-2;u<=M+2;u++)s.push(fs(c1+u,c2+u));const av=u=>(s[u+M]+s[u+M+1]+s[u+M+2]+s[u+M+3]+s[u+M+4])/5;
         if(p.side<0){let u=-M;if(av(u)>=TH2){while(u<M&&av(u+1)>=TH2)u++;if(u<0)m+=u/fps}}
         else{let u=M;if(av(u)>=TH2){while(u>-M&&av(u-1)>=TH2)u--;if(u>0)m+=u/fps}}}
       p.tf+=m;p.tt+=m}}
   prog?.(1);
-  // loops: jumps back of 8 seconds or more
-  const all=pairs.filter(p=>p.dir===0||p.tf>p.tt).map(p=>{const a=Math.min(p.tf,p.tt),b=Math.max(p.tf,p.tt);return {a,b,q:p.q,sec:!!p.sec}}).filter(l=>l.b-l.a>=8).sort((x,y)=>y.q-x.q);
+  // loops: jumps back of 8 seconds or more whose seam works every time round
+  const all=pairs.filter(p=>(p.dir===0||p.tf>p.tt)&&p.ql>=.45).map(p=>{const a=Math.min(p.tf,p.tt),b=Math.max(p.tf,p.tt);return {a,b,q:p.ql,sec:!!p.sec}}).filter(l=>l.b-l.a>=8).sort((x,y)=>y.q-x.q);
   const iou=(x,y)=>{const I=Math.min(x.b,y.b)-Math.max(x.a,y.a);return I<=0?0:I/(Math.max(x.b,y.b)-Math.min(x.a,y.a))};
   const dup=(x,y)=>{const o=iou(x,y);return o>=.7||o>=.4&&Math.abs((x.b-x.a)-(y.b-y.a))<.6};
   const partOf=l=>parts.findIndex(P=>l.a>=P.a-3.5&&l.b<=P.b+3.5);
   const out=[],take=(l,g,p)=>{out.push({...l,g,p});return true},fresh=l=>!out.some(o=>dup(o,l));
   // each part: the smooth loop that covers the most of it (and, in a long part, a second one quite unlike it)
   parts.forEach((P,k)=>{const len=P.b-P.a,sc=l=>2*Math.min(l.q,.72)+Math.min(1,(l.b-l.a)/len),c=all.filter(l=>l.q>=.55&&partOf(l)===k&&l.b-l.a>=Math.max(9,Math.min(20,.4*len))).sort((x,y)=>sc(y)-sc(x));
-    let n2=0;for(const l of c){if(!fresh(l)||n2&&(len<40||l.b-l.a<20))continue;take(l,'p',k);if(++n2>=2)break}});
+    let n2=0;for(const l of c){if(!fresh(l)||n2&&(len<40||l.b-l.a<20))continue;take(l,'p',k);if(++n2>=2)break}
+    // none that long: the smoothest shorter one, if it's very smooth
+    if(!n2){const l=all.find(l=>l.q>=.65&&partOf(l)===k&&fresh(l));if(l)take(l,'p',k)}});
   // loops over several parts (from part boundaries first)
   {let n2=0;for(const l of [...all].sort((x,y)=>y.q+(y.sec?.05:0)-x.q-(x.sec?.05:0))){if(l.q<.55||l.b-l.a<20||partOf(l)>=0||!fresh(l))continue;take(l,'x',-1);if(++n2>=6)break}}
   // and the rest, for trying out
@@ -821,7 +845,7 @@ function lpPlayer(buf,out){
   P.pos=()=>P.at(AC.currentTime);
   const next=at=>{while(P.path.length&&P.path[0].from<at-.002)P.path.shift();
     let j=P.path[0]||null;const L=P.loop;
-    if(L&&at<L.b-.002&&(!j||L.b<j.from))j={from:L.b,to:L.a};
+    if(L&&at<L.b-.002&&(!j||L.b<j.from))j={from:L.b,to:L.a,xf:L.xf};   // (xf: a longer blend, for the editor's part preview)
     if(!j&&!L&&P.wrap)j={from:P.dur,to:P.wrap.to,soft:true};
     return j};
   const tick=()=>{
@@ -3388,7 +3412,7 @@ function satFull(S,id){
    (green: seamless, yellow: smooth, orange: the jump might be heard). The list goes part by part: the best loop inside each
    part, then loops that run over several parts; the rest (shorter, or rougher) show on request. Clicking a loop plays it
    from its start, repeating; buttons then play its jump back, or the change into it from the loop before this page.
-   Clicking a part plays the song from there. */
+   Clicking a part plays it on repeat: through its best loop, or (if it has none) straight back to its start with a fade. */
 let lpPv=null;   // what is being listened to in the editor
 function lpPvStop(){const v=lpPv;if(!v)return;lpPv=null;cancelAnimationFrame(v.raf);v.P?.stop();try{v.g?.disconnect()}catch(e){}if(musicBus)ramp(musicBus,1,.3);v.done?.()}
 // L: the loop to repeat (null: none, the song plays on to its end). o.at: where to start (the loop's start if not given);
@@ -3447,9 +3471,12 @@ function lpPickUI(box,id,o){
   // play a loop from its start (mode 'back': from just before it jumps back; 'change': in from the loop before this page)
   const play=(l,mode)=>{if(!mode&&S.pv===l){lpPvStop();return}lpPvStop();S.pv=l;S.pp=-1;S.mode=mode||'loop';rows();bars();
     lpPvPlay(id,{a:l.a,b:l.b,s:id},{vol:o.vol,quick:o.quick,at:mode==='back'?Math.max(l.a,l.b-4):l.a,from:mode==='change'?o.inh:null,tick,done})};
-  const playPart=k=>{if(S.pp===k){lpPvStop();return}lpPvStop();S.pp=k;S.pv=null;S.mode='part';rows();bars();lpPvPlay(id,null,{vol:o.vol,at:S.parts[k].a,tick,done})};
+  // a part on repeat: from its start, round its best loop; with no clean loop, from its end back to its start with a fade
+  const partLoop=k=>{const P=S.parts[k],len=P.b-P.a,sc=l=>2*Math.min(l.q,.72)+Math.min(1,(l.b-l.a)/len),c=S.loops.filter(l=>l.g==='p'&&l.p===k).sort((x,y)=>sc(y)-sc(x))[0];
+    return c?{a:c.a,b:c.b,s:id}:{a:P.a,b:P.b,s:id,xf:[.3,.3]}};
+  const playPart=k=>{if(S.pp===k){lpPvStop();return}lpPvStop();S.pp=k;S.pv=null;S.mode='part';S.pl=partLoop(k);rows();bars();lpPvPlay(id,S.pl,{vol:o.vol,at:S.parts[k].a,tick,done})};
   cv.onpointermove=e=>{const h=hit(e),l=h?.loop||null,k=h?.part??-1;if(l!==S.hov||k!==S.hp){S.hov=l;S.hp=k;draw();
-    say(l?`${desc(l)} · ${l.q==null?'in use':TN[tier(l.q)]} · click to play it`:k>=0?`Part ${k+1} · ${S.labs[k]} · ${fmtT(S.parts[k].a)} to ${fmtT(S.parts[k].b)} · click to hear the song from here`:S.msg)}};
+    say(l?`${desc(l)} · ${l.q==null?'in use':TN[tier(l.q)]} · click to play it`:k>=0?`Part ${k+1} · ${S.labs[k]} · ${fmtT(S.parts[k].a)} to ${fmtT(S.parts[k].b)} · click to hear it on repeat`:S.msg)}};
   cv.onpointerleave=()=>{if(S.hov||S.hp>=0){S.hov=null;S.hp=-1;draw();say(S.msg)}};
   cv.onclick=e=>{const h=hit(e);if(h?.loop)play(h.loop);else if(h)playPart(h.part)};
   const btn=(t,f,ti)=>{const b=document.createElement('button');b.className='ghost';b.textContent=t;if(ti)b.title=ti;b.onclick=f;return b};
@@ -3457,7 +3484,7 @@ function lpPickUI(box,id,o){
     if(l){nt.textContent=S.mode==='back'?`Playing the end of ${desc(l)}, the jump back to its start, then on round the loop.`:S.mode==='change'?`Playing the change from the loop before this page into ${desc(l)}, as readers will hear it.`:`Playing ${desc(l)} from its start. It repeats until you stop it.`;
       bar.append(btn('⤺ Hear the jump back',()=>play(l,'back'),'Start 4 seconds before the loop ends, to hear it jump back to its start'));
       if(o.later&&o.inh&&!same(o.inh,l))bar.append(btn('⇢ Hear the change into it',()=>play(l,'change'),'Start in the loop before this page and move into this one'))}
-    else nt.textContent=`Playing the song from ${pdesc(S.pp)}.`;
+    else nt.textContent=S.pl.xf?`Playing ${pdesc(S.pp)} on repeat. It has no clean loop, so it jumps back to its start with a short fade.`:`Playing ${pdesc(S.pp)} on repeat, round its loop ${desc(S.pl)}.`;
     bar.append(btn('■ Stop',()=>lpPvStop()))};
   const pick=L=>{lpPvStop();o.pick(L)};
   const opt=(label,on,fn)=>{const r=document.createElement('div');r.className='lpr lpo'+(on?' on':'');r.innerHTML=`<span class="lpm">${on?'●':'○'}</span><span class="lpt">${esc(label)}</span>`;r.onclick=fn;return r};
@@ -3475,7 +3502,7 @@ function lpPickUI(box,id,o){
     const inG=f=>S.vis.filter(f).sort((x,y)=>x.a-y.a||x.b-y.b),own=inG(l=>l.g==='u');
     if(own.length){list.append(grp('In use'));own.forEach(l=>list.append(row(l)))}
     S.parts.forEach((P,k)=>{const h=document.createElement('div');h.className='lpg lpgp'+(k===S.pp?' pv':'');
-      h.innerHTML=`<button class="lpp" title="Hear the song from the start of this part">${k===S.pp?'■':'▶'}</button><i class="lpsw" style="background:${PC[S.labs[k]]||'#8f9aa6'}"></i><span class="lpt">Part ${k+1} · ${esc(S.labs[k])}</span><span class="lpd">${fmtT(P.a)} to ${fmtT(P.b)}</span>`;
+      h.innerHTML=`<button class="lpp" title="Hear this part on repeat">${k===S.pp?'■':'▶'}</button><i class="lpsw" style="background:${PC[S.labs[k]]||'#8f9aa6'}"></i><span class="lpt">Part ${k+1} · ${esc(S.labs[k])}</span><span class="lpd">${fmtT(P.a)} to ${fmtT(P.b)}</span>`;
       h.onclick=()=>playPart(k);h.onpointerenter=()=>{S.hp=k;draw()};h.onpointerleave=()=>{S.hp=-1;draw()};list.append(h);
       const ls=inG(l=>l.p===k&&(l.g==='p'||l.g==='m'));
       if(ls.length)ls.forEach(l=>list.append(row(l)));else{const nt=document.createElement('div');nt.className='lpn';nt.textContent='No clean loop inside this part';list.append(nt)}});
@@ -3492,7 +3519,7 @@ function lpPickUI(box,id,o){
       // a loop in use that this finder doesn't list (picked by hand, or by an older version of it)
       for(const L of [o.cur,live])if(L&&typeof L==='object'&&L.s===id&&!ls.some(l=>same(l,L)))ls.push({a:L.a,b:L.b,q:null,g:'u',p:-1,lane:-1});
       S.loops=ls;lay();const np=ls.filter(l=>l.g!=='m'&&l.g!=='u').length;
-      S.msg=ls.length?`${S.parts.length} part${S.parts.length>1?'s':''} and ${np} loop${np!==1?'s':''} found. Click ▶ or a bar to play a loop from its start (it repeats until you stop it), or a part to hear the song from there.`:'No loops found. This song doesn\'t repeat itself closely enough anywhere to jump back without a seam.';
+      S.msg=ls.length?`${S.parts.length} part${S.parts.length>1?'s':''} and ${np} loop${np!==1?'s':''} found. Click ▶ or a bar to play a loop from its start, or a part to hear that part. Both repeat until you stop them.`:'No loops found. This song doesn\'t repeat itself closely enough anywhere to jump back without a seam.';
       say(S.msg);draw();rows()}).catch(()=>{clearInterval(pg);S.msg='Couldn\'t read this song to find loops.';say(S.msg)})}).catch(()=>say('Couldn\'t read this song.'));
   const onR=()=>{if(!cv.isConnected){removeEventListener('resize',onR);return}draw()};addEventListener('resize',onR);requestAnimationFrame(draw)}
 // a seconds slider (0-30) with a box for the exact number
