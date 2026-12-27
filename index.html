@@ -316,7 +316,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-26T22:27:40Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-27T23:16:23Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -556,7 +556,9 @@ function applyMusic(i,turned,gate,noDelay){
    song takes somewhere else. Each jump is checked on the sound itself (1.5 seconds each side of it), lined up on
    the beat and to the sample where the recording repeats, and cut where the two sides go their own ways. The song is also
    split into its parts (the fewest stretches that each keep one sound and loudness), and every part's end is tried against
-   every part's start, as someone looping it by hand would. Any good jump can move the song between loops once, but a
+   every part's start, as someone looping it by hand would, and counted out in phrases (16 bars of the real beat, from where
+   the part comes in): a jump back over whole phrases counts when the drums carry on across it and the sound doesn't change
+   there, even where the tune does, as the phrase just starts over. Any good jump can move the song between loops once, but a
    loop's own jump is heard every time round, so it has to match on both sides, or sound like a moment in the steady middle
    of a part: one that sounds like the change into a part (a fill, a drop, a lead-in) would replay that change each round.
    The editor lists, part by part, the loop that covers the most of each part, then loops over several parts; the rest on
@@ -566,7 +568,7 @@ function applyMusic(i,turned,gate,noDelay){
    Moving to another loop takes the soonest good jump (often within a bar or two), or the song's own lead-in when the
    loop is just ahead; when no jump matches within about 20 seconds (or the page asks for a quick change) it blends across
    on the next beat instead. */
-const LPV=3;
+const LPV=4;
 const lpYield=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();r()};c.port2.postMessage(0)});
 async function lpFind(x,sr,prog){
   const N=2048,H=256,NB=64,F=Math.max(0,Math.floor((x.length-N)/H)+1),fps=sr/H;
@@ -723,6 +725,37 @@ async function lpFind(x,sr,prog){
           const cF=bF.ps[u],cT=bT.ps[y],m=both(cF,cT,5),r=side<0?[m.p,m.op]:[m.q,m.oq];if(r[0]>=.5){const tf=ft(cF+r[1]),tt=ft(cT),f=bAt(tf),t=bAt(tt);
             pairs.push({f,t,X:side<0?t:f,dir:0,q:+r[0].toFixed(3),ql:m.b2>=.5?+m.b2.toFixed(3):-1,tf,tt,side:m.b2>=.5?2:side,sec:1})}}}}
     await pause(.93)}
+  // whole phrases: someone looping by hand often loops whole phrases (16 bars, counted from where a part comes in) and keeps a
+  // jump whose beat and sound carry on across it, even where the tune is different there: the phrase starts over. So: the beat
+  // (how the onsets repeat; of related tempos the fastest that fits as well, as beat trackers often lock on to every 1.5 or 2
+  // beats), its exact length and where it falls in each part (the onsets folded at lengths near it: the sharpest fold), where
+  // the part comes in (the beat near its start with the hardest hit and the biggest change of sound), and from there the jumps
+  // back over whole phrases whose drums match on one side (and roughly on the other) and whose loudness and sound don't change
+  // across the jump
+  {const vr=sd*sd,ac=l=>{const i=Math.floor(l),w=l-i;let s0=0,s1=0;for(let t=0;t+i+1<F;t++){const a=on[t]-om;s0+=a*(on[t+i]-om);s1+=a*(on[t+i+1]-om)}return ((1-w)*s0+w*s1)/(F-i)/vr};
+    const comb=l=>{let s=0;for(let k=1;k<=16;k++)s+=ac(k*l);return s/16};
+    const pl=[per,per*2/3,per/2].filter(l=>l>=fps*.25),ev=pl.map(comb),emx=Math.max(...ev);let pp=per;pl.forEach((l,i)=>{if(ev[i]>=.95*emx&&l<pp)pp=l});
+    const NBN=32,fold=(c0,c1,sp)=>{const h=new Float64Array(NBN),k=new Float64Array(NBN);for(let c=c0;c<c1;c++){const i=Math.floor(c%sp/sp*NBN)%NBN;h[i]+=on[c];k[i]++}
+      for(let i=0;i<NBN;i++)h[i]/=k[i]||1;let bi=0,bv=-1;for(let i=0;i<NBN;i++){const v=h[i]+.5*(h[(i+1)%NBN]+h[(i+NBN-1)%NBN]);if(v>bv){bv=v;bi=i}}return {v:bv,ph:(bi+.5)/NBN*sp}};
+    const beat=(c0,c1)=>{let g=null;for(let d=-30;d<=30;d++){const sp=pp*(1+d*.0002),r=fold(c0,c1,sp);if(!g||r.v>g.v)g={...r,sp}}return g};
+    const WN=Math.round(3*fps),K5=Math.round(.5*fps);
+    const onx=(c1,c2,side)=>{const s1=side<0?c1-WN:c1,s2=side<0?c2-WN:c2;if(s1<0||s2<0||s1+WN>F||s2+WN>F)return -1;let A=0,B=0,AA=0,BB=0,d=0;
+      for(let u=0;u<WN;u++){const p=on[s1+u],q=on[s2+u];A+=p;B+=q;AA+=p*p;BB+=q*q;d+=p*q}return (d-A*B/WN)/Math.sqrt((AA-A*A/WN)*(BB-B*B/WN)+1e-12)};
+    // the change of sound across frame c, from the w frames before to the w after: of the loudness, and of its shape (dB)
+    const chg=(c1,c2,w)=>{let dl=0;const dd=new Float64Array(NB);for(let u=0;u<w;u++)for(let b=0;b<NB;b++)dd[b]+=(L[(c2+u)*NB+b]-L[(c1-w+u)*NB+b])/w;
+      for(let b=0;b<NB;b++)dl+=dd[b]/NB;let sh=0;for(let b=0;b<NB;b++)sh+=(dd[b]-dl)**2;return [dl,Math.sqrt(sh/NB)]};
+    const jn=(cb,ca)=>{if(cb-K<0||ca+K>F)return false;const [dl,sh]=chg(cb,ca,K);return Math.abs(dl)<=3&&sh<=3.5};
+    const ent=c=>{if(c-K5<0||c+K5>F)return 0;let m=0;for(let u=-2;u<=2;u++)m=Math.max(m,on[c+u]||0);const [dl,sh]=chg(c,c,K5);return m*Math.hypot(dl,sh)};
+    for(const P of parts){const s0=fr(P.a?P.a:bt[0]),s1=Math.min(F,fr(P.b)),ex=Math.max(0,Math.round((16*fps-(s1-s0))/2)),G=beat(Math.max(1,s0-ex),Math.min(F,s1+ex)),sp=G.sp;
+      let an=-1,bv=0;for(let k=Math.ceil((s0-2*sp-G.ph)/sp);G.ph+k*sp<=s0+2*sp;k++){const c=Math.round(G.ph+k*sp),v=ent(c);if(v>bv){bv=v;an=c}}
+      if(an<0)continue;const g=[];for(let c=an;c<=s1+2*sp;c+=64*sp)g.push(Math.round(c));
+      for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){const ca=g[i];let cb=g[j],best=null;
+        // (the end on the frame where the drums line up best, a few frames either way: the tempo is only so exact)
+        for(let o=-4;o<=4;o++){const p=onx(cb+o,ca,-1),q=onx(cb+o,ca,1),v=Math.max(p,q)+Math.min(p,q);if(!best||v>best.v)best={v,p,q,o}}
+        const hi=Math.max(best.p,best.q),lo=Math.min(best.p,best.q);cb+=best.o;
+        if(hi<.7||lo<.4||!jn(cb,ca))continue;const qp=Math.min(.85,.75*hi+.25*lo),ta=ft(ca),tb=ft(cb);
+        pairs.push({f:bAt(tb),t:bAt(ta),X:bAt(ta),dir:0,q:+qp.toFixed(3),ql:+qp.toFixed(3),tf:tb,tt:ta,side:3,ph:1})}}
+    await pause(.935)}
   // one jump for each way across: of two the same length (within 0.05 s) landing within a second of each other, the smoother
   pairs.sort((p,q)=>Math.max(q.q,q.ql+.15)-Math.max(p.q,p.ql+.15));{const keep=[];for(const p of pairs){const lag=Math.abs(p.tf-p.tt),lo=Math.min(p.tf,p.tt);if(keep.some(k=>Math.abs(Math.abs(k.tf-k.tt)-lag)<.05&&Math.abs(Math.min(k.tf,k.tt)-lo)<1&&(k.dir===0||k.dir===p.dir)))continue;keep.push(p)}pairs.length=0;pairs.push(...keep)}
   // line the good ones up exactly: by where the beats fall (the onsets over 3 s, the sound over 1.5 s, to a fraction of a frame),
@@ -740,7 +773,7 @@ async function lpFind(x,sr,prog){
       for(let s=0;s<=2*SH;s++){const st=b0+s;if(s){const o=st-1,i2=st+W2-1;e2+=x[i2]*x[i2]-x[o]*x[o]}let d=0;for(let u=0;u<W2;u++)d+=x[a0+u]*x[st+u];const r=d/Math.sqrt(e1*e2+1e-12);if(r>br){br=r;bs=s-SH}}
       return br>.6?bs:0};
     const fix=(tm,t0,side)=>{const [m,z]=ref(tm,t0,side);return [m+wal(Math.round(m*sr),Math.round(z*sr),side===2?-1:side)/sr,z]};
-    for(let q=0;q<pairs.length;q++){const p=pairs[q];if(p.q<.5)continue;
+    for(let q=0;q<pairs.length;q++){const p=pairs[q];if(p.q<.5||p.ph)continue;
       if(p.side===2)[p.tf,p.tt]=fix(p.tf,p.tt,2);
       else if(p.side<0)[p.tf,p.tt]=fix(p.tf,p.tt,-1);
       else if(p.side>0)[p.tt,p.tf]=fix(p.tt,p.tf,1);
@@ -753,7 +786,7 @@ async function lpFind(x,sr,prog){
     const fs=(c1,c2)=>{if(c1<0||c2<0||c1>=F||c2>=F)return 0;let sx=0,sy=0,sxx=0,syy=0,sxy=0;for(let b=0;b<NB;b++){const u=L[c1*NB+b]-mu[b],v=L[c2*NB+b]-mu[b];sx+=u;sy+=v;sxx+=u*u;syy+=v*v;sxy+=u*v}
       return (sxy-sx*sy/NB)/Math.sqrt((sxx-sx*sx/NB)*(syy-sy*sy/NB)+1e-9)};
     const M=Math.round(.5*fps),TH2=.55;
-    for(const p of pairs){let m=p.side===2?0:p.side<0?-.01:p.side>0?.02:-.015;
+    for(const p of pairs){let m=p.ph?.02:p.side===2?0:p.side<0?-.01:p.side>0?.02:-.015;
       if(p.side===-1||p.side===1){const c1=fr(p.tf),c2=fr(p.tt),s=[];for(let u=-M-2;u<=M+2;u++)s.push(fs(c1+u,c2+u));const av=u=>(s[u+M]+s[u+M+1]+s[u+M+2]+s[u+M+3]+s[u+M+4])/5;
         if(p.side<0){let u=-M;if(av(u)>=TH2){while(u<M&&av(u+1)>=TH2)u++;if(u<0)m+=u/fps}}
         else{let u=M;if(av(u)>=TH2){while(u>-M&&av(u-1)>=TH2)u--;if(u>0)m+=u/fps}}}
@@ -785,7 +818,8 @@ async function lpFind(x,sr,prog){
 // The music before both ends, or after both, is compared as the finder does (1.5 s, each band's own level taken out); a jump
 // where only one side matches counts for less when it lands on a change in the music (it would replay that change each
 // round). The best is lined up on the beats and then to the sample. exact: only rate the jump where it is.
-// Returns {a,b,q,side,steady} (q 0-1; side -1: the music before both ends matches, 1: after, 2: both) or null
+// Returns {a,b,q,side,steady,off} (q 0-1; side -1: the music before both ends matches, 1: after, 2: both, 3: the beat carries on;
+// off: in exact, how far the end would have to move for the beat to carry on) or null
 function lpSnap(x,sr,ta,tb,ra=1.5,rb=1.5,exact=false){
   const N=2048,H=256,NB=64,fps=sr/H,K=Math.round(1.5*fps),WN=Math.round(3*fps),TS=Math.floor(K/8),F=Math.floor((x.length-N)/H)+1;
   const fr=t=>Math.round((t*sr-N/2)/H),ft=c=>(c*H+N/2)/sr;
@@ -821,6 +855,14 @@ function lpSnap(x,sr,ta,tb,ra=1.5,rb=1.5,exact=false){
     for(let b=0;b<NB;b++)dl+=d[b]/NB;let sh=0;for(let b=0;b<NB;b++)sh+=(d[b]-dl)**2;return Math.abs(dl)<=3&&Math.sqrt(sh/NB)<=3.5};
   // how good a jump from frame u back to frame y is: both sides matching, or one side and no change where it lands
   const rate=(u,y,p,q)=>{const two=Math.min(p,q),one=Math.max(p,q),s=two>=.5||steady(u,y);return {q:Math.max(two+.05,one*(s?1:.6)),side:two>=.5?2:p>=q?-1:1,steady:s,p,q2:q}};
+  // or the beat carrying on, as the finder's whole phrases: the drums before both ends and after both matching (the onsets over
+  // 3 s: one side well, the other roughly) and no change of sound where it lands, even where the tune doesn't match (the phrase
+  // starts over). Of those, the cut just before the hardest beat nearby (it hides the jump) and near where it was marked
+  const ON=new Float32Array(hi-lo);for(let c=lo+1;c<hi;c++)if(ok(c)&&ok(c-1)){let s=0;for(let b=0;b<NB;b++){const d=L[row(c)+b]-L[row(c-1)+b];if(d>0)s+=d}ON[c-lo]=s/NB}
+  const onc=(c1,c2,side)=>{const s1=side<0?c1-WN:c1,s2=side<0?c2-WN:c2;if(!ok(s1)||!ok(s2)||!ok(s1+WN-1)||!ok(s2+WN-1))return 0;let A=0,B=0,AA=0,BB=0,d=0;
+    for(let u=0;u<WN;u++){const p=ON[s1+u-lo],q=ON[s2+u-lo];A+=p;B+=q;AA+=p*p;BB+=q*q;d+=p*q}return (d-A*B/WN)/Math.sqrt((AA-A*A/WN)*(BB-B*B/WN)+1e-12)};
+  const rh=(u,y)=>{const p=onc(u,y,-1),q=onc(u,y,1),h=Math.max(p,q),l=Math.min(p,q);return h>=.7&&l>=.4&&ok(u-K)&&ok(y+K-1)&&steady(u,y)?Math.min(.85,.75*h+.25*l):0};
+  const pks=Array.from(ON).filter(v=>v>0).sort((p,q)=>p-q),P90=pks[Math.floor(pks.length*.9)]||1,hit=c=>{let v=0;for(let k=0;k<4;k++)if(ok(c+k))v=Math.max(v,ON[c+k-lo]);return v};
   // first on a rough picture (16 bands x 8 steps of the 1.5 s), every frame or second frame; then the best few exactly
   const vec=(c,side)=>{const s0=side<0?c-8*TS:c;if(!ok(s0)||!ok(s0+8*TS-1))return null;const v=new Float32Array(128);let nn=0;
     for(let bc=0;bc<16;bc++){let mu=0;for(let tc=0;tc<8;tc++){let s=0;for(let u=0;u<TS;u++){const z=row(s0+tc*TS+u)+bc*4;s+=L[z]+L[z+1]+L[z+2]+L[z+3]}s/=4*TS;v[bc*8+tc]=s;mu+=s}
@@ -834,15 +876,18 @@ function lpSnap(x,sr,ta,tb,ra=1.5,rb=1.5,exact=false){
   top.sort((p,q)=>q[0]-p[0]);const picks=[];for(const t of top){if(picks.some(p=>Math.abs(p[1]-t[1])<=6&&Math.abs(p[2]-t[2])<=6))continue;picks.push(t);if(picks.length>=8)break}
   let best=null;for(const [,u0,y0] of picks)for(let du=-3;du<=3;du++)for(let dy=-1;dy<=1;dy++){if(exact&&(du||dy))continue;const u=u0+du,y=y0+dy,p=corr(u,y,-1),q=corr(u,y,1);if(p==null||q==null)continue;
     const r=rate(u,y,p,q);if(!best||r.q>best.q)best={...r,u,y}}
+  // (only where the sound itself doesn't match: the beat alone can't tell where a phrase starts, so it counts as smooth at most;
+  // marked exactly, a beat that comes a little early or late after the jump is said, with by how much)
+  if(!best||best.q<.55){let r2=null;for(const u of us)for(const y of ys){if(u-y<2*fps)continue;const v=rh(u,y);if(!v)continue;
+      const sc=v+.04*Math.min(1,(hit(u)+hit(y))/(2*P90))-.08*(Math.abs(u-cb)+Math.abs(y-ca))/fps;if(!r2||sc>r2.sc)r2={sc,v,u,y}}
+    if(r2)best={q:Math.min(.69,r2.v),side:3,steady:true,u:r2.u,y:r2.y};
+    else if(exact){let r3=null;for(let o=-10;o<=10;o++){const v=o?rh(cb+o,ca):0;if(v&&(!r3||v>r3.v))r3={v,o}}if(r3)best={q:.5,side:3,steady:true,u:cb,y:ca,off:r3.o/fps}}}
   if(!best)return null;
   let tB=ft(best.u),tA=ft(best.y);
   if(!exact){
     // line it up: where the beats fall (the onsets over 3 s) and the sound (1.5 s), to a fraction of a frame (the point that was
     // freer to move moves), then to the sample where the waveforms match (exact repeats in the recording)
-    const ON=new Float32Array(hi-lo);for(let c=lo+1;c<hi;c++)if(ok(c)&&ok(c-1)){let s=0;for(let b=0;b<NB;b++){const d=L[row(c)+b]-L[row(c-1)+b];if(d>0)s+=d}ON[c-lo]=s/NB}
-    const onc=(c1,c2,side)=>{const s1=side<0?c1-WN:c1,s2=side<0?c2-WN:c2;if(!ok(s1)||!ok(s2)||!ok(s1+WN-1)||!ok(s2+WN-1))return 0;let A=0,B=0,AA=0,BB=0,d=0;
-      for(let u=0;u<WN;u++){const p=ON[s1+u-lo],q=ON[s2+u-lo];A+=p;B+=q;AA+=p*p;BB+=q*q;d+=p*q}return (d-A*B/WN)/Math.sqrt((AA-A*A/WN)*(BB-B*B/WN)+1e-12)};
-    const sd=best.side,mv=rb>=ra,val=(u,y)=>{if(sd===2){const p=corr(u,y,-1),q=corr(u,y,1);return p==null||q==null?-9:(onc(u,y,-1)+onc(u,y,1))/2+.5*Math.min(p,q)}const r=corr(u,y,sd);return r==null?-9:onc(u,y,sd)+.5*r};
+    const sd=best.side,mv=rb>=ra,val=(u,y)=>{if(sd===3)return (onc(u,y,-1)+onc(u,y,1))/2;if(sd===2){const p=corr(u,y,-1),q=corr(u,y,1);return p==null||q==null?-9:(onc(u,y,-1)+onc(u,y,1))/2+.5*Math.min(p,q)}const r=corr(u,y,sd);return r==null?-9:onc(u,y,sd)+.5*r};
     const vs=[];for(let o=-10;o<=10;o++)vs.push(mv?val(best.u+o,best.y):val(best.u,best.y+o));
     let k=10;for(let i=0;i<21;i++)if(vs[i]>vs[k])k=i;let d=0;if(k>0&&k<20){const p=vs[k-1],q=vs[k],e=vs[k+1],den=p-2*q+e;if(den<0)d=Math.max(-.5,Math.min(.5,.5*(p-e)/den))}
     if(mv)tB=ft(best.u+k-10+d);else tA=ft(best.y+k-10+d);
@@ -853,7 +898,7 @@ function lpSnap(x,sr,ta,tb,ra=1.5,rb=1.5,exact=false){
     if(mv)tB+=wal(Math.round(tB*sr),Math.round(tA*sr))/sr;else tA+=wal(Math.round(tA*sr),Math.round(tB*sr))/sr;
     // the short blend goes on the matching side
     const sh=sd===2?0:sd<0?-.01:.02;tA+=sh;tB+=sh}
-  return {a:+tA.toFixed(4),b:+tB.toFixed(4),q:+Math.min(1,best.q).toFixed(3),side:best.side,steady:best.steady}}
+  return {a:+tA.toFixed(4),b:+tB.toFixed(4),q:+Math.min(1,best.q).toFixed(3),side:best.side,steady:best.steady,off:best.off?+best.off.toFixed(3):0}}
 const LP_MAX=8*60;   // (seconds) the longest song that can loop: all of it is held in memory while it plays, about 23 MB a minute
 const lpBufs=new Map(),lpAnas={},lpProg={};
 // a song's length, from the start of the file only
@@ -3575,7 +3620,8 @@ function lpPickUI(box,id,o){
     let X;try{X=lpMonoOf(await lpBuf(id))}catch(e){if(S.mk===m&&g===S.mkGen){m.busy=false;m.err=true;mkUI()}return}
     await new Promise(r=>setTimeout(r,30));if(S.mk!==m||g!==S.mkGen)return;
     const R=1.5,r=lpSnap(X.d,X.sr,m.a,m.b,mode==='a'||mode==='both'?R:mode==='b'?.1:0,mode==='b'||mode==='both'?R:mode==='a'?.1:0,mode==='exact');
-    m.busy=false;m.err=!r;m.found=false;if(r){if(mode!=='exact'){m.a=clamp(r.a,0,S.dur);m.b=clamp(r.b,0,S.dur)}m.q=r.q;m.side=r.side;m.steady=r.steady}
+    m.busy=false;m.err=!r;m.found=false;if(r){if(mode!=='exact'){m.a=clamp(r.a,0,S.dur);m.b=clamp(r.b,0,S.dur)}m.q=r.q;m.side=r.side;m.steady=r.steady;m.off=r.off;
+      const l=mode!=='exact'&&(S.loops||[]).find(l=>Math.abs(l.a-m.a)<.03&&Math.abs(l.b-m.b)<.03&&l.q>r.q);if(l){m.q=l.q;m.found=2}}   // (snapped onto a listed loop: the finder knows the song's phrases)
     mkSync();draw();mkUI();say(S.msg)};
   const mkSet=(a,b,l)=>{const f=l&&l.q!=null;S.mk={a,b,q:f?l.q:null,found:f};mkSync();draw();mkUI();if(!f)mkRate('exact')};   // (a listed loop keeps the finder's rating until an end moves)
   const mkOpen=l=>{lpPvStop();const P=S.pp>=0?S.parts[S.pp]:null,L=l||(live&&typeof live==='object'?live:null);
@@ -3587,8 +3633,8 @@ function lpPickUI(box,id,o){
     if(light&&mk.firstChild){const [ia,ib]=mk.querySelectorAll('input.lptin');ia.value=fT3(m.a);ib.value=fT3(m.b);mk.querySelector('.lpmkd').textContent=`${(m.b-m.a).toFixed(1)} s`;
       mk.querySelector('.lpmkq').textContent=S.drag?(S.snap?'Let go to snap it to the cleanest jump nearby.':'Let go to keep it there.'):'';const q=mk.querySelector('.lpmkr .lpq');if(q)q.remove();return}
     const pl=!!lpPv&&(S.mode==='mk'||S.mode==='mkback'),tr=m.q==null?-1:tier(m.q);
-    const why=m.busy?'Finding the cleanest jump…':m.err?'This song couldn\'t be read.':m.q==null?'':m.found?`${['Seamless','Smooth','The jump might be heard'][tr]}, as found. Move an end to look for a jump of your own.`:m.q<.4?'The jump will be heard: the two ends don\'t sound alike.':
-      `${['Seamless','Smooth','The jump might be heard'][tr]}: ${m.side===2?'the music around both ends matches':!m.steady?'only one side matches, and it lands on a change in the music, so it can sound like a new part starting each time round':m.side<0?'the music going into both ends matches':'the music coming out of both ends matches'}.`;
+    const why=m.busy?'Finding the cleanest jump…':m.err?'This song couldn\'t be read.':m.q==null?'':m.found===2?`${['Seamless','Smooth','The jump might be heard'][tr]}: this is the loop found here.`:m.found?`${['Seamless','Smooth','The jump might be heard'][tr]}, as found. Move an end to look for a jump of your own.`:m.off?`The jump might be heard: the beat after it comes ${Math.abs(m.off).toFixed(2)} s ${m.off<0?'late':'early'}. Snap an end to keep the beat.`:m.q<.4?'The jump will be heard: the two ends don\'t sound alike.':
+      `${['Seamless','Smooth','The jump might be heard'][tr]}: ${m.side===2?'the music around both ends matches':m.side===3?'the beat carries on across the jump and the sound stays the same, but the tune changes there, which works where a phrase starts over':!m.steady?'only one side matches, and it lands on a change in the music, so it can sound like a new part starting each time round':m.side<0?'the music going into both ends matches':'the music coming out of both ends matches'}.`;
     mk.innerHTML=`<div class="lpmkh">Your own loop</div><div class="lpmkr"><label>Start<input class="inp lptin" value="${fT3(m.a)}" inputmode="decimal"></label><label>End<input class="inp lptin" value="${fT3(m.b)}" inputmode="decimal"></label>`+
       `<span class="lpd lpmkd">${(m.b-m.a).toFixed(1)} s</span>${tr>=0?`<span class="lpq" style="color:${TC[tr]}" title="${TN[tr]}">${'●'.repeat(3-tr)}${'○'.repeat(tr)}</span>`:''}</div>`+
       `<div class="note lpmkq">${esc(why)}</div><label class="chk"><input type="checkbox"${S.snap?' checked':''}> Snap to the cleanest jump nearby</label>`+
