@@ -316,7 +316,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-29T16:30:34Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-29T16:37:34Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -568,9 +568,9 @@ function applyMusic(i,turned,gate,noDelay){
    several parts; the rest on request.
    Playing: a song with loops plays from memory instead of streaming. The file is decoded once into an audio buffer and
    played as pieces, each one started on the exact sample where the last one hands over, with a 30 ms blend on the beat.
-   Moving to a loop further on in the song, it plays on into it (a page can ask for the soonest good jump instead, often
-   within a bar or two, or a quick blend on the next beat); to one behind it, it takes the soonest good jump back, or blends
-   across on the next beat when no jump matches within about 20 seconds. A jump set up but not begun yet is called off when
+   Moving to a loop further on in the song, it plays on into it (a page can ask for the soonest seamless jump instead, or a
+   quick blend on the next beat); to one behind it, it takes the soonest seamless jump back, or blends across over 2 seconds
+   on the next beat when none comes within about 20 seconds. Only jumps rated seamless are taken between loops. A jump set up but not begun yet is called off when
    the page turns, so the new page's plan starts at once. Turning back to a page whose loop the song has already played past, it plays on for 8 seconds
    first, then goes back the same way (looking further for a clean way, or blending over 2 seconds); turning forward again
    lets it play on. A page can also crossfade its loop's jump back, for a loop that isn't clean. */
@@ -959,17 +959,20 @@ function lpSpan(e){const v=e?.v;if(!v?.song||v.second?.song)return false;const s
     if(m?.mode==='play'||m?.mode==='stop'){if(m.mode==='play'&&(m.from||p.id)===id&&m.song===s){if(ok(m.lp))return true;continue}break}
     if(m&&ok(m.lp))return true}
   return false}
-// the soonest way from song time pos into loop L: natural playing plus jumps, each jump costing more the less it matches
+// the soonest way from song time pos into loop L: natural playing plus jumps. Only jumps rated seamless are taken (a rougher
+// one is heard, and sounds like the song changing), each costing a few seconds more the less it matches, so a route takes
+// as few as it can
+const LP_JQ=.7;
 function lpPath(A,pos,L,MAXC=20){
   const bt=A.bt,n=bt.length;let s0=0;while(s0<n&&bt[s0]<pos)s0++;if(s0>=n)return null;
-  if(!A.adj){A.adj=bt.map(()=>[]);for(const [i,j,t1,t2,q,d] of A.pairs){if(d!==1)A.adj[i].push([j,t1,t2,q]);if(d!==2)A.adj[j].push([i,t2,t1,q])}}   // d: 1 only back, 2 only forward
+  if(!A.adj){A.adj=bt.map(()=>[]);for(const [i,j,t1,t2,q,d] of A.pairs){if(q<LP_JQ)continue;if(d!==1)A.adj[i].push([j,t1,t2,q]);if(d!==2)A.adj[j].push([i,t2,t1,q])}}   // d: 1 only back, 2 only forward
   // a state is a beat, reached by playing (k) or by a jump (n+k): after a jump at least one beat plays before the next jump
-  const PEN=10,N2=2*n,dist=new Float64Array(N2).fill(Infinity),prev=new Int32Array(N2).fill(-1),how=new Array(N2).fill(null),done=new Uint8Array(N2);
+  const PEN=10,JC=3,N2=2*n,dist=new Float64Array(N2).fill(Infinity),prev=new Int32Array(N2).fill(-1),how=new Array(N2).fill(null),done=new Uint8Array(N2);
   const inL=k=>bt[k%n]>=L.a-.02&&bt[k%n]<L.b-1;dist[s0]=bt[s0]-pos;let end=-1;
   for(;;){let k=-1,b=Infinity;for(let q=0;q<N2;q++)if(!done[q]&&dist[q]<b){b=dist[q];k=q}
     if(k<0||b>MAXC)break;if(inL(k)){end=k;break}done[k]=1;const kb=k%n;
     if(kb+1<n){const c=b+bt[kb+1]-bt[kb];if(c<dist[kb+1]){dist[kb+1]=c;prev[kb+1]=k;how[kb+1]=null}}
-    if(k<n)for(const [j,t1,t2,q] of A.adj[kb]){if(t1<pos)continue;const c=b+PEN*(1-q);if(c<dist[n+j]){dist[n+j]=c;prev[n+j]=k;how[n+j]=[t1,t2]}}}
+    if(k<n)for(const [j,t1,t2,q] of A.adj[kb]){if(t1<pos)continue;const c=b+JC+PEN*(1-q);if(c<dist[n+j]){dist[n+j]=c;prev[n+j]=k;how[n+j]=[t1,t2]}}}
   if(end<0)return null;
   const jumps=[];for(let k=end;prev[k]>=0;k=prev[k])if(how[k])jumps.unshift({from:how[k][0],to:how[k][1]});
   return jumps}
@@ -1017,8 +1020,9 @@ function lpPlayer(buf,out){
   // 30 seconds, or else blends over 2 seconds onto the loop's start. Turning forward again before then cancels it, so the
   // song just plays on; after it, the song leaves the loop again just as it did the first time
   // Otherwise, into a new loop: one further on in the song, it plays on into, however far that is (the page can ask for the
-  // soonest seamless jump instead, 'jump', or a quick blend on the next beat, 'quick'); inside it, it just goes on looping;
-  // one behind where the song is, it takes the soonest clean way back, or blends on the next beat when none comes soon
+  // soonest seamless jump instead, 'jump', which plays on after all if none comes soon, or a quick blend on the next beat,
+  // 'quick'); inside it, it just goes on looping; one behind where the song is, it takes the soonest seamless way back, or
+  // blends over 2 seconds on the next beat when none comes soon
   const GRACE=8;
   P.goTo=(L,ana,quick,back,jump)=>{
     L=L||null;P.pend=null;if(same(L,P.loop)){P.loop=L;return}   // (the same loop: only its crossfade may have changed)
@@ -1040,7 +1044,8 @@ function lpPlayer(buf,out){
     if(pos<L.a&&!quick&&(!jump||L.a-pos<=10))return;   // further on: the song plays on into it
     const pl=ana&&!quick?lpPath(ana,pos,L,far?30:20):null;
     if(pl)P.path=pl;
-    else{let f=pos;if(ana){const k=ana.bt.find(v=>v>=pos);if(k!=null)f=k}P.path=[{from:f,to:L.a,xf:far&&!quick?[1,1]:[.35,.35]}]}   // nothing matches soon: a blend on the next beat, onto the loop's first beat
+    else if(pos<L.a&&!quick)return;   // ('jump', with no seamless way there soon: it plays on into it after all)
+    else{let f=pos;if(ana){const k=ana.bt.find(v=>v>=pos);if(k!=null)f=k}P.path=[{from:f,to:L.a,xf:quick?[.35,.35]:[1,1]}]}   // no seamless way back soon (or a quick change): a blend on the next beat onto the loop's first beat, over 2 seconds (quick: 0.7)
     tick()};
   return P}
 // starts a song with loops (instead of the streamed kind); fallback: plays it normally if it can't be decoded
@@ -4106,8 +4111,8 @@ function renderPanel(){
           const il=inh?.L,dur=t=>{t=Math.max(0,Math.round(t));return t<60?t+' s':Math.floor(t/60)+':'+String(t%60).padStart(2,'0')},
             far=il&&il.b<=L.a+.01?` From the loop before this page (${fmtT(il.a)} → ${fmtT(il.b)}), that's ${dur(L.a-il.b)} to ${dur(L.a-il.a)} of the song, depending on where in that loop the reader turns.`:'';
           P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'When the reader reaches this page'}),sel,Object.assign(document.createElement('div'),{className:'note',textContent:
-            how==='on'?`The song plays on into the loop, however long that takes, then repeats it.${far} If the song is already past the loop, it takes the soonest seamless jump back instead.`:
-            how==='jump'?'The song moves over at the soonest place where the two parts match, usually within a bar or two (up to about 20 seconds), skipping what lies between.':
+            how==='on'?`The song plays on into the loop, however long that takes, then repeats it.${far} If the song is already past the loop, it takes the soonest seamless jump back instead, or blends into the loop's start over 2 seconds if none comes within about 20 seconds.`:
+            how==='jump'?'The song jumps there at the soonest place where the two parts match seamlessly (looking up to about 20 seconds ahead), skipping what lies between. If there is none that soon, it plays on into the loop.':
             'It changes within a beat, with a short blend you may hear.'}))}}}
     if(m.mode==='stop')P.append(secSlider('Fade out takes',m.stopS!=null?clamp(num(m.stopS,2),0,30):fdOut(effective(Math.max(0,cur-1),'music',x=>x&&x.mode==='play')?.v),v=>setM({stopS:v})));
     if(m.mode==='play'){
