@@ -1357,14 +1357,15 @@
     "xfade": true,
     "delay": 0,
     "lp": {
-     "a": 123.6147,
-     "b": 147.6147,
+     "a": 12.5973,
+     "b": 72.5973,
      "s": "assets/8vsf6gvolo5x-caught-off-guard.mp3"
     },
     "seek": null,
     "musicWait": null,
-    "vol": 1,
-    "song": "assets/8vsf6gvolo5x-caught-off-guard.mp3"
+    "vol": 0.3,
+    "song": "assets/8vsf6gvolo5x-caught-off-guard.mp3",
+    "lpXf": null
    }
   },
   "36oj0nq2pv8w": {
