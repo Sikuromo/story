@@ -68,7 +68,7 @@
     "kind": "audio"
    },
    {
-    "id": "assets/dtcq9dipi4sn-caught-off-guard.mp3",
+    "id": "assets/8vsf6gvolo5x-caught-off-guard.mp3",
     "name": "Caught Off Guard",
     "kind": "audio"
    }
@@ -101,7 +101,9 @@
    "t9rhyo127z4n",
    "5b3zjtlj2qsj",
    "lswucw8n2uap",
-   "szbod6h9h6ds"
+   "szbod6h9h6ds",
+   "36oj0nq2pv8w",
+   "iheibz8b0i6w"
   ],
   "title": "The Book of Clément Hermón",
   "flip": null,
@@ -1354,14 +1356,43 @@
     "resume": true,
     "xfade": true,
     "delay": 0,
-    "song": "assets/dtcq9dipi4sn-caught-off-guard.mp3",
     "lp": {
-     "a": 123.6082,
-     "b": 147.606,
-     "s": "assets/dtcq9dipi4sn-caught-off-guard.mp3"
+     "a": 123.6147,
+     "b": 147.6147,
+     "s": "assets/8vsf6gvolo5x-caught-off-guard.mp3"
     },
     "seek": null,
-    "musicWait": null
+    "musicWait": null,
+    "vol": 1,
+    "song": "assets/8vsf6gvolo5x-caught-off-guard.mp3"
+   }
+  },
+  "36oj0nq2pv8w": {
+   "id": "36oj0nq2pv8w",
+   "text": "",
+   "music": {
+    "mode": "keep",
+    "loop": true,
+    "resume": true,
+    "xfade": true,
+    "delay": 0,
+    "lp": {
+     "a": 123.6147,
+     "b": 147.6147,
+     "s": "assets/8vsf6gvolo5x-caught-off-guard.mp3"
+    }
+   }
+  },
+  "iheibz8b0i6w": {
+   "id": "iheibz8b0i6w",
+   "text": "",
+   "music": {
+    "mode": "keep",
+    "loop": true,
+    "resume": true,
+    "xfade": true,
+    "delay": 0,
+    "lp": "off"
    }
   }
  }
