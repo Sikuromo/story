@@ -316,7 +316,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-29T14:10:38Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-29T16:30:34Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -508,7 +508,7 @@ function applyMusic(i,turned,gate,noDelay){
   const cfg=e&&e.v.mode==='play'&&e.v.song?e.v:null,lpOn=!!cfg&&lpSpan(e);   // lpOn: the song loops part of itself somewhere, so it plays from memory
   const key=cfg?(cfg.from||e.p.id)+'|'+cfg.song+'|'+(cfg.second?.song||'')+'|'+(cfg.loop!==false)+(cfg.second?.loop!==false)+'|'+num(cfg.plays,0)+'|'+num(cfg.second?.plays,0)+(lpOn?'|lp':''):'none';
   if((M.cur?.key||'none')===key){const c=M.cur;if(c&&!c.pending){c.sec?ramp(c.sec.g,vol2(cfg),.4):c.tr&&ramp(c.tr.g,vol1(cfg),.4)}
-    if(c?.tr?.lp){const l=loopAt(i);c.tr.lp.goTo(l?.L||null,c.tr.ana,l?.quick&&l.j===i,back)}   // the same song goes on, moving to this page's loop
+    if(c?.tr?.lp){const l=loopAt(i);c.tr.lp.goTo(l?.L||null,c.tr.ana,l?.quick&&l.j===i,back,l?.jump&&l.j===i)}   // the same song goes on, moving to this page's loop
     return}
   const gen=++M.gen,old=M.cur,xf=num(meta?.xf,3);
   const useX=cfg?cfg.xfade!==false:true;
@@ -568,9 +568,10 @@ function applyMusic(i,turned,gate,noDelay){
    several parts; the rest on request.
    Playing: a song with loops plays from memory instead of streaming. The file is decoded once into an audio buffer and
    played as pieces, each one started on the exact sample where the last one hands over, with a 30 ms blend on the beat.
-   Moving to another loop takes the soonest good jump (often within a bar or two), or the song's own lead-in when the
-   loop is just ahead; when no jump matches within about 20 seconds (or the page asks for a quick change) it blends across
-   on the next beat instead. Turning back to a page whose loop the song has already played past, it plays on for 8 seconds
+   Moving to a loop further on in the song, it plays on into it (a page can ask for the soonest good jump instead, often
+   within a bar or two, or a quick blend on the next beat); to one behind it, it takes the soonest good jump back, or blends
+   across on the next beat when no jump matches within about 20 seconds. A jump set up but not begun yet is called off when
+   the page turns, so the new page's plan starts at once. Turning back to a page whose loop the song has already played past, it plays on for 8 seconds
    first, then goes back the same way (looking further for a clean way, or blending over 2 seconds); turning forward again
    lets it play on. A page can also crossfade its loop's jump back, for a loop that isn't clean. */
 const LPV=5;
@@ -947,7 +948,7 @@ function lpAna(id){
     .catch(e=>{delete lpAnas[id];delete lpProg[id];throw e})}
 // the loop playing on page i: the nearest page back to where the song started that picked one ('off' = none, the song plays on)
 function loopAt(i){const e=effective(i,'music',fxSet.music);if(!e||e.v.mode!=='play'||!e.v.song)return null;const s=e.v.song,ok=l=>l==='off'||!!l&&l.s===s;
-  for(let j=i;j>e.j;j--){const m=pageAt(j)?.music;if(m&&m.mode==='keep'&&ok(m.lp))return {L:m.lp==='off'?null:lpXfd(m.lp,m),j,e,quick:!!m.lpQuick}}
+  for(let j=i;j>e.j;j--){const m=pageAt(j)?.music;if(m&&m.mode==='keep'&&ok(m.lp))return {L:m.lp==='off'?null:lpXfd(m.lp,m),j,e,quick:!!m.lpQuick,jump:m.lpGo==='jump'}}
   return {L:ok(e.v.lp)&&e.v.lp!=='off'?lpXfd(e.v.lp,e.v):null,j:e.j,e}}
 // a page's loop with its crossfade (m.lpXf: seconds, blended evenly either side of the jump back), if the page set one
 const LPXF_MAX=4;function lpXfd(L,m){const x=clamp(num(m?.lpXf,0),0,LPXF_MAX);return x>=.05?{...L,xf:[x/2,x/2]}:L}
@@ -1006,8 +1007,8 @@ function lpPlayer(buf,out){
       try{S.s.stop(T+.05)}catch(e){}
       const n=piece(T,j.to,!(w.fi>0));if(w.fi>0){n.g.gain.setValueAtTime(0,T);n.g.gain.linearRampToValueAtTime(1,T+w.fi)}return}
     const [pre0,post]=j.xf||[.02,.01],pre=Math.max(0,Math.min(pre0,j.to,T-now-.01));
-    const n=piece(T-pre,j.to-pre,false);blend(n.g,T-pre,pre+post,true);blend(S.g,T-pre,pre+post,false);
-    try{S.s.stop(T+post+.02)}catch(e){}};
+    const n=piece(T-pre,j.to-pre,false);n.jmp=true;blend(n.g,T-pre,pre+post,true);blend(S.g,T-pre,pre+post,false);
+    S.stopAt=T+post+.02;try{S.s.stop(S.stopAt)}catch(e){}};
   P.start=off=>{P.stop();piece(AC.currentTime+.06,off,true);P.tm=setInterval(tick,100);tick()};
   P.stop=()=>{clearInterval(P.tm);P.pend=null;for(const x of P.segs){x.s.onended=null;try{x.s.stop()}catch(e){}try{x.g.disconnect()}catch(e){}}P.segs=[]};
   const same=(x,y)=>x===y||!!x&&!!y&&Math.abs(x.a-y.a)<.005&&Math.abs(x.b-y.b)<.005;
@@ -1015,18 +1016,28 @@ function lpPlayer(buf,out){
   // first (the reader may only be looking back); then it takes the soonest clean way back into the loop it finds within about
   // 30 seconds, or else blends over 2 seconds onto the loop's start. Turning forward again before then cancels it, so the
   // song just plays on; after it, the song leaves the loop again just as it did the first time
+  // Otherwise, into a new loop: one further on in the song, it plays on into, however far that is (the page can ask for the
+  // soonest seamless jump instead, 'jump', or a quick blend on the next beat, 'quick'); inside it, it just goes on looping;
+  // one behind where the song is, it takes the soonest clean way back, or blends on the next beat when none comes soon
   const GRACE=8;
-  P.goTo=(L,ana,quick,back)=>{
+  P.goTo=(L,ana,quick,back,jump)=>{
     L=L||null;P.pend=null;if(same(L,P.loop)){P.loop=L;return}   // (the same loop: only its crossfade may have changed)
     const S=P.segs[P.segs.length-1];
     if(back&&L&&S&&P.at(AC.currentTime)>=L.b-.3){P.pend={L,ana,quick,at:AC.currentTime+GRACE};return}
-    move(L,ana,quick,false)};
-  const move=(L,ana,quick,far)=>{
-    P.loop=L;P.path=[];if(!L)return;
+    move(L,ana,quick,false,jump)};
+  // a jump set up for the old plan that hasn't begun yet is called off, so the turn takes effect at once: the song goes
+  // straight on there instead. (The piece that was to stop is carried on by a copy started where it stops, blended over
+  // 12 ms; it is the same sound, so nothing is heard)
+  const unsched=()=>{const n=P.segs.length,S=P.segs[n-1],R=P.segs[n-2],now=AC.currentTime;if(!R||!S.jmp||!(S.t0>now+.06)||R.stopAt==null)return;
+    S.s.onended=null;try{S.s.stop()}catch(e){}try{S.g.disconnect()}catch(e){}P.segs.pop();
+    try{R.g.gain.cancelScheduledValues(now);R.g.gain.setValueAtTime(1,now)}catch(e){}
+    const t=R.stopAt-.03,c=piece(t,R.off+(t-R.t0),false);blend(c.g,t,.012,true);blend(R.g,t,.012,false);R.out=R.off+(t-R.t0)};
+  const move=(L,ana,quick,far,jump)=>{
+    unsched();P.loop=L;P.path=[];if(!L)return;
     const now=AC.currentTime,S=P.segs[P.segs.length-1];if(!S)return;
     const pos=S.off+(Math.max(now+.35,S.t0+.35)-S.t0);   // the soonest point a jump can be set up (and not right where the last one landed)
     if(pos>=L.a-.01&&pos<L.b-.3)return;   // already inside it: it loops there by itself
-    if(pos<L.a&&L.a-pos<=10)return;   // just ahead: the song's own lead-in carries it there
+    if(pos<L.a&&!quick&&(!jump||L.a-pos<=10))return;   // further on: the song plays on into it
     const pl=ana&&!quick?lpPath(ana,pos,L,far?30:20):null;
     if(pl)P.path=pl;
     else{let f=pos;if(ana){const k=ana.bt.find(v=>v>=pos);if(k!=null)f=k}P.path=[{from:f,to:L.a,xf:far&&!quick?[1,1]:[.35,.35]}]}   // nothing matches soon: a blend on the next beat, onto the loop's first beat
@@ -3571,7 +3582,8 @@ function satFull(S,id){
 let lpPv=null;   // what is being listened to in the editor
 function lpPvStop(){const v=lpPv;if(!v)return;lpPv=null;cancelAnimationFrame(v.raf);v.P?.stop();try{v.g?.disconnect()}catch(e){}if(musicBus)ramp(musicBus,1,.3);v.done?.()}
 // L: the loop to repeat (null: none, the song plays on to its end). o.at: where to start (the loop's start if not given);
-// o.from: start near the end of that loop instead and move into L (o.quick: the quick way); o.vol; o.tick(t) each frame
+// o.from: start near the end of that loop instead and move into L (as a reader turning the page would: o.quick, o.jump as there);
+// o.vol; o.tick(t) each frame
 // (false stops); o.done when it stops
 async function lpPvPlay(id,L,o={}){
   lpPvStop();satStop?.();audioInit();const v=lpPv={id,L,raf:0,done:o.done};
@@ -3579,7 +3591,7 @@ async function lpPvPlay(id,L,o={}){
   if(lpPv!==v)return;if(AC.state!=='running')AC.resume();
   v.g=AC.createGain();v.g.gain.value=clamp(num(o.vol,1),0,1.5);v.g.connect(master);ramp(musicBus,0,.25);
   const P=v.P=lpPlayer(buf,v.g);
-  if(o.from){P.loop=o.from;P.start(Math.max(o.from.a,o.from.b-4.5));lpAna(id).then(a=>setTimeout(()=>{if(lpPv===v)P.goTo(L,a,o.quick)},1500)).catch(()=>{})}
+  if(o.from){P.loop=o.from;P.start(Math.max(o.from.a,o.from.b-4.5));lpAna(id).then(a=>setTimeout(()=>{if(lpPv===v)P.goTo(L,a,o.quick,false,o.jump)},1500)).catch(()=>{})}
   else{P.loop=L;P.start(o.at!=null?o.at:L?L.a:0)}
   const tk=()=>{if(lpPv!==v)return;const t=P.pos();if(o.tick?.(t)===false||!P.loop&&!o.from&&t>=P.dur-.05){lpPvStop();return}v.raf=requestAnimationFrame(tk)};tk()}
 // a part's name, from how loud it is next to the rest of the song (lv 0-1) and whether it gets louder or quieter (tr, dB)
@@ -3637,7 +3649,7 @@ function lpPickUI(box,id,o){
   const done=()=>{S.pv=null;S.pp=-1;S.pt=null;S.mode='';if(w.isConnected||S.fs){draw();rows();bars()}};
   // play a loop from its start (mode 'back': from just before it jumps back; 'change': in from the loop before this page)
   const play=(l,mode)=>{if(!mode&&S.pv&&same(S.pv,l)&&S.mode==='loop'){lpPvStop();return}lpPvStop();S.pv=l;S.pp=-1;S.mode=mode||'loop';rows();bars();
-    lpPvPlay(id,xl({a:l.a,b:l.b,s:id}),{vol:o.vol,quick:o.quick,at:mode==='back'?Math.max(l.a,l.b-4):l.a,from:mode==='change'?o.inh:null,tick,done})};
+    lpPvPlay(id,xl({a:l.a,b:l.b,s:id}),{vol:o.vol,quick:o.quick,jump:o.jump,at:mode==='back'?Math.max(l.a,l.b-4):l.a,from:mode==='change'?o.inh:null,tick,done})};
   // a part on repeat: from its start, round its best loop; with no clean loop, from its end back to its start with a fade
   const partLoop=k=>{const P=S.parts[k],len=P.b-P.a,sc=l=>(l.q>=.7?2:1)+Math.min(1,(l.b-l.a)/len),c=S.loops.filter(l=>l.g==='p'&&l.p===k).sort((x,y)=>sc(y)-sc(x))[0];
     return c?xl({a:c.a,b:c.b,s:id}):{a:P.a,b:P.b,s:id,xf:XF?[XF/2,XF/2]:[.3,.3],whole:1}};
@@ -4084,11 +4096,19 @@ function renderPanel(){
     ms.onchange=()=>setM({mode:ms.value});P.append(ms);
     if(m.mode==='keep'){const e=effective(cur,'music',fxSet.music);
       if(e&&e.j<cur&&e.v.mode==='play'&&e.v.song&&!e.v.second?.song){const s=e.v.song,own=m.lp==='off'||!!m.lp&&m.lp.s===s,inh=loopAt(cur-1);
-        P.append(H('LOOP FROM THIS PAGE ON'),Object.assign(document.createElement('div'),{className:'note',textContent:`The song from page ${e.j+1} keeps playing. Pick a loop to move it there when the reader reaches this page. It changes over on the beat, at the soonest place where the two parts match.`}));
-        lpPickUI(P,s,{later:true,quick:!!m.lpQuick,cur:own?m.lp:undefined,inh:inh?.L||null,inhAt:inh?.L?inh.j+1:null,vol:vol1(e.v),xf:own&&m.lp!=='off'?num(m.lpXf,0):0,setXf:v=>setM({lpXf:v}),
+        P.append(H('LOOP FROM THIS PAGE ON'),Object.assign(document.createElement('div'),{className:'note',textContent:`The song from page ${e.j+1} keeps playing. Pick a loop for it from this page on. Under the loop you can choose how the song gets there.`}));
+        lpPickUI(P,s,{later:true,quick:!!m.lpQuick,jump:m.lpGo==='jump',cur:own?m.lp:undefined,inh:inh?.L||null,inhAt:inh?.L?inh.j+1:null,vol:vol1(e.v),xf:own&&m.lp!=='off'?num(m.lpXf,0):0,setXf:v=>setM({lpXf:v}),
           pick:(L,xf)=>setM({lp:L||null,lpXf:L&&L!=='off'?xf||m.lpXf||null:null})});
-        if(own&&m.lp!=='off'){const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m.lpQuick?' checked':''}> Change straight away (a short blend on the next beat)`;
-          c.querySelector('input').onchange=ev=>setM({lpQuick:ev.target.checked||null});P.append(c,Object.assign(document.createElement('div'),{className:'note',textContent:'Off: the song waits for a place where the two parts match and moves over without a seam, which can take up to about 20 seconds. On: it changes within a beat, with a short blend you may hear.'}))}}}
+        if(own&&m.lp!=='off'){const how=m.lpQuick?'quick':m.lpGo==='jump'?'jump':'on',sel=document.createElement('select'),L=m.lp;
+          sel.innerHTML=[['on','Play on until it gets there'],['jump','Jump there at the soonest seamless place'],['quick','Change straight away']].map(([k,l])=>`<option value="${k}"${how===k?' selected':''}>${l}</option>`).join('');
+          sel.onchange=()=>setM({lpQuick:sel.value==='quick'||null,lpGo:sel.value==='jump'?'jump':null});sel.style.marginTop='6px';
+          // (how long playing on takes, from the loop before: from wherever the song is in it)
+          const il=inh?.L,dur=t=>{t=Math.max(0,Math.round(t));return t<60?t+' s':Math.floor(t/60)+':'+String(t%60).padStart(2,'0')},
+            far=il&&il.b<=L.a+.01?` From the loop before this page (${fmtT(il.a)} → ${fmtT(il.b)}), that's ${dur(L.a-il.b)} to ${dur(L.a-il.a)} of the song, depending on where in that loop the reader turns.`:'';
+          P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'When the reader reaches this page'}),sel,Object.assign(document.createElement('div'),{className:'note',textContent:
+            how==='on'?`The song plays on into the loop, however long that takes, then repeats it.${far} If the song is already past the loop, it takes the soonest seamless jump back instead.`:
+            how==='jump'?'The song moves over at the soonest place where the two parts match, usually within a bar or two (up to about 20 seconds), skipping what lies between.':
+            'It changes within a beat, with a short blend you may hear.'}))}}}
     if(m.mode==='stop')P.append(secSlider('Fade out takes',m.stopS!=null?clamp(num(m.stopS,2),0,30):fdOut(effective(Math.max(0,cur-1),'music',x=>x&&x.mode==='play')?.v),v=>setM({stopS:v})));
     if(m.mode==='play'){
       P.append(assetPicker('audio',m.song||'',[['','Choose a song…']],v=>{const pv=cur>0&&effective(cur-1,'music',x=>x&&(x.mode==='play'||x.mode==='stop'));const same=pv&&pv.v.mode==='play'&&pv.v.song===v;setM(same?{song:v,fadeIn:pv.v.fadeIn,fadeOut:pv.v.fadeOut,fadeLoop:pv.v.fadeLoop,fadeInS:pv.v.fadeInS,fadeOutS:pv.v.fadeOutS,musicWait:pv.v.musicWait,musicNoDelay:pv.v.musicNoDelay,lp:null}:{song:v,lp:null})}));
