@@ -316,7 +316,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-29T16:37:34Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-29T19:12:31Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -574,7 +574,7 @@ function applyMusic(i,turned,gate,noDelay){
    the page turns, so the new page's plan starts at once. Turning back to a page whose loop the song has already played past, it plays on for 8 seconds
    first, then goes back the same way (looking further for a clean way, or blending over 2 seconds); turning forward again
    lets it play on. A page can also crossfade its loop's jump back, for a loop that isn't clean. */
-const LPV=5;
+const LPV=6;
 const lpYield=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();r()};c.port2.postMessage(0)});
 async function lpFind(x,sr,prog){
   const N=2048,H=256,NB=64,F=Math.max(0,Math.floor((x.length-N)/H)+1),fps=sr/H;
@@ -645,9 +645,49 @@ async function lpFind(x,sr,prog){
   const lam=150*(1/spb)/1.8,Lm=Math.max(8,Math.round(12/spb)),dp=new Float64Array(n+1).fill(Infinity),from=new Int32Array(n+1).fill(-1);dp[0]=0;
   for(let e=Lm;e<=n;e++){for(let s=0;s<=e-Lm;s++){if(dp[s]===Infinity)continue;const v=dp[s]+cost(s,e)+lam;if(v<dp[e]){dp[e]=v;from[e]=s}}if(!(e&31))await pause(.655)}
   const cuts=[];if(dp[n]<Infinity)for(let e=n;e>0;e=from[e])cuts.unshift(e);else cuts.push(n);
+  // the beat itself (how the onsets repeat; of related tempos the fastest that fits as well, as beat trackers often lock on to
+  // every 1.5 or 2 beats), and how it falls in a stretch of frames (the onsets folded at lengths near it: the sharpest fold)
+  const vr=sd*sd,ac=l=>{const i=Math.floor(l),w=l-i;let s0=0,s1=0;for(let t=0;t+i+1<F;t++){const a=on[t]-om;s0+=a*(on[t+i]-om);s1+=a*(on[t+i+1]-om)}return ((1-w)*s0+w*s1)/(F-i)/vr};
+  const comb=l=>{let s=0;for(let k=1;k<=16;k++)s+=ac(k*l);return s/16};
+  const pl=[per,per*2/3,per/2].filter(l=>l>=fps*.25),ev=pl.map(comb),emx=Math.max(...ev);let pp=per;pl.forEach((l,i)=>{if(ev[i]>=.95*emx&&l<pp)pp=l});
+  const NBN=32,fold=(c0,c1,sp)=>{const h=new Float64Array(NBN),k=new Float64Array(NBN);for(let c=c0;c<c1;c++){const i=Math.floor(c%sp/sp*NBN)%NBN;h[i]+=on[c];k[i]++}
+    for(let i=0;i<NBN;i++)h[i]/=k[i]||1;let bi=0,bv=-1;for(let i=0;i<NBN;i++){const v=h[i]+.5*(h[(i+1)%NBN]+h[(i+NBN-1)%NBN]);if(v>bv){bv=v;bi=i}}return {v:bv,ph:(bi+.5)/NBN*sp}};
+  const beat=(c0,c1)=>{let g=null;for(let d=-30;d<=30;d++){const sp=pp*(1+d*.0002),r=fold(c0,c1,sp);if(!g||r.v>g.v)g={...r,sp}}return g};
+  // where each part comes in, exactly: the cuts above fall on the tracker's beats (which can be every 1.5 real beats) and come
+  // from sound smoothed over 5 of them, so one can land a beat or so off the change, a drop's first beats left in the part
+  // before. So near each cut (1.7 s either way), of the real beats there, the one where the sound changes most from the beat
+  // before it to the beat after (every band, in dB). The beats: where the song keeps one beat all through (its low onsets, the
+  // kick's mostly, fold sharply at it), the song's own; else the ones nearby. (Placed by the low onsets, as hi-hats often fall
+  // between beats.) A song like that keeps its bar lines too: where the biggest changes mostly fall on one place in the bar,
+  // every part comes in on that place if it changes a fair bit there (so a fill or a build-up just before a drop stays with
+  // the part before it, and the drop starts the new one). Then onto the hit there, if there is one, a hair before it
+  const cin=[];{const W=Math.round(1.7*fps),W6=Math.round(6*fps),NL=16,ol=new Float64Array(F),ref=[];
+    for(let f=1;f<F;f++){let v=0;for(let b=0;b<NL;b++){const d=L[f*NB+b]-L[(f-1)*NB+b];if(d>0)v+=d}ol[f]=v/NL}
+    // the beat's place from the low onsets (the kick, mostly on the beat; its length from all of them), and how sharply they
+    // fold there (the most against the mean)
+    const lfold=(c0,c1,sp)=>{const h=new Float64Array(NBN),k=new Float64Array(NBN);for(let c=c0;c<c1;c++){const i=Math.floor(c%sp/sp*NBN)%NBN;h[i]+=ol[c];k[i]++}
+      let m=0;for(let i=0;i<NBN;i++){h[i]/=k[i]||1;m+=h[i]/NBN}let bi=0,bv=-1,hx=0;for(let i=0;i<NBN;i++){hx=Math.max(hx,h[i]);const v=h[i]+.5*(h[(i+1)%NBN]+h[(i+NBN-1)%NBN]);if(v>bv){bv=v;bi=i}}return {ph:(bi+.5)/NBN*sp,c:hx/(m||1)}};
+    const g=beat(1,F),gf=lfold(1,F,g.sp),one=gf.c>=1.5;g.ph=gf.ph;
+    for(let i=0;i+1<cuts.length;i++){const c0=bf[cuts[i]],u0=Math.max(1,c0-W6),u1=Math.min(F,c0+W6),gl=one?g:beat(u0,u1),bp=one?g.ph:lfold(u0,u1,gl.sp).ph,w=Math.max(4,Math.round(gl.sp)),
+        lo=Math.max(w,c0-W),hi=Math.min(F-w-1,c0+W),base=lo-w,m=hi-lo+1+2*w,cand=[];
+      if(hi<lo){ref.push(cand);continue}
+      const cs=new Float64Array((m+1)*NB);for(let f=0;f<m;f++)for(let b=0;b<NB;b++)cs[(f+1)*NB+b]=cs[f*NB+b]+L[(base+f)*NB+b];
+      for(let k=Math.ceil((lo-bp)/gl.sp);bp+k*gl.sp<=hi;k++){const c=Math.round(bp+k*gl.sp),o=c-base;let v=0;for(let b=0;b<NB;b++){const d=(cs[(o+w)*NB+b]-2*cs[o*NB+b]+cs[(o-w)*NB+b])/w;v+=d*d}cand.push({c,s:Math.sqrt(v/NB)})}
+      ref.push(cand.sort((p,q)=>q.s-p.s))}
+    await pause(.656);
+    // the place in the bar that the biggest changes fall on most (by how big)
+    {const NBI=16,bar=4*g.sp,bin=c=>((Math.round((c-g.ph)/bar*NBI)%NBI)+NBI)%NBI,near=(x,y)=>{const d=Math.abs(x-y)%NBI;return Math.min(d,NBI-d)},vt=new Float64Array(NBI);
+     let tot=0;for(const c of ref)if(c.length){const b=bin(c[0].c);for(let q=0;q<NBI;q++)if(near(b,q)<=1)vt[q]+=c[0].s*(q===b?1:.5);tot+=c[0].s}
+     let bq=0;for(let q=1;q<NBI;q++)if(vt[q]>vt[bq])bq=q;let k=0;for(const c of ref)if(c.length&&near(bin(c[0].c),bq)<=1)k++;
+     const use=one&&k>=3&&vt[bq]>=.45*tot;
+     if(use)for(const c of ref){const alt=c.find(p=>near(bin(p.c),bq)<=1&&p.s>=.4*c[0].s);if(alt&&alt!==c[0]){c.splice(c.indexOf(alt),1);c.unshift(alt)}}}
+    // onto the hit there, if there is one (an eighth of a beat either way), a hair before it
+    const os=Float64Array.from(on).sort(),p75=os[Math.floor(F*.75)];
+    ref.forEach((c,i)=>{if(!c.length){cin.push(bt[cuts[i]]);return}let f=c[0].c,bo=f,bv=0;const r=Math.max(2,Math.round(pp/8));for(let u=Math.max(1,f-r);u<=Math.min(F-1,f+r);u++)if(on[u]>bv){bv=on[u];bo=u}if(bv>=p75)f=bo;cin.push((f*H+N/2)/sr-.01)})}
+  const nbt=t=>{let lo=0,hi=n-1;while(lo<hi){const m=(lo+hi)>>1;if(bt[m]<t)lo=m+1;else hi=m}return lo>0&&t-bt[lo-1]<bt[lo]-t?lo-1:lo};
   const lds=Float64Array.from(ld).sort(),p10=lds[Math.floor(n*.1)],p90=lds[Math.floor(n*.9)],rng=Math.max(3,p90-p10);
-  const parts=[];{let s=0;for(const e of cuts){const m=e-s,t3=Math.max(1,Math.floor(m/3));let mean=0,f1=0,f2=0;for(let k=s;k<e;k++)mean+=ld[k];for(let k=s;k<s+t3;k++)f1+=ld[k];for(let k=e-t3;k<e;k++)f2+=ld[k];
-    parts.push({s,e,a:s?bt[s]:0,b:e<n?bt[e]:dur,lv:Math.min(1,Math.max(0,(mean/m-p10)/rng)),tr:(f2-f1)/t3});s=e}}
+  const parts=[];{let s=0;cuts.forEach((e0,i)=>{const e=i+1<cuts.length?Math.max(s+1,nbt(cin[i])):e0,m=e-s,t3=Math.max(1,Math.floor(m/3));let mean=0,f1=0,f2=0;for(let k=s;k<e;k++)mean+=ld[k];for(let k=s;k<s+t3;k++)f1+=ld[k];for(let k=e-t3;k<e;k++)f2+=ld[k];
+    parts.push({s,e,a:i?cin[i-1]:0,b:i+1<cuts.length?cin[i]:dur,lv:Math.min(1,Math.max(0,(mean/m-p10)/rng)),tr:(f2-f1)/t3});s=e})}
   // where the music changes: the 8 beats before a beat against the 8 after it (sound and loudness). A jump whose seam sounds
   // like such a moment replays a change of part every time round, so only seams that sound like the steady body of a part
   // count for loops (unless both sides of the jump match, which is a plain repeat)
@@ -679,10 +719,12 @@ async function lpFind(x,sr,prog){
   for(const P of parts)for(const Q of parts){if(Q.e<=P.s)continue;for(let t=P.s-2;t<=P.s+2;t++)for(let f=Q.e-2;f<=Q.e+2;f++){if(t<0||f>=n||f-t<16)continue;const [s,X]=best(f,t);if(s>=.4){add(f,t,s,X);ptc.add(f*n+t)}}}
   await pause(.7);
   const cand=[...cmap].map(([k,[r,s,X]])=>{const f=Math.floor(k/n),t=k%n,two=X===f||X===t;return {f,t,r,s,X,two,i:Math.min(f,t),d:Math.abs(f-t),dir:two?0:f>t?1:2,pt:ptc.has(k)}});
+  // (one of each kind near another is kept: a jump from a part's edge, which sits on a change of sound, is often a poor one,
+  // and mustn't push out a good jump just by it)
   cand.sort((p,q)=>(q.pt-p.pt)||q.r-p.r);
   const kept=[],grid=new Map();
   for(const c of cand){let clash=false;
-    for(let a=(c.i>>2)-1;a<=(c.i>>2)+1&&!clash;a++)for(let e=(c.d>>1)-1;e<=(c.d>>1)+1&&!clash;e++)for(const k of grid.get(a+','+e)||[])if(Math.abs(k.i-c.i)<2&&Math.abs(k.d-c.d)<=1&&(k.dir===0||k.dir===c.dir)&&(!c.pt||k.pt)){clash=true;break}
+    for(let a=(c.i>>2)-1;a<=(c.i>>2)+1&&!clash;a++)for(let e=(c.d>>1)-1;e<=(c.d>>1)+1&&!clash;e++)for(const k of grid.get(a+','+e)||[])if(Math.abs(k.i-c.i)<2&&Math.abs(k.d-c.d)<=1&&(k.dir===0||k.dir===c.dir)&&c.pt===k.pt){clash=true;break}
     if(clash)continue;kept.push(c);const key=(c.i>>2)+','+(c.d>>1);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(c);if(kept.length>=2500)break}
   // check each on the sound itself: 1.5 s before or after (each band's own level taken out), moved up to 0.1 s to line them up exactly
   const K=Math.round(1.5*fps),Sh=Math.round(.1*fps),cB=new Float64Array((F+1)*NB),cQ=new Float64Array((F+1)*NB);
@@ -735,16 +777,11 @@ async function lpFind(x,sr,prog){
   // jump whose beat and sound carry on across it, even where the tune is different there: the phrase starts over. So: the beat
   // (how the onsets repeat; of related tempos the fastest that fits as well, as beat trackers often lock on to every 1.5 or 2
   // beats), its exact length and where it falls in each part (the onsets folded at lengths near it: the sharpest fold), where
-  // the part comes in (the beat near its start with the hardest hit and the biggest change of sound), and from there the jumps
+  // the part comes in (its start, found above; the first part: the beat near its start with the hardest hit and the biggest
+  // change of sound), and from there the jumps
   // back over whole phrases whose drums match on one side (and roughly on the other) and whose loudness and sound don't change
   // across the jump
-  {const vr=sd*sd,ac=l=>{const i=Math.floor(l),w=l-i;let s0=0,s1=0;for(let t=0;t+i+1<F;t++){const a=on[t]-om;s0+=a*(on[t+i]-om);s1+=a*(on[t+i+1]-om)}return ((1-w)*s0+w*s1)/(F-i)/vr};
-    const comb=l=>{let s=0;for(let k=1;k<=16;k++)s+=ac(k*l);return s/16};
-    const pl=[per,per*2/3,per/2].filter(l=>l>=fps*.25),ev=pl.map(comb),emx=Math.max(...ev);let pp=per;pl.forEach((l,i)=>{if(ev[i]>=.95*emx&&l<pp)pp=l});
-    const NBN=32,fold=(c0,c1,sp)=>{const h=new Float64Array(NBN),k=new Float64Array(NBN);for(let c=c0;c<c1;c++){const i=Math.floor(c%sp/sp*NBN)%NBN;h[i]+=on[c];k[i]++}
-      for(let i=0;i<NBN;i++)h[i]/=k[i]||1;let bi=0,bv=-1;for(let i=0;i<NBN;i++){const v=h[i]+.5*(h[(i+1)%NBN]+h[(i+NBN-1)%NBN]);if(v>bv){bv=v;bi=i}}return {v:bv,ph:(bi+.5)/NBN*sp}};
-    const beat=(c0,c1)=>{let g=null;for(let d=-30;d<=30;d++){const sp=pp*(1+d*.0002),r=fold(c0,c1,sp);if(!g||r.v>g.v)g={...r,sp}}return g};
-    const WN=Math.round(3*fps),K5=Math.round(.5*fps);
+  {const WN=Math.round(3*fps),K5=Math.round(.5*fps);
     const onx=(c1,c2,side)=>{const s1=side<0?c1-WN:c1,s2=side<0?c2-WN:c2;if(s1<0||s2<0||s1+WN>F||s2+WN>F)return -1;let A=0,B=0,AA=0,BB=0,d=0;
       for(let u=0;u<WN;u++){const p=on[s1+u],q=on[s2+u];A+=p;B+=q;AA+=p*p;BB+=q*q;d+=p*q}return (d-A*B/WN)/Math.sqrt((AA-A*A/WN)*(BB-B*B/WN)+1e-12)};
     // the change of sound across frame c, from the w frames before to the w after: of the loudness, and of its shape (dB)
@@ -754,7 +791,7 @@ async function lpFind(x,sr,prog){
     const ent=c=>{if(c-K5<0||c+K5>F)return 0;let m=0;for(let u=-2;u<=2;u++)m=Math.max(m,on[c+u]||0);const [dl,sh]=chg(c,c,K5);return m*Math.hypot(dl,sh)};
     const os=Array.from(on).sort((p,q)=>p-q),p90=os[Math.floor(os.length*.9)]||1,hit=c=>{let m=0;for(let u=-1;u<=2;u++)m=Math.max(m,on[c+u]||0);return m};
     const G=parts.map(P=>{const s0=fr(P.a?P.a:bt[0]),s1=Math.min(F,fr(P.b)),ex=Math.max(0,Math.round((16*fps-(s1-s0))/2)),g=beat(Math.max(1,s0-ex),Math.min(F,s1+ex)),sp=g.sp;
-      let an=-1,bv=0;for(let k=Math.ceil((s0-2*sp-g.ph)/sp);g.ph+k*sp<=s0+2*sp;k++){const c=Math.round(g.ph+k*sp),v=ent(c);if(v>bv){bv=v;an=c}}return {an,sp,s1}});
+      let an=-1,bv=0;if(P.a)an=fr(P.a+.01);else for(let k=Math.ceil((s0-2*sp-g.ph)/sp);g.ph+k*sp<=s0+2*sp;k++){const c=Math.round(g.ph+k*sp),v=ent(c);if(v>bv){bv=v;an=c}}return {an,sp,s1}});
     // (the end on the frame where the drums line up best, a few frames either way: the tempo is only so exact)
     // (one: on the frame where one side lines up best, for a jump to another part, where the other side can't)
     const lineup=(ca,cb,one)=>{let best=null;for(let o=-4;o<=4;o++){const p=onx(cb+o,ca,-1),q=onx(cb+o,ca,1),v=one?Math.max(p,q)+.01*Math.min(p,q):p+q;if(!best||v>best.v)best={v,p,q,o}}return best};
@@ -815,8 +852,8 @@ async function lpFind(x,sr,prog){
   const partOf=l=>parts.findIndex(P=>l.a>=P.a-3.5&&l.b<=P.b+3.5);
   const out=[],take=(l,g,p)=>{out.push({...l,g,p});return true},fresh=l=>!out.some(o=>dup(o,l));
   // each part: its seamless loop that covers the most of it, or else its smooth one (and, in a longer part, one or two more
-  // quite unlike it)
-  parts.forEach((P,k)=>{const len=P.b-P.a,sc=l=>(l.q>=.7?2:1)+Math.min(1,(l.b-l.a)/len),c=all.filter(l=>l.q>=.55&&partOf(l)===k&&l.b-l.a>=Math.max(9,Math.min(12,.25*len))).sort((x,y)=>sc(y)-sc(x));
+  // quite unlike it); of two that cover about as much, the smoother
+  parts.forEach((P,k)=>{const len=P.b-P.a,sc=l=>(l.q>=.7?2:1)+Math.min(1,(l.b-l.a)/len)+.1*l.q,c=all.filter(l=>l.q>=.55&&partOf(l)===k&&l.b-l.a>=Math.max(9,Math.min(12,.25*len))).sort((x,y)=>sc(y)-sc(x));
     let n2=0;for(const l of c){if(!fresh(l)||n2&&(len<30||l.b-l.a<12)||n2>1&&len<50)continue;take(l,'p',k);if(++n2>=3)break}
     // none that long: the smoothest shorter one, if it's very smooth
     if(!n2){const l=all.find(l=>l.q>=.65&&partOf(l)===k&&fresh(l));if(l)take(l,'p',k)}});
@@ -948,7 +985,7 @@ function lpAna(id){
     .catch(e=>{delete lpAnas[id];delete lpProg[id];throw e})}
 // the loop playing on page i: the nearest page back to where the song started that picked one ('off' = none, the song plays on)
 function loopAt(i){const e=effective(i,'music',fxSet.music);if(!e||e.v.mode!=='play'||!e.v.song)return null;const s=e.v.song,ok=l=>l==='off'||!!l&&l.s===s;
-  for(let j=i;j>e.j;j--){const m=pageAt(j)?.music;if(m&&m.mode==='keep'&&ok(m.lp))return {L:m.lp==='off'?null:lpXfd(m.lp,m),j,e,quick:!!m.lpQuick,jump:m.lpGo==='jump'}}
+  for(let j=i;j>e.j;j--){const m=pageAt(j)?.music;if(m&&m.mode==='keep'&&ok(m.lp))return {L:m.lp==='off'?null:lpXfd(m.lp,m),j,e,quick:!!m.lpQuick,jump:m.lpGo==='jump',st:num(m.lpIn,-1)}}
   return {L:ok(e.v.lp)&&e.v.lp!=='off'?lpXfd(e.v.lp,e.v):null,j:e.j,e}}
 // a page's loop with its crossfade (m.lpXf: seconds, blended evenly either side of the jump back), if the page set one
 const LPXF_MAX=4;function lpXfd(L,m){const x=clamp(num(m?.lpXf,0),0,LPXF_MAX);return x>=.05?{...L,xf:[x/2,x/2]}:L}
@@ -1059,8 +1096,10 @@ function lpStart(st,cfg,e,fadeT,fallback){
     if(M.cur!==st||st.stopping||tr.dead)return;
     const P=tr.lp=lpPlayer(buf,g),now=loopAt(cur);P.loop=now?.L||null;
     P.wrap=cfg.loop!==false?{to:seek,fo:cfg.fadeLoop!==false?fdOut(cfg):0,fi:cfg.fadeLoop!==false?fdIn(cfg):0}:null;P.endFade=cfg.fadeOut!==false?fdOut(cfg):0;
-    // where it starts: where it left off (resume), or in the loop a later page moved it to (reading on from there), or the start
-    let off=p0>seek&&p0<buf.duration-1?p0:seek;if(!(p0>seek)&&now?.L&&now.j>e.j)off=now.L.a;
+    // where it starts: where it left off (resume); or, for a reader starting on a later page with its own loop, at the start of
+    // the part of the song that loop is in (m.lpIn, from the loop finder), and it plays on into the loop (at the loop's start if
+    // its part isn't known); or the start
+    let off=p0>seek&&p0<buf.duration-1?p0:seek;if(!(p0>seek)&&now?.L&&now.j>e.j)off=now.st>=0&&now.st<now.L.a?Math.max(seek,now.st):now.L.a;
     P.start(off);ramp(g,vol1(cfg),fadeT);
     lpAna(cfg.song).then(a=>{tr.ana=a}).catch(()=>{});
   }).catch(err=>{console.warn('This song could not be loaded into memory for looping, so it plays normally.',err);try{g.disconnect()}catch(x){}if(st.tr===tr&&M.cur===st){st.tr=null;fallback()}})}
@@ -3766,8 +3805,11 @@ function lpPickUI(box,id,o){
       if(o.later&&o.inh&&!same(o.inh,l))bar.append(btn('⇢ Hear the change into it',()=>play(l,'change'),'Start in the loop before this page and move into this one'))}
     else nt.textContent=S.pl.whole?`Playing ${pdesc(S.pp)} on repeat. It has no clean loop, so it jumps back to its start with a crossfade.`:`Playing ${pdesc(S.pp)} on repeat, round its loop ${desc(S.pl)}.`;
     bar.append(btn('■ Stop',()=>lpPvStop()))};
+  // where in the song the part a loop is in starts (a reader starting on a later page with this loop hears the song from
+  // there); a loop that starts just before a part (by half a second) counts as in it. null: the parts aren't known yet
+  const partIn=L=>{if(!L||typeof L!=='object'||!S.parts.length)return null;let k=0;S.parts.forEach((P,i)=>{if(P.a<=L.a+.5)k=i});return +Math.min(L.a,S.parts[k].a).toFixed(4)};
   // rough: the jump might be heard, so a crossfade is turned on with it (if the page has none yet)
-  const pick=(L,rough)=>{lpPvStop();S.fs?.close();if(rough&&o.setXf&&!XF){o.pick(L,1);toast('Crossfade turned on for this loop, since its jump might be heard. You can change it under the loop.',5000,'ok')}else o.pick(L)};
+  const pick=(L,rough)=>{lpPvStop();S.fs?.close();if(rough&&o.setXf&&!XF){o.pick(L,1,partIn(L));toast('Crossfade turned on for this loop, since its jump might be heard. You can change it under the loop.',5000,'ok')}else o.pick(L,0,partIn(L))};
   const opt=(label,on,fn)=>{const r=document.createElement('div');r.className='lpr lpo'+(on?' on':'');r.innerHTML=`<span class="lpm">${on?'●':'○'}</span><span class="lpt">${esc(label)}</span>`;r.onclick=fn;return r};
   const row=l=>{const on=same(l,o.cur),r=document.createElement('div'),ov=l.p<0?over(l):'';r.className='lpr'+(on?' on':'')+(l===S.pv?' pv':'')+(l.g==='m'?' lpm2':'');
     r.innerHTML=`<button class="lpp" title="Play this loop from its start">${l===S.pv?'■':'▶'}</button><span class="lpt">${fmtT(l.a)} → ${fmtT(l.b)}</span>${ov?`<span class="lpw">${ov}</span>`:''}<span class="lpd">${Math.round(l.b-l.a)} s</span>`+
@@ -3812,6 +3854,11 @@ function lpPickUI(box,id,o){
     xfc.append(Object.assign(document.createElement('div'),{className:'note',textContent:XF?`The end of the loop blends into its start over ${XF} s, half before the jump and half after. Previews here use it too.`:'Blends the end of the loop into its start. Handy for a loop whose jump might be heard; a seamless one doesn\'t need it.'}))}
   // what the finder found: the song's parts and loops (the loop in use gets its rating from them)
   const useAna=a=>{const ls=(a?.loops||[]).map(l=>({...l,lane:-1}));S.parts=a?.parts||[];S.labs=lpLabels(S.parts);
+    // (the page's loop: where its part starts, if the page doesn't have that yet or the parts have moved since. Another device
+    // can hear the song at another rate and split a part in two where this one doesn't, so the start of the part before counts
+    // too, or the two would keep saving over each other)
+    if(o.setIn&&own&&own.s===id){const v=partIn(own),w=num(o.lpIn,-9),nr=x=>Math.abs(w-x)<.05,k=S.parts.findIndex(P=>Math.abs(P.a-v)<.05);
+      if(v!=null&&!(nr(v)||nr(own.a)||k>0&&nr(S.parts[k-1].a))){o.setIn(v);o.lpIn=v}}
     // a loop in use that this finder doesn't list (picked by hand, or by an older version of it)
     for(const L of [o.cur,live])if(L&&typeof L==='object'&&L.s===id&&!ls.some(l=>same(l,L)))ls.push(S.cu&&same(S.cu,L)?S.cu:{a:L.a,b:L.b,q:null,g:'u',p:-1,lane:-1});
     S.loops=ls;lay();const np=ls.filter(l=>l.g!=='m'&&l.g!=='u').length;
@@ -4102,8 +4149,12 @@ function renderPanel(){
     if(m.mode==='keep'){const e=effective(cur,'music',fxSet.music);
       if(e&&e.j<cur&&e.v.mode==='play'&&e.v.song&&!e.v.second?.song){const s=e.v.song,own=m.lp==='off'||!!m.lp&&m.lp.s===s,inh=loopAt(cur-1);
         P.append(H('LOOP FROM THIS PAGE ON'),Object.assign(document.createElement('div'),{className:'note',textContent:`The song from page ${e.j+1} keeps playing. Pick a loop for it from this page on. Under the loop you can choose how the song gets there.`}));
+        // (where a reader starting on this page hears the song from: the start of the loop's part, saved without redrawing
+        // when the finder works it out for a loop picked before it could)
+        let inNt=null;
         lpPickUI(P,s,{later:true,quick:!!m.lpQuick,jump:m.lpGo==='jump',cur:own?m.lp:undefined,inh:inh?.L||null,inhAt:inh?.L?inh.j+1:null,vol:vol1(e.v),xf:own&&m.lp!=='off'?num(m.lpXf,0):0,setXf:v=>setM({lpXf:v}),
-          pick:(L,xf)=>setM({lp:L||null,lpXf:L&&L!=='off'?xf||m.lpXf||null:null})});
+          lpIn:own&&m.lp!=='off'?m.lpIn:null,setIn:v=>{if(!m.lp||m.lp==='off')return;m.lpIn=v;savePage(p.id,{music:{...m}});inNt?.upd()},
+          pick:(L,xf,inn)=>setM({lp:L||null,lpXf:L&&L!=='off'?xf||m.lpXf||null:null,lpIn:L&&L!=='off'&&inn!=null?inn:null})});
         if(own&&m.lp!=='off'){const how=m.lpQuick?'quick':m.lpGo==='jump'?'jump':'on',sel=document.createElement('select'),L=m.lp;
           sel.innerHTML=[['on','Play on until it gets there'],['jump','Jump there at the soonest seamless place'],['quick','Change straight away']].map(([k,l])=>`<option value="${k}"${how===k?' selected':''}>${l}</option>`).join('');
           sel.onchange=()=>setM({lpQuick:sel.value==='quick'||null,lpGo:sel.value==='jump'?'jump':null});sel.style.marginTop='6px';
@@ -4113,7 +4164,11 @@ function renderPanel(){
           P.append(Object.assign(document.createElement('div'),{className:'note',textContent:'When the reader reaches this page'}),sel,Object.assign(document.createElement('div'),{className:'note',textContent:
             how==='on'?`The song plays on into the loop, however long that takes, then repeats it.${far} If the song is already past the loop, it takes the soonest seamless jump back instead, or blends into the loop's start over 2 seconds if none comes within about 20 seconds.`:
             how==='jump'?'The song jumps there at the soonest place where the two parts match seamlessly (looking up to about 20 seconds ahead), skipping what lies between. If there is none that soon, it plays on into the loop.':
-            'It changes within a beat, with a short blend you may hear.'}))}}}
+            'It changes within a beat, with a short blend you may hear.'}));
+          inNt=Object.assign(document.createElement('div'),{className:'note lpin'});
+          inNt.upd=()=>{const v=num(m.lpIn,-1);inNt.textContent=v>=0&&v<L.a-.05?`A reader who opens the story on this page hears the song from the start of the loop's part (${fmtT(v)}), and it plays on into the loop.`:
+            v>=0?'A reader who opens the story on this page hears the song from the loop\'s start (where its part starts too).':'A reader who opens the story on this page hears the song from the loop\'s start. Open "Look for possible loops" once, and they hear it from the start of the loop\'s part instead.'};
+          inNt.upd();P.append(inNt)}}}
     if(m.mode==='stop')P.append(secSlider('Fade out takes',m.stopS!=null?clamp(num(m.stopS,2),0,30):fdOut(effective(Math.max(0,cur-1),'music',x=>x&&x.mode==='play')?.v),v=>setM({stopS:v})));
     if(m.mode==='play'){
       P.append(assetPicker('audio',m.song||'',[['','Choose a song…']],v=>{const pv=cur>0&&effective(cur-1,'music',x=>x&&(x.mode==='play'||x.mode==='stop'));const same=pv&&pv.v.mode==='play'&&pv.v.song===v;setM(same?{song:v,fadeIn:pv.v.fadeIn,fadeOut:pv.v.fadeOut,fadeLoop:pv.v.fadeLoop,fadeInS:pv.v.fadeInS,fadeOutS:pv.v.fadeOutS,musicWait:pv.v.musicWait,musicNoDelay:pv.v.musicNoDelay,lp:null}:{song:v,lp:null})}));
