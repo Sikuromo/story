@@ -316,7 +316,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-29T14:00:34Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-29T14:10:38Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -3602,7 +3602,8 @@ function lpPickUI(box,id,o){
     fold=w.querySelector('details'),cl=w.querySelector('.lpclean input'),xfc=w.querySelector('.lpxfc');
   let clean0=false;try{clean0=localStorage.getItem('story-lpclean')==='1'}catch(e){}
   const S={dur:0,len:0,pk:null,loops:[],parts:[],labs:[],vis:[],nl:1,hov:null,hp:-1,pt:null,pv:null,pp:-1,mode:'',more:false,clean:clean0,msg:'',mk:null,drag:null,snap:true,mkGen:0,fs:null,started:false,cu:null},LH=8,LG=3,WH=38,PH=14,MAXL=14;
-  const same=(x,y)=>!!x&&!!y&&typeof x==='object'&&typeof y==='object'&&Math.abs(x.a-y.a)<.005&&Math.abs(x.b-y.b)<.005;
+  // (the same loop: within 30 ms at both ends. A device whose sound runs at another rate finds the same loops a few ms apart)
+  const same=(x,y)=>!!x&&!!y&&typeof x==='object'&&typeof y==='object'&&Math.abs(x.a-y.a)<.03&&Math.abs(x.b-y.b)<.03;
   const tier=q=>q>=.7?0:q>=.55?1:2,TC=['#7fd18b','#e8c45f','#e8895f'],TN=['seamless','smooth','might be heard'],col=l=>l.q==null?'#cfd6df':TC[tier(l.q)];
   const PC={Intro:'#7d93ad',Chill:'#5b9fe0',Steady:'#8f9aa6','Build-up':'#d9a64e',Intense:'#e0804f',Climax:'#e0505c','Wind-down':'#9c86e0',Outro:'#7d93ad'};
   const live=o.cur===undefined?o.inh:o.cur==='off'?null:o.cur;   // the loop readers hear on this page
