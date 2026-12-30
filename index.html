@@ -316,7 +316,7 @@ details.psec>.psb{padding:0 4px 12px}details.psec.sub{border:1px solid var(--uil
 
 <script>
 {
-const BUILD='2026-12-29T19:12:31Z';   // when this version of the site was published (updated with every change)
+const BUILD='2026-12-30T12:31:16Z';   // when this version of the site was published (updated with every change)
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -987,6 +987,12 @@ function lpAna(id){
 function loopAt(i){const e=effective(i,'music',fxSet.music);if(!e||e.v.mode!=='play'||!e.v.song)return null;const s=e.v.song,ok=l=>l==='off'||!!l&&l.s===s;
   for(let j=i;j>e.j;j--){const m=pageAt(j)?.music;if(m&&m.mode==='keep'&&ok(m.lp))return {L:m.lp==='off'?null:lpXfd(m.lp,m),j,e,quick:!!m.lpQuick,jump:m.lpGo==='jump',st:num(m.lpIn,-1)}}
   return {L:ok(e.v.lp)&&e.v.lp!=='off'?lpXfd(e.v.lp,e.v):null,j:e.j,e}}
+// the loop before page i, for a page where the song plays on with no loop (a page that picked 'off', or one after it): the most
+// recent earlier page of the song (e: where it started, an effective() result) with a loop of its own, or the loop on the page
+// it started on ({L,j,m}: the loop, its page, and that page's music, whose lpOut says where the part after the loop starts)
+function lpBefore(i,e){const s=e.v.song,lo=m=>!!m&&!!m.lp&&typeof m.lp==='object'&&m.lp.s===s;
+  for(let j=i-1;j>e.j;j--){const m=pageAt(j)?.music;if(m&&m.mode==='keep'&&lo(m))return {L:m.lp,j,m}}
+  return lo(e.v)?{L:e.v.lp,j:e.j,m:e.v}:null}
 // a page's loop with its crossfade (m.lpXf: seconds, blended evenly either side of the jump back), if the page set one
 const LPXF_MAX=4;function lpXfd(L,m){const x=clamp(num(m?.lpXf,0),0,LPXF_MAX);return x>=.05?{...L,xf:[x/2,x/2]}:L}
 // does the song started at e (an effective() result) loop anywhere while it plays? Then it plays from memory
@@ -1098,8 +1104,12 @@ function lpStart(st,cfg,e,fadeT,fallback){
     P.wrap=cfg.loop!==false?{to:seek,fo:cfg.fadeLoop!==false?fdOut(cfg):0,fi:cfg.fadeLoop!==false?fdIn(cfg):0}:null;P.endFade=cfg.fadeOut!==false?fdOut(cfg):0;
     // where it starts: where it left off (resume); or, for a reader starting on a later page with its own loop, at the start of
     // the part of the song that loop is in (m.lpIn, from the loop finder), and it plays on into the loop (at the loop's start if
-    // its part isn't known); or the start
-    let off=p0>seek&&p0<buf.duration-1?p0:seek;if(!(p0>seek)&&now?.L&&now.j>e.j)off=now.st>=0&&now.st<now.L.a?Math.max(seek,now.st):now.L.a;
+    // its part isn't known); or, for one starting on a later page where the song plays on with no loop, at the start of the part
+    // after the loop before that page (m.lpOut on the loop's page, from the loop finder; 0 if the loop is in the song's last part,
+    // so the song's start, where it repeats from; the loop's end if the part isn't known); or the start
+    let off=p0>seek&&p0<buf.duration-1?p0:seek;
+    if(!(p0>seek)&&now&&now.j>e.j){if(now.L)off=now.st>=0&&now.st<now.L.a?Math.max(seek,now.st):now.L.a;
+      else{const pb=lpBefore(now.j,e),o=pb?num(pb.m.lpOut,-1):-1,t=pb?(o>=0?o:pb.L.b):0;if(t>0&&t<buf.duration-1)off=Math.max(seek,t)}}
     P.start(off);ramp(g,vol1(cfg),fadeT);
     lpAna(cfg.song).then(a=>{tr.ana=a}).catch(()=>{});
   }).catch(err=>{console.warn('This song could not be loaded into memory for looping, so it plays normally.',err);try{g.disconnect()}catch(x){}if(st.tr===tr&&M.cur===st){st.tr=null;fallback()}})}
@@ -3808,8 +3818,12 @@ function lpPickUI(box,id,o){
   // where in the song the part a loop is in starts (a reader starting on a later page with this loop hears the song from
   // there); a loop that starts just before a part (by half a second) counts as in it. null: the parts aren't known yet
   const partIn=L=>{if(!L||typeof L!=='object'||!S.parts.length)return null;let k=0;S.parts.forEach((P,i)=>{if(P.a<=L.a+.5)k=i});return +Math.min(L.a,S.parts[k].a).toFixed(4)};
+  // where the part after a loop starts (a reader starting on a later page where the song plays on, with no loop, hears the song
+  // from there): the first part to start after the loop ends (a loop counts as in a part up to 3.5 s past the part's end); 0:
+  // the loop is in the song's last part, so the song's start, where it repeats from. null: the parts aren't known yet
+  const partAfter=L=>{if(!L||typeof L!=='object'||!S.parts.length)return null;const P=S.parts.find(P=>P.a>L.a+.5&&P.a>=L.b-3.5);return P?+P.a.toFixed(4):0};
   // rough: the jump might be heard, so a crossfade is turned on with it (if the page has none yet)
-  const pick=(L,rough)=>{lpPvStop();S.fs?.close();if(rough&&o.setXf&&!XF){o.pick(L,1,partIn(L));toast('Crossfade turned on for this loop, since its jump might be heard. You can change it under the loop.',5000,'ok')}else o.pick(L,0,partIn(L))};
+  const pick=(L,rough)=>{lpPvStop();S.fs?.close();if(rough&&o.setXf&&!XF){o.pick(L,1,partIn(L),partAfter(L));toast('Crossfade turned on for this loop, since its jump might be heard. You can change it under the loop.',5000,'ok')}else o.pick(L,0,partIn(L),partAfter(L))};
   const opt=(label,on,fn)=>{const r=document.createElement('div');r.className='lpr lpo'+(on?' on':'');r.innerHTML=`<span class="lpm">${on?'●':'○'}</span><span class="lpt">${esc(label)}</span>`;r.onclick=fn;return r};
   const row=l=>{const on=same(l,o.cur),r=document.createElement('div'),ov=l.p<0?over(l):'';r.className='lpr'+(on?' on':'')+(l===S.pv?' pv':'')+(l.g==='m'?' lpm2':'');
     r.innerHTML=`<button class="lpp" title="Play this loop from its start">${l===S.pv?'■':'▶'}</button><span class="lpt">${fmtT(l.a)} → ${fmtT(l.b)}</span>${ov?`<span class="lpw">${ov}</span>`:''}<span class="lpd">${Math.round(l.b-l.a)} s</span>`+
@@ -3854,11 +3868,15 @@ function lpPickUI(box,id,o){
     xfc.append(Object.assign(document.createElement('div'),{className:'note',textContent:XF?`The end of the loop blends into its start over ${XF} s, half before the jump and half after. Previews here use it too.`:'Blends the end of the loop into its start. Handy for a loop whose jump might be heard; a seamless one doesn\'t need it.'}))}
   // what the finder found: the song's parts and loops (the loop in use gets its rating from them)
   const useAna=a=>{const ls=(a?.loops||[]).map(l=>({...l,lane:-1}));S.parts=a?.parts||[];S.labs=lpLabels(S.parts);
-    // (the page's loop: where its part starts, if the page doesn't have that yet or the parts have moved since. Another device
-    // can hear the song at another rate and split a part in two where this one doesn't, so the start of the part before counts
-    // too, or the two would keep saving over each other)
-    if(o.setIn&&own&&own.s===id){const v=partIn(own),w=num(o.lpIn,-9),nr=x=>Math.abs(w-x)<.05,k=S.parts.findIndex(P=>Math.abs(P.a-v)<.05);
-      if(v!=null&&!(nr(v)||nr(own.a)||k>0&&nr(S.parts[k-1].a))){o.setIn(v);o.lpIn=v}}
+    // (the page's loop: where its part starts and where the part after it starts, if the page doesn't have them yet or the parts
+    // have moved since; the same for the loop before a page with no loop. Another device can hear the song at another rate and
+    // split a part in two where this one doesn't, so a part start one part further out counts too, or the two would keep saving
+    // over each other)
+    const inOk=(L,v,w)=>{const nr=x=>Math.abs(w-x)<.05,k=S.parts.findIndex(P=>Math.abs(P.a-v)<.05);return nr(v)||nr(L.a)||k>0&&nr(S.parts[k-1].a)},
+      outOk=(L,v,w)=>Math.abs(w-v)<.05||w>=L.b-3.55&&w>L.a+.5&&(v===0||w<=v+.05);
+    if(own&&own.s===id){if(o.setIn){const v=partIn(own),w=num(o.lpIn,-9);if(v!=null&&!inOk(own,v,w)){o.setIn(v);o.lpIn=v}}
+      if(o.setOut){const v=partAfter(own),w=num(o.lpOut,-9);if(v!=null&&!outOk(own,v,w)){o.setOut(v);o.lpOut=v}}}
+    if(o.prev&&o.prev.L.s===id){const v=partAfter(o.prev.L),w=num(o.prev.lpOut,-9);if(v!=null&&!outOk(o.prev.L,v,w)){o.prev.setOut(v);o.prev.lpOut=v}}
     // a loop in use that this finder doesn't list (picked by hand, or by an older version of it)
     for(const L of [o.cur,live])if(L&&typeof L==='object'&&L.s===id&&!ls.some(l=>same(l,L)))ls.push(S.cu&&same(S.cu,L)?S.cu:{a:L.a,b:L.b,q:null,g:'u',p:-1,lane:-1});
     S.loops=ls;lay();const np=ls.filter(l=>l.g!=='m'&&l.g!=='u').length;
@@ -4149,12 +4167,20 @@ function renderPanel(){
     if(m.mode==='keep'){const e=effective(cur,'music',fxSet.music);
       if(e&&e.j<cur&&e.v.mode==='play'&&e.v.song&&!e.v.second?.song){const s=e.v.song,own=m.lp==='off'||!!m.lp&&m.lp.s===s,inh=loopAt(cur-1);
         P.append(H('LOOP FROM THIS PAGE ON'),Object.assign(document.createElement('div'),{className:'note',textContent:`The song from page ${e.j+1} keeps playing. Pick a loop for it from this page on. Under the loop you can choose how the song gets there.`}));
-        // (where a reader starting on this page hears the song from: the start of the loop's part, saved without redrawing
-        // when the finder works it out for a loop picked before it could)
-        let inNt=null;
-        lpPickUI(P,s,{later:true,quick:!!m.lpQuick,jump:m.lpGo==='jump',cur:own?m.lp:undefined,inh:inh?.L||null,inhAt:inh?.L?inh.j+1:null,vol:vol1(e.v),xf:own&&m.lp!=='off'?num(m.lpXf,0):0,setXf:v=>setM({lpXf:v}),
-          lpIn:own&&m.lp!=='off'?m.lpIn:null,setIn:v=>{if(!m.lp||m.lp==='off')return;m.lpIn=v;savePage(p.id,{music:{...m}});inNt?.upd()},
-          pick:(L,xf,inn)=>setM({lp:L||null,lpXf:L&&L!=='off'?xf||m.lpXf||null:null,lpIn:L&&L!=='off'&&inn!=null?inn:null})});
+        // (where a reader starting on this page hears the song from: the start of the loop's part; with no loop from here, the
+        // start of the part after the loop before this page, kept with that loop (on its page). Saved without redrawing when the
+        // finder works them out for a loop picked before it could)
+        let inNt=null,outNt=null;const pb=m.lp==='off'?lpBefore(cur,e):null,mine=own&&m.lp!=='off',
+          save=k=>v=>{if(!m.lp||m.lp==='off')return;m[k]=v;savePage(p.id,{music:{...m}});inNt?.upd()};
+        lpPickUI(P,s,{later:true,quick:!!m.lpQuick,jump:m.lpGo==='jump',cur:own?m.lp:undefined,inh:inh?.L||null,inhAt:inh?.L?inh.j+1:null,vol:vol1(e.v),xf:mine?num(m.lpXf,0):0,setXf:v=>setM({lpXf:v}),
+          lpIn:mine?m.lpIn:null,setIn:save('lpIn'),lpOut:mine?m.lpOut:null,setOut:save('lpOut'),
+          prev:pb?{L:pb.L,lpOut:pb.m.lpOut,setOut:v=>{const q=pageAt(pb.j),pm=q?.music,L=pm&&pm.lp;if(!L||L.a!==pb.L.a||L.b!==pb.L.b||L.s!==pb.L.s)return;savePage(q.id,{music:{...pm,lpOut:v}});outNt?.upd()}}:null,
+          pick:(L,xf,inn,out)=>setM({lp:L||null,lpXf:L&&L!=='off'?xf||m.lpXf||null:null,lpIn:L&&L!=='off'&&inn!=null?inn:null,lpOut:L&&L!=='off'&&out!=null?out:null})});
+        if(m.lp==='off'){outNt=Object.assign(document.createElement('div'),{className:'note lpin'});
+          outNt.upd=()=>{const q=pb&&pageAt(pb.j)?.music,v=q?num(q.lpOut,-1):-1,R='A reader who opens the story on this page hears the song from ';
+            outNt.textContent=!pb?R+'its start, as no page before this one loops it.':v>0?R+`the start of the part after the loop on page ${pb.j+1} (${fmtT(v)}).`:
+              v===0?R+`its start, as the loop on page ${pb.j+1} is in the song's last part.`:R+`where the loop on page ${pb.j+1} ends (${fmtT(pb.L.b)}). Open "Look for possible loops" once, and they hear it from the start of the part after that loop instead.`};
+          outNt.upd();P.append(outNt)}
         if(own&&m.lp!=='off'){const how=m.lpQuick?'quick':m.lpGo==='jump'?'jump':'on',sel=document.createElement('select'),L=m.lp;
           sel.innerHTML=[['on','Play on until it gets there'],['jump','Jump there at the soonest seamless place'],['quick','Change straight away']].map(([k,l])=>`<option value="${k}"${how===k?' selected':''}>${l}</option>`).join('');
           sel.onchange=()=>setM({lpQuick:sel.value==='quick'||null,lpGo:sel.value==='jump'?'jump':null});sel.style.marginTop='6px';
@@ -4183,7 +4209,8 @@ function renderPanel(){
       if(m.song&&!m.second?.song){P.append(H('LOOP'),Object.assign(document.createElement('div'),{className:'note',textContent:'Pick a part of the song to repeat. The song plays from its start, and once it reaches the loop it repeats it seamlessly for as long as the reader stays. A later page can move it to another loop (under Music on that page).'}));
         const lp=m.lp&&m.lp!=='off'&&m.lp.s===m.song?m.lp:null;
         lpPickUI(P,m.song,{cur:lp,vol:vol1(m),xf:lp?num(m.lpXf,0):0,setXf:v=>setM({lpXf:v}),
-          pick:(L,xf)=>setM({lp:L||null,lpXf:L?xf||m.lpXf||null:null,...(lp&&m.seek!=null&&Math.abs(m.seek-lp.a)<.01?{seek:L?L.a:null}:{})})});
+          lpOut:lp?m.lpOut:null,setOut:v=>{if(!lp)return;m.lpOut=v;savePage(p.id,{music:{...m}})},
+          pick:(L,xf,inn,out)=>setM({lp:L||null,lpXf:L?xf||m.lpXf||null:null,lpOut:L&&out!=null?out:null,...(lp&&m.seek!=null&&Math.abs(m.seek-lp.a)<.01?{seek:L?L.a:null}:{})})});
         if(lp){const c=document.createElement('label');c.className='chk';c.innerHTML=`<input type="checkbox"${m.seek!=null&&Math.abs(m.seek-lp.a)<.01?' checked':''}> Start the song at the loop (skip what comes before it)`;
           c.querySelector('input').onchange=ev=>setM({seek:ev.target.checked?lp.a:null});P.append(c)}}
       {const g5=document.createElement('div');g5.className='row';g5.append(ck2('musicWait','Delay song until title card finishes'),ck2('musicNoDelay','Skip the start delay when a title card shows'));P.append(g5,
